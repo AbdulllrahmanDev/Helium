@@ -396,7 +396,7 @@ function VolumeNotch({
 					? {
 							// Retract the expanded card as one surface. Scaling X would
 							// squash the app list into the edge.
-							x: -64,
+							x: side === "left" ? -64 : 64,
 							opacity: 0,
 							filter: "blur(8px)",
 							y: "-50%",
@@ -423,9 +423,9 @@ function VolumeNotch({
 			>
 				<motion.div
 					className="volume-notch-content-group"
-					initial={{ opacity: 0, x: -10 }}
+					initial={{ opacity: 0, x: side === "left" ? -10 : 10 }}
 					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: -5, transition: { duration: 0.15 } }}
+					exit={{ opacity: 0, x: side === "left" ? -5 : 5, transition: { duration: 0.15 } }}
 					transition={{ delay: 0.05, duration: 0.2, ease: "easeOut" }}
 				>
 					{canSwitchToMic && onSwitchToMic && (
@@ -487,7 +487,7 @@ function VolumeNotch({
 							animate={{ opacity: 1 }}
 							exit={{
 								opacity: 0,
-								x: -18,
+								x: side === "left" ? -18 : 18,
 								transition: {
 									x: { duration: 0.28, ease: [0.32, 0.72, 0, 1] },
 									opacity: { duration: 0.18, delay: 0.1 }
@@ -602,9 +602,9 @@ function BrightnessNotch({
 				<EdgeSurface edge={side} />
 				<motion.div
 					className="brightness-notch-content-group"
-					initial={{ opacity: 0, x: 10 }}
+					initial={{ opacity: 0, x: side === "left" ? -10 : 10 }}
 					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: 5, transition: { duration: 0.15 } }}
+					exit={{ opacity: 0, x: side === "left" ? -5 : 5, transition: { duration: 0.15 } }}
 					transition={{ delay: 0.05, duration: 0.2, ease: "easeOut" }}
 				>
 					{canSwitchToWarmth && onSwitchToWarmth && (
@@ -717,9 +717,9 @@ function MicNotch({
 			<div className="mic-notch">
 				<motion.div
 					className="mic-notch-content-group"
-					initial={{ opacity: 0, x: -10 }}
+					initial={{ opacity: 0, x: side === "left" ? -10 : 10 }}
 					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: -5, transition: { duration: 0.15 } }}
+					exit={{ opacity: 0, x: side === "left" ? -5 : 5, transition: { duration: 0.15 } }}
 					transition={{ delay: 0.05, duration: 0.2, ease: "easeOut" }}
 				>
 					{canSwitchToVolume && onSwitchToVolume && (
@@ -855,9 +855,9 @@ function WarmthNotch({
 				<EdgeSurface edge={side} />
 				<motion.div
 					className="warmth-notch-content-group"
-					initial={{ opacity: 0, x: 10 }}
+					initial={{ opacity: 0, x: side === "left" ? -10 : 10 }}
 					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: 5, transition: { duration: 0.15 } }}
+					exit={{ opacity: 0, x: side === "left" ? -5 : 5, transition: { duration: 0.15 } }}
 					transition={{ delay: 0.05, duration: 0.2, ease: "easeOut" }}
 				>
 					{canSwitchToBrightness && onSwitchToBrightness && (
@@ -942,9 +942,9 @@ function KeyboardNotch({ state, side = "right" }: { state: KeyboardHudState; sid
 				<EdgeSurface edge={side} />
 				<motion.div
 					className="keyboard-notch-content-group"
-					initial={{ opacity: 0, x: 8 }}
+					initial={{ opacity: 0, x: side === "left" ? -8 : 8 }}
 					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: 4, transition: { duration: 0.14 } }}
+					exit={{ opacity: 0, x: side === "left" ? -4 : 4, transition: { duration: 0.14 } }}
 					transition={{ delay: 0.04, duration: 0.18, ease: "easeOut" }}
 				>
 					<div className="keyboard-notch-icon">
@@ -1089,6 +1089,7 @@ function OverlayApp() {
 	const micSide = useSetting("zenith-mic-overlay-side");
 	const warmthSide = useSetting("zenith-warmth-overlay-side");
 	const keyboardSide = useSetting("zenith-keyboard-overlay-side");
+	const overlaysWorkMode = useSetting("zenith-overlays-work-mode");
 	const dockBlocksLeft = dockEnabled && dockPosition === "left";
 	const dockBlocksRight = dockEnabled && dockPosition === "right";
 	const effectiveVolumeOverlay =
@@ -1289,7 +1290,7 @@ function OverlayApp() {
 				if (timeoutRef.current) clearTimeout(timeoutRef.current);
 				timeoutRef.current = setTimeout(
 					() => setMode((prev) => (leftOverlays.includes(prev as SideHudMode) ? "idle" : prev)),
-					mixerExpandedRef.current ? 700 : 1500
+					mixerExpandedRef.current ? 500 : 350
 				);
 			}
 		});
@@ -1316,13 +1317,16 @@ function OverlayApp() {
 				if (timeoutRef.current) clearTimeout(timeoutRef.current);
 				timeoutRef.current = setTimeout(
 					() => setMode((prev) => (rightOverlays.includes(prev as SideHudMode) ? "idle" : prev)),
-					1500
+					350
 				);
 			}
 		});
 
 		const keyboardHudPromise = listen<KeyboardHudState>("keyboard-hud-change", (event) => {
 			if (splashActiveRef.current || converterLockRef.current || !effectiveKeyboardOverlay) return;
+			// Work mode: a layout change caused by merely switching windows must
+			// not pop a HUD up on its own (Caps/Num come from a real key press).
+			if (overlaysWorkMode && event.payload.kind === "layout") return;
 			setKeyboardHud(event.payload);
 			setMode("keyboard");
 			resetHideTimeout(1400);
@@ -1415,6 +1419,7 @@ function OverlayApp() {
 		effectiveKeyboardOverlay,
 		effectiveMicOverlay,
 		effectiveWarmthOverlay,
+		overlaysWorkMode,
 		leftOverlays,
 		rightOverlays,
 		mouseRadialEnabled,

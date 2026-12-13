@@ -876,3 +876,24 @@ body,
 .volume-notch-wrapper.overlay-side-right {
 	flex-direction: row-reverse;
 }
+
+
+/* Side placement: each HUD card docks to the edge chosen in settings,
+   whatever its default edge is. Must come after the base wrapper rules. */
+.volume-notch-wrapper.overlay-side-left,
+.brightness-notch-wrapper.overlay-side-left,
+.mic-notch-wrapper.overlay-side-left,
+.warmth-notch-wrapper.overlay-side-left,
+.keyboard-notch-wrapper.overlay-side-left {
+	left: 0;
+	right: auto;
+}
+
+.volume-notch-wrapper.overlay-side-right,
+.brightness-notch-wrapper.overlay-side-right,
+.mic-notch-wrapper.overlay-side-right,
+.warmth-notch-wrapper.overlay-side-right,
+.keyboard-notch-wrapper.overlay-side-right {
+	right: 0;
+	left: auto;
+}

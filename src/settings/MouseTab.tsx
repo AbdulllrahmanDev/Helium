@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useI18n } from "../i18n";
 import {
 	MousePointer,
+	Aperture,
 	Compass,
 	Hand,
 	Layers,
@@ -50,7 +51,6 @@ import {
 import { RADIAL_SOUNDS, playRadialSound, setRadialSoundVolume, isRadialSoundId, type RadialSoundId } from "../radial/radialSound";
 import { getRadialIcon, RADIAL_ICON_NAMES } from "../radial/iconMap";
 import { SmartIcon } from "../radial/SmartIcon";
-import { ZenithLogo } from "../radial/ZenithLogo";
 import { WheelPreview } from "../radial/WheelPreview";
 import { SoundTryWheel } from "../radial/SoundTryWheel";
 
@@ -723,22 +723,17 @@ export function MouseTab({
 		}
 	};
 
-	const formatTriggerLabel = (btn: string) => {
-		return m.triggers[btn as keyof typeof m.triggers] || btn;
-	};
-
 	return (
 		<div className="zn-mouse-tab-root">
 			{/* Top Header Bar */}
 			<div className="zn-mouse-header-card">
 				<div className="zn-mouse-header-left">
 					<div className="zn-mouse-logo-badge">
-						<ZenithLogo size={20} />
+						<Aperture size={20} />
 					</div>
 					<div>
 						<div className="zn-mouse-header-title">
 							<span>{m.headerTitle}</span>
-							<span className="zn-mouse-trigger-pill">{formatTriggerLabel(mouseTriggerButton)}</span>
 						</div>
 						<div className="zn-mouse-header-sub">
 							{m.headerSub}
