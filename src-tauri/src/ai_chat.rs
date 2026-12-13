@@ -749,6 +749,39 @@ pub async fn prepare_attachments(paths: Vec<String>) -> Vec<ChatAttachment> {
     .unwrap_or_default()
 }
 
+pub async fn capture_screen_attachment() -> Result<ChatAttachment, String> {
+    let temp_path = tauri::async_runtime::spawn_blocking(|| -> Result<std::path::PathBuf, String> {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+
+        let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+        if w <= 0 || h <= 0 {
+            return Err("Could not read primary screen dimensions".to_string());
+        }
+        let rgba = crate::translator::capture::capture_screen_rect(
+            crate::translator::capture::CaptureRect { x: 0, y: 0, w, h },
+        )?;
+        let path = std::env::temp_dir().join(format!(
+            "zenith-screen-{}.png",
+            crate::utils::get_now_ms()
+        ));
+        rgba.save(&path).map_err(|e| format!("Failed to save screenshot: {e}"))?;
+        Ok(path)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let path_str = temp_path.to_string_lossy().into_owned();
+    let mut prepared = prepare_attachments(vec![path_str]).await;
+    let _ = std::fs::remove_file(&temp_path);
+    let att = prepared
+        .pop()
+        .ok_or_else(|| "Failed to prepare screen attachment".to_string())?;
+    if let Some(err) = att.error {
+        return Err(err);
+    }
+    Ok(att)
+}
+
 fn validate_latest_turn_has_payload(
     text: &str,
     atts: &[ChatAttachment],

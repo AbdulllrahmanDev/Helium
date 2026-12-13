@@ -1,5 +1,5 @@
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
-import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, memo } from "react";
+import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -53,7 +53,6 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import type { WidgetConfig } from "./components/StatusWidgetConfig";
 import { EdgeSurface } from "./components/EdgeSurface";
-import { ShelfTypeIcon } from "./components/ShelfTypeIcon";
 import { WifiPanel } from "./components/WifiPanel";
 import { BluetoothPanel } from "./components/BluetoothPanel";
 import { PrayerTimesPanel } from "./components/PrayerTimesPanel";
@@ -67,26 +66,13 @@ import type { TasksNotchConfig, TasksSubTab } from "./types/tasks";
 import type { AiChatNotchConfig, AiChatProviderChoice } from "./types/aiChat";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { usePrayerTimes, formatPrayerTime } from "./hooks/usePrayerTimes";
-import { qrToSvgPaths } from "./utils/qrCode";
 import {
 	Cpu,
 	MemoryStick,
 	HardDrive,
 	ArrowUpDown,
 	BellRing,
-	Play,
-	Pause,
-	RotateCcw,
-	Type,
-	X,
 	QrCode,
-	Wifi,
-	Globe,
-	Check,
-	CheckCircle2,
-	AlertCircle,
-	FolderOpen,
-	Copy,
 	ChevronLeft,
 	ChevronRight,
 	Inbox,
@@ -103,487 +89,37 @@ import {
  *   Dragging files onto the notch also opens the shelf. Wheel/swipe switches
  *   between tool panels, including when a live activity occupies the pill.
  */
-type NotchPanel = "calendar" | "command-center" | "prayer" | "tasks" | "ai-chat" | "automations" | "clipboard";
-const NOTCH_PANELS: readonly NotchPanel[] = [
-	"command-center",
-	"calendar",
-	"prayer",
-	"tasks",
-	"ai-chat",
-	"automations",
-	"clipboard"
-];
-const asNotchPanel = (value: unknown): NotchPanel | null =>
-	NOTCH_PANELS.includes(value as NotchPanel) ? (value as NotchPanel) : null;
+import {
+	type NotchPanel,
+	NOTCH_PANELS,
+	asNotchPanel,
+	NOTCH_FLOAT_GAP,
+	SHELF_MAX_ITEMS,
+	type MediaInfo,
+	type WifiStatus,
+	type ShelfPreview,
+	type ShelfItem,
+	type NotchPanelMode,
+	type NotchTranslationState,
+	type NotchConverterToastState
+} from "./notch/types";
+import {
+	BatteryIcon,
+	GreenDownArrowIcon,
+	Visualizer,
+	calendarMonthRows,
+	TitleMarquee
+} from "./notch/components/NotchAtoms";
+import { NotchCommandCenterPanel } from "./notch/components/NotchCommandCenterPanel";
+import { NotchTranslatorCard } from "./notch/components/NotchTranslatorCard";
+import { NotchConverterCard } from "./notch/components/NotchConverterCard";
+import { NotchCalendarTimerPanel } from "./notch/components/NotchCalendarTimerPanel";
+import { NotchShelfPanel } from "./notch/components/NotchShelfPanel";
+import { useNotchTimer } from "./notch/hooks/useNotchTimer";
+import { useNotchShare } from "./notch/hooks/useNotchShare";
+import { NotchCommandPalette } from "./notch/components/NotchCommandPalette";
 
-// Pomodoro timer limit.
-const MAX_TIMER_SECONDS = 180 * 60;
-/** Gap (CSS px) between the top screen edge and a floating notch. */
-const NOTCH_FLOAT_GAP = 8;
-
-// Inline timer editing: digits fill from the right and the colon is inserted
-// automatically ("130" -> 1:30, "2500" -> 25:00, "45" -> 0:45).
-const timerDigitsToSeconds = (digits: string): number | null => {
-	if (!digits) return null;
-	const secs = parseInt(digits.slice(-2) || "0", 10);
-	const mins = parseInt(digits.slice(0, -2) || "0", 10);
-	const total = mins * 60 + secs;
-	return total > 0 && total <= MAX_TIMER_SECONDS ? total : null;
-};
-
-const timerSecondsToDigits = (seconds: number): string => {
-	const mins = Math.floor(seconds / 60);
-	const secs = seconds % 60;
-	return `${mins}${secs.toString().padStart(2, "0")}`.replace(/^0+(?=\d)/, "");
-};
-
-const formatTimerDigits = (digits: string): string => {
-	if (!digits) return "0:00";
-	const secs = digits.slice(-2).padStart(2, "0");
-	const mins = parseInt(digits.slice(0, -2) || "0", 10);
-	return `${mins}:${secs}`;
-};
-
-// Completion chime for the Pomodoro timer. Synthesized with the Web Audio API
-// so no audio asset is needed; created on the Start click so the webview's
-// autoplay policy lets it play when the timer ends.
-let timerChimeCtx: AudioContext | null = null;
-
-const getTimerChimeCtx = (): AudioContext | null => {
-	try {
-		if (!timerChimeCtx) timerChimeCtx = new AudioContext();
-		if (timerChimeCtx.state === "suspended") timerChimeCtx.resume().catch(() => {});
-		return timerChimeCtx;
-	} catch {
-		return null;
-	}
-};
-
-const playTimerChime = () => {
-	const ctx = getTimerChimeCtx();
-	if (!ctx) return;
-	const start = ctx.currentTime + 0.02;
-	const master = ctx.createGain();
-	master.gain.value = 0.45;
-	master.connect(ctx.destination);
-
-	// Soft rising bell arpeggio (A5–C#6–E6) with a quiet octave harmonic.
-	const notes = [
-		{ freq: 880.0, at: 0 },
-		{ freq: 1108.73, at: 0.18 },
-		{ freq: 1318.51, at: 0.36 }
-	];
-	notes.forEach(({ freq, at }) => {
-		const osc = ctx.createOscillator();
-		const harmonic = ctx.createOscillator();
-		const gain = ctx.createGain();
-		const harmonicGain = ctx.createGain();
-		osc.type = "sine";
-		osc.frequency.value = freq;
-		harmonic.type = "sine";
-		harmonic.frequency.value = freq * 2.01;
-		harmonicGain.gain.value = 0.12;
-		gain.gain.setValueAtTime(0.0001, start + at);
-		gain.gain.exponentialRampToValueAtTime(0.32, start + at + 0.02);
-		gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 1.4);
-		osc.connect(gain);
-		harmonic.connect(harmonicGain);
-		harmonicGain.connect(gain);
-		gain.connect(master);
-		osc.start(start + at);
-		harmonic.start(start + at);
-		osc.stop(start + at + 1.5);
-		harmonic.stop(start + at + 1.5);
-	});
-};
-
-// Simple SVG icons
-function WifiIcon({ enabled, connected }: { enabled: boolean; connected: boolean }) {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			opacity={!enabled ? 0.4 : connected ? 1 : 0.7}
-		>
-			<path d="M5 12.55a11 11 0 0 1 14.08 0" />
-			<path d="M1.42 9a16 16 0 0 1 21.16 0" />
-			<path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-			<line x1="12" y1="20" x2="12.01" y2="20" />
-		</svg>
-	);
-}
-
-function TrayIcon() {
-	return (
-		<svg
-			width="14"
-			height="14"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<rect x="3" y="3" width="6" height="6" rx="1" />
-			<rect x="15" y="3" width="6" height="6" rx="1" />
-			<rect x="15" y="15" width="6" height="6" rx="1" />
-			<rect x="3" y="15" width="6" height="6" rx="1" />
-		</svg>
-	);
-}
-
-function BatteryIcon({
-	charging,
-	level,
-	threshold = 20
-}: {
-	charging: boolean;
-	level: number;
-	threshold?: number;
-}) {
-	const percentage = Math.min(Math.max(level, 0), 100);
-
-	return (
-		<div
-			style={{
-				display: "flex",
-				alignItems: "center",
-				position: "relative",
-				height: "14px",
-				justifyContent: "center"
-			}}
-		>
-			<svg width="20" height="10" viewBox="0 0 20 10" fill="none">
-				{/* Battery Shell - Centered at 9px within 20px width, ignoring the tip's offset */}
-				<rect
-					x="2"
-					y="0.75"
-					width="14"
-					height="8.5"
-					rx="2.4"
-					stroke="currentColor"
-					strokeOpacity={0.35}
-					strokeWidth="1.1"
-				/>
-				{/* Battery Tip */}
-				<path
-					d="M17.5 3.5V6.5"
-					stroke="currentColor"
-					strokeOpacity={0.35}
-					strokeWidth="1.2"
-					strokeLinecap="round"
-				/>
-				{/* Fill */}
-				<rect
-					x="3.8"
-					y="2.5"
-					width={Math.max(0.5, (percentage / 100) * 10.4)}
-					height="5"
-					rx="1"
-					fill={charging ? "#32D74B" : percentage <= threshold ? "#FF453A" : "white"}
-				/>
-			</svg>
-			{/* Charging Bolt - Centered on the battery body */}
-			{charging && (
-				<div
-					style={{
-						position: "absolute",
-						top: "50%",
-						left: "9px",
-						transform: "translate(-50%, -50%)",
-						color: "white",
-						filter: "drop-shadow(0px 0px 1.5px rgba(0,0,0,0.8))"
-					}}
-				>
-					<svg width="7" height="10" viewBox="0 0 8 12" fill="currentColor">
-						<path d="M4.5 0L0 7H3.5L2.5 12L8 5H4.5L5.5 0H4.5Z" />
-					</svg>
-				</div>
-			)}
-		</div>
-	);
-}
-
-function GreenDownArrowIcon() {
-	return (
-		<div
-			style={{
-				display: "inline-flex",
-				alignItems: "center",
-				justifyContent: "center",
-				width: "18px",
-				height: "18px",
-				borderRadius: "50%",
-				background: "rgba(50, 215, 75, 0.15)",
-				border: "1px solid rgba(50, 215, 75, 0.35)",
-				boxShadow: "0 0 8px rgba(50, 215, 75, 0.25)",
-				flexShrink: 0,
-				verticalAlign: "middle"
-			}}
-		>
-			<svg
-				width="10"
-				height="10"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="#32D74B"
-				strokeWidth="3"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			>
-				<line x1="12" y1="4" x2="12" y2="16"></line>
-				<polyline points="18 10 12 16 6 10"></polyline>
-				<line x1="6" y1="20" x2="18" y2="20"></line>
-			</svg>
-		</div>
-	);
-}
-
-export const Visualizer = memo(function Visualizer({
-	isPlaying,
-	bars = 5,
-	height = 20
-}: {
-	isPlaying: boolean;
-	bars?: number;
-	height?: number;
-}) {
-	const barRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-	useEffect(() => {
-		if (!isPlaying) {
-			for (let i = 0; i < bars; i++) {
-				const el = barRefs.current[i];
-				if (el) {
-					el.style.transform = "scaleY(0.1)";
-					el.style.opacity = "0.5";
-				}
-			}
-			return;
-		}
-
-		const unlisten = listen<{ frequencies: number[] }>("audio-visualization", (event) => {
-			const data = event.payload.frequencies;
-			for (let i = 0; i < bars; i++) {
-				const el = barRefs.current[i];
-				if (el) {
-					const val = data[i] ?? 0.18;
-					el.style.transform = `scaleY(${Math.max(0.2, val)})`;
-					el.style.opacity = "0.95";
-				}
-			}
-		});
-
-		return () => {
-			unlisten.then((fn) => fn());
-		};
-	}, [isPlaying, bars]);
-
-	return (
-		<div
-			className="visualizer-horizontal"
-			style={{ height: `${height}px`, width: `${bars * 6}px` }}
-		>
-			{Array.from({ length: bars }).map((_, i) => (
-				<div
-					key={i}
-					ref={(el) => {
-						barRefs.current[i] = el;
-					}}
-					className="bar-horizontal"
-					style={{
-						transform: isPlaying ? "scaleY(0.2)" : "scaleY(0.1)",
-						transformOrigin: "center",
-						opacity: isPlaying ? 0.95 : 0.5,
-						transition: "transform 0.08s ease-out, opacity 0.2s ease"
-					}}
-				/>
-			))}
-		</div>
-	);
-});
-
-// Number of week rows the current month occupies. Calendar mode sizes the
-// notch to the month so five-row months stay compact and six-row months never
-// clip the last row.
-const calendarMonthRows = (() => {
-	const now = new Date();
-	const firstWeekday = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
-	const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-	return Math.ceil((firstWeekday + daysInMonth) / 7);
-})();
-
-// Odometer-style digit for the timer clock. When the value changes the old
-// digit rolls up and out while the new one rolls in from below with a slight
-// 3D tilt — no card chrome, just the numerals.
-const RollDigit = memo(function RollDigit({
-	value,
-	compact = false
-}: {
-	value: string;
-	compact?: boolean;
-}) {
-	return (
-		<span className={`roll-digit ${compact ? "compact" : ""}`}>
-			<AnimatePresence initial={false}>
-				<motion.span
-					key={value}
-					className="roll-num"
-					initial={{ y: "72%", rotateX: -50, opacity: 0 }}
-					animate={{ y: "0%", rotateX: 0, opacity: 1 }}
-					exit={{ y: "-72%", rotateX: 50, opacity: 0 }}
-					transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-				>
-					{value}
-				</motion.span>
-			</AnimatePresence>
-		</span>
-	);
-});
-
-interface MediaInfo {
-	title: string;
-	artist: string;
-	is_playing: boolean;
-	has_media: boolean;
-	artwork?: string[];
-	position_ms?: number;
-	duration_ms?: number;
-	seek_enabled?: boolean;
-	position_updated_at?: number;
-}
-
-interface WifiStatus {
-	enabled: boolean;
-	connected: boolean;
-	ssid: string | null;
-}
-
-// A shelf file's preview from the backend: a picture when one can be made,
-// else the opening text of a document or text file, and whether it's a folder
-// (for the placeholder icon).
-interface ShelfPreview {
-	thumb: string | null;
-	text: string | null;
-	folder: boolean;
-}
-
-interface ShelfItem {
-	id: string;
-	type: "file" | "text";
-	name: string;
-	path?: string;
-	text?: string;
-	timestamp: number;
-	source?: "local" | "lan-drop";
-}
-
-type NotchPanelMode =
-	| "music"
-	| "calendar"
-	| "command-center"
-	| "prayer"
-	| "tasks"
-	| "ai-chat"
-	| "automations"
-	| "clipboard"
-	| "translator"
-	| "converter"
-	| "voice"
-	| "status"
-	| "shelf"
-	| "wifi"
-	| "bluetooth"
-	| "notifications";
-
-interface NotchTranslationState {
-	id: number;
-	status: "loading" | "result";
-	title: string;
-	text: string;
-	error: boolean;
-	fontSize: number;
-	timeoutSec: number;
-}
-
-interface NotchConverterToastState {
-	id: number;
-	status: "completed" | "failed";
-	targetFormat: string;
-	targetLabel: string;
-	inputs: string[];
-	outputs: string[];
-	error?: string;
-}
-
-function converterBaseName(rawPath: string): string {
-	const trimmed = rawPath.trim().replace(/[\\/]+$/, "");
-	if (!trimmed) return rawPath.trim();
-	const parts = trimmed.split(/[\\/]/);
-	return parts[parts.length - 1] || trimmed;
-}
-
-// The shelf is a short-lived stash: one row, newest first, oldest evicted.
-const SHELF_MAX_ITEMS = 10;
-
-const MARQUEE_SPEED = 30; // px/s — constant for all titles
-const MARQUEE_MIN_DURATION = 5; // floor so short titles don't flicker
-
-const TitleMarquee = ({ title }: { title: string }) => {
-	const textRef = useRef<HTMLSpanElement>(null);
-	const containerRef = useRef<HTMLDivElement>(null);
-	const [isOverflowing, setIsOverflowing] = useState(false);
-	const [scrollDistance, setScrollDistance] = useState(0);
-	const [scrollDuration, setScrollDuration] = useState(8);
-
-	useEffect(() => {
-		const check = () => {
-			if (textRef.current && containerRef.current) {
-				const textWidth = textRef.current.scrollWidth;
-				const containerWidth = containerRef.current.clientWidth;
-				const overflow = textWidth > containerWidth;
-				setIsOverflowing(overflow);
-				if (overflow) {
-					const distance = textWidth - containerWidth;
-					setScrollDistance(distance);
-					setScrollDuration(Math.max(distance / MARQUEE_SPEED, MARQUEE_MIN_DURATION));
-				}
-			}
-		};
-		check();
-		const observer = new ResizeObserver(check);
-		if (containerRef.current) observer.observe(containerRef.current);
-		return () => observer.disconnect();
-	}, [title]);
-
-	return (
-		<div
-			ref={containerRef}
-			className="premium-title-wrap"
-			style={{ width: "100%", overflow: "hidden" }}
-		>
-			<span
-				ref={textRef}
-				className={`premium-title ${isOverflowing ? "marquee" : ""}`}
-				style={
-					{
-						"--scroll-distance": isOverflowing ? `-${scrollDistance}px` : undefined,
-						"--scroll-duration": `${scrollDuration}s`
-					} as React.CSSProperties
-				}
-			>
-				{title}
-			</span>
-		</div>
-	);
-};
+export { Visualizer };
 
 function App() {
 	const { t, lang, dir } = useI18n();
@@ -970,6 +506,7 @@ function App() {
 		showLowBatteryPulse ||
 		showUpdatePulse ||
 		voiceOpen;
+	const [notchPanelMode, setNotchPanelMode] = useState<NotchPanelMode>("status");
 	const isHidden =
 		!startupAnimating &&
 		!showAthanBanner &&
@@ -981,6 +518,7 @@ function App() {
 		!showLowBatteryPulse &&
 		!showUpdatePulse &&
 		!voiceOpen &&
+		!(notchPanelMode === "palette" && isOpen) &&
 		(notchMode === "smart" || notchMode === "work") &&
 		isOverlapped &&
 		interactionState === "none";
@@ -1270,12 +808,19 @@ function App() {
 	const consumePendingAiDrop = useCallback(() => setPendingAiDropPaths([]), []);
 	const [pendingAiText, setPendingAiText] = useState<string | null>(null);
 	const consumePendingAiText = useCallback(() => setPendingAiText(null), []);
+	const [pendingAiCaptureScreen, setPendingAiCaptureScreen] = useState(false);
+	const consumePendingAiCaptureScreen = useCallback(() => setPendingAiCaptureScreen(false), []);
 	const [settingsClipboardEnabled, setSettingsClipboardEnabled] = useState(
 		() => localStorage.getItem("zenith-clipboard-enabled") !== "false"
 	);
 	const [settingsAutomationsEnabled, setSettingsAutomationsEnabled] = useState(
 		() => localStorage.getItem("zenith-automations-enabled") !== "false"
 	);
+	const [settingsPaletteEnabled, setSettingsPaletteEnabled] = useState(
+		() => localStorage.getItem("zenith-notch-palette-enabled") !== "false"
+	);
+	const settingsPaletteEnabledRef = useRef(settingsPaletteEnabled);
+	settingsPaletteEnabledRef.current = settingsPaletteEnabled;
 
 	const [notificationsEnabled, setNotificationsEnabled] = useState(
 		() => localStorage.getItem("zenith-notifications-enabled") !== "false"
@@ -1296,13 +841,14 @@ function App() {
 		});
 	};
 
+	const setNotificationsSilentValue = useCallback((silent: boolean) => {
+		setNotificationsSilent(silent);
+		localStorage.setItem("zenith-notifications-silent", String(silent));
+		invoke("save_setting", { key: "zenith-notifications-silent", value: String(silent) }).catch(console.error);
+	}, []);
+
 	const toggleNotificationsSilentSetting = () => {
-		setNotificationsSilent((prev) => {
-			const next = !prev;
-			localStorage.setItem("zenith-notifications-silent", String(next));
-			invoke("save_setting", { key: "zenith-notifications-silent", value: String(next) }).catch(console.error);
-			return next;
-		});
+		setNotificationsSilentValue(!notificationsSilent);
 	};
 
 	const toggleNotificationsNotchSetting = () => {
@@ -1316,6 +862,9 @@ function App() {
 
 	const [settingsTimerSoundEnabled, setSettingsTimerSoundEnabled] = useState(
 		() => localStorage.getItem("zenith-timer-sound-enabled") !== "false"
+	);
+	const [settingsTimerAutoDnd, setSettingsTimerAutoDnd] = useState(
+		() => localStorage.getItem("zenith-timer-auto-dnd") === "true"
 	);
 	const [settingsMusicModeEnabled, setSettingsMusicModeEnabled] = useState(
 		() => localStorage.getItem("zenith-music-mode-enabled") !== "false"
@@ -1430,6 +979,7 @@ function App() {
 					syncIntervalSec: parseInt(getVal("zenith-tasks-sync-interval", "120") || "120", 10) || 120
 				});
 				setSettingsTimerSoundEnabled(getVal("zenith-timer-sound-enabled", "true") !== "false");
+				setSettingsTimerAutoDnd(getVal("zenith-timer-auto-dnd", "false") === "true");
 				setSettingsMusicModeEnabled(getVal("zenith-music-mode-enabled", "true") !== "false");
 				setRememberPanelEnabled(
 					(getVal("zenith-notch-remember-panel") ?? getVal("zenith-notch-click-to-open", "true")) !== "false"
@@ -1438,6 +988,7 @@ function App() {
 				setShelfPersist(getVal("zenith-shelf-persist", "false") === "true");
 				setSettingsClipboardEnabled(getVal("zenith-clipboard-enabled", "true") !== "false");
 				setSettingsAutomationsEnabled(getVal("zenith-automations-enabled", "true") !== "false");
+				setSettingsPaletteEnabled(getVal("zenith-notch-palette-enabled", "true") !== "false");
 				setSettingsMusicCompactNotch(getVal("zenith-music-compact-notch", "true") !== "false");
 				setLastPanel(asNotchPanel(getVal("zenith-notch-last-panel")));
 				setAiChatConfig({
@@ -1627,6 +1178,7 @@ function App() {
 			"zenith-notifications-silent": (v: unknown) => setNotificationsSilent(v === true || v === "true"),
 			"zenith-notifications-notch-enabled": (v: unknown) => setNotificationsNotchEnabled(v !== false && v !== "false"),
 			"zenith-timer-sound-enabled": setSettingsTimerSoundEnabled,
+			"zenith-timer-auto-dnd": (v: unknown) => setSettingsTimerAutoDnd(v === true || v === "true"),
 			"zenith-music-mode-enabled": setSettingsMusicModeEnabled,
 			"zenith-notch-remember-panel": setRememberPanelEnabled,
 			"zenith-notch-default-panel": (v: unknown) =>
@@ -1705,6 +1257,8 @@ function App() {
 				setSettingsClipboardEnabled(v !== false && v !== "false"),
 			"zenith-automations-enabled": (v) =>
 				setSettingsAutomationsEnabled(v !== false && v !== "false"),
+			"zenith-notch-palette-enabled": (v) =>
+				setSettingsPaletteEnabled(v !== false && v !== "false"),
 			"zenith-ai-chat-provider": (v) =>
 				setAiChatConfig((prev) => ({
 					...prev,
@@ -1831,8 +1385,6 @@ function App() {
 	}, [windowLabel, systemSettingsReady, waitForStartupSplash, dockEnabled, dockMode, notchMode, notchEnabled]);
 
 	// Notch panel mode state: 'music', 'calendar', 'command-center', 'shelf', or 'status'
-	const [notchPanelMode, setNotchPanelMode] = useState<NotchPanelMode>("status");
-
 	const canShowNotificationBanner =
 		!showAthanBanner && !isOpen && (notchPanelMode === "status" || notchPanelMode === "music");
 	const winNotifications = useWindowsNotifications({
@@ -1961,207 +1513,38 @@ function App() {
 			.catch(() => {});
 	}, []);
 
-	// LAN Drop QR sharing state
-	type LanDropSession = {
-		url: string;
-		ip: string;
-		port: number;
-		token: string;
-		file_count: number;
-		expires_in_secs: number;
-		connected: boolean;
-	};
-	const [lanDropSession, setLanDropSession] = useState<LanDropSession | null>(null);
-	const [lanDropRemaining, setLanDropRemaining] = useState(0);
-	const [lanDropConnected, setLanDropConnected] = useState(false);
-	const [lanDropError, setLanDropError] = useState<string | null>(null);
-	const [lanDropCopied, setLanDropCopied] = useState(false);
-	const [lanDropLoading, setLanDropLoading] = useState(false);
-
-	type OnlineShareResult = {
-		url: string;
-		provider: string;
-		is_live_tunnel: boolean;
-		local_url: string | null;
-		expires_label: string;
-	};
-	const [onlineShareResult, setOnlineShareResult] = useState<OnlineShareResult | null>(null);
-	const [onlineShareLoading, setOnlineShareLoading] = useState(false);
-	const [onlineShareStatus, setOnlineShareStatus] = useState<string | null>(null);
-	const [onlineShareError, setOnlineShareError] = useState<string | null>(null);
-	const [onlineShareCopied, setOnlineShareCopied] = useState(false);
-
-	const onlineShareSvg = useMemo(
-		() => (onlineShareResult ? qrToSvgPaths(onlineShareResult.url, 4) : null),
-		[onlineShareResult]
-	);
-
-	const stopOnlineShare = useCallback(async () => {
-		const wasTunnel = onlineShareResult?.is_live_tunnel;
-		setOnlineShareResult(null);
-		setOnlineShareStatus(null);
-		setOnlineShareError(null);
-		setOnlineShareCopied(false);
-		if (wasTunnel) {
-			await invoke("online_share_stop_tunnel").catch(() => {});
-		}
-	}, [onlineShareResult]);
-
-	const startOnlineShare = useCallback(
-		async (overrideItems?: ShelfItem[]) => {
-			const itemsToShare = overrideItems ?? shelfItemsRef.current;
-			const provider = localStorage.getItem("zenith-share-provider") || "tunnel";
-			if (onlineShareLoading || (itemsToShare.length === 0 && provider !== "tunnel")) return;
-			setOnlineShareLoading(true);
-			setOnlineShareError(null);
-			setOnlineShareStatus(t.notchUi.shelfOnlineSharePreparing);
-			try {
-				const payload = itemsToShare.map((item) => ({
-					path: item.type === "file" ? (item.path ?? null) : null,
-					name: item.name,
-					text: item.type === "text" ? (item.text ?? "") : null
-				}));
-				const res = await invoke<OnlineShareResult>("online_share_items", {
-					input: {
-						items: payload,
-						lang
-					}
-				});
-				setOnlineShareResult(res);
-				setOnlineShareStatus(null);
-				const autoCopy = localStorage.getItem("zenith-share-auto-copy") !== "false";
-				if (autoCopy) {
-					void writeText(res.url);
-					setOnlineShareCopied(true);
-					window.setTimeout(() => setOnlineShareCopied(false), 1800);
-				}
-			} catch (e: any) {
-				const msg = typeof e === "string" ? e : t.notchUi.shelfOnlineShareError;
-				setOnlineShareError(msg);
-				setOnlineShareStatus(null);
-			} finally {
-				setOnlineShareLoading(false);
-			}
-		},
-		[onlineShareLoading, lang, t.notchUi.shelfOnlineSharePreparing, t.notchUi.shelfOnlineShareError]
-	);
-
-	const pickAndStartOnlineShare = useCallback(async () => {
-		if (onlineShareLoading || lanDropLoading) return;
-		const provider = localStorage.getItem("zenith-share-provider") || "tunnel";
-		if (provider === "tunnel") {
-			await startOnlineShare([]);
-			return;
-		}
-		try {
-			const { open } = await import("@tauri-apps/plugin-dialog");
-			const selected = await open({ multiple: true });
-			const paths = Array.isArray(selected) ? selected : selected ? [selected] : [];
-			if (paths.length === 0) return;
-			addShelfItems(paths, "local");
-			const items: ShelfItem[] = paths.map((p) => ({
-				id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-				type: "file",
-				name: p.split("\\").pop()?.split("/").pop() || p,
-				path: p,
-				timestamp: Date.now(),
-				source: "local"
-			}));
-			await startOnlineShare(items);
-		} catch {}
-	}, [onlineShareLoading, lanDropLoading, startOnlineShare]);
-
-	useEffect(() => {
-		if (windowLabel !== "main") return;
-		const unsub = listen<{ stage: string; message: string }>("online-share-status", (e) => {
-			if (e.payload?.stage === "ready") {
-				setOnlineShareStatus(null);
-			} else if (e.payload?.stage === "downloading_tool") {
-				setOnlineShareStatus(t.notchUi.shelfOnlineShareDownloadingTool);
-			} else if (e.payload?.stage === "starting_tunnel") {
-				setOnlineShareStatus(t.notchUi.shelfOnlineShareStartingTunnel);
-			} else if (e.payload?.stage === "uploading") {
-				setOnlineShareStatus(t.notchUi.shelfOnlineShareUploading);
-			}
-		});
-		return () => {
-			void unsub.then((f) => f());
-		};
-	}, [windowLabel, t.notchUi]);
-
-	const lanDropSvg = useMemo(
-		() => (lanDropSession ? qrToSvgPaths(lanDropSession.url, 4) : null),
-		[lanDropSession]
-	);
-
-	const stopLanDrop = useCallback(async () => {
-		setLanDropSession(null);
-		setLanDropRemaining(0);
-		setLanDropConnected(false);
-		setLanDropError(null);
-		await invoke("lan_drop_stop").catch(() => {});
-	}, []);
-
-	const startLanDrop = useCallback(async () => {
-		if (lanDropLoading) return;
-		setLanDropLoading(true);
-		setLanDropError(null);
-		try {
-			const payload = shelfItemsRef.current.map((item) => ({
-				path: item.type === "file" ? (item.path ?? null) : null,
-				name: item.name,
-				text: item.type === "text" ? (item.text ?? "") : null
-			}));
-			const info = await invoke<LanDropSession>("lan_drop_start", {
-				items: payload,
-				lang
-			});
-			setLanDropSession(info);
-			setLanDropRemaining(info.expires_in_secs);
-			setLanDropConnected(Boolean(info.connected));
-		} catch (e) {
-			const msg = typeof e === "string" ? e : t.notchUi.shelfLanDropError;
-			setLanDropError(msg);
-		} finally {
-			setLanDropLoading(false);
-		}
-	}, [lanDropLoading, lang, t.notchUi.shelfLanDropError]);
-
-	useEffect(() => {
-		if (!lanDropSession || lanDropConnected) return;
-		const timer = window.setInterval(() => {
-			setLanDropRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
-		}, 1000);
-		return () => window.clearInterval(timer);
-	}, [lanDropSession, lanDropConnected]);
-
-	useEffect(() => {
-		if (windowLabel !== "main") return;
-		const unsubs = [
-			listen<{ path: string; name: string; size: number }>("lan-drop-received", (e) => {
-				if (e.payload?.path) {
-					addShelfItems([e.payload.path], "lan-drop");
-					showShelfNotice(t.notchUi.shelfLanDropReceived(e.payload.name));
-				}
-			}),
-			listen<{ name: string }>("lan-drop-downloaded", (e) => {
-				if (e.payload?.name) {
-					showShelfNotice(t.notchUi.shelfLanDropDownloaded(e.payload.name));
-				}
-			}),
-			listen("lan-drop-connected", () => {
-				setLanDropConnected(true);
-			}),
-			listen("lan-drop-closed", () => {
-				setLanDropSession(null);
-				setLanDropRemaining(0);
-				setLanDropConnected(false);
-			})
-		];
-		return () => {
-			unsubs.forEach((p) => p.then((f) => f()));
-		};
-	}, [windowLabel, t.notchUi]);
+	// LAN Drop & Online Share state (managed by useNotchShare)
+	const shelfItemsRef = useRef<ShelfItem[]>(shelfItems);
+	shelfItemsRef.current = shelfItems;
+	const addShelfItemsRef = useRef<(paths: string[], source?: "local" | "lan-drop") => void>(() => {});
+	const showShelfNoticeRef = useRef<(message: string) => void>(() => {});
+	const {
+		lanDropSession,
+		lanDropRemaining,
+		lanDropConnected,
+		lanDropError,
+		lanDropCopied,
+		setLanDropCopied,
+		lanDropLoading,
+		lanDropSvg,
+		startLanDrop,
+		stopLanDrop,
+		onlineShareResult,
+		onlineShareLoading,
+		onlineShareStatus,
+		onlineShareError,
+		onlineShareCopied,
+		setOnlineShareCopied,
+		onlineShareSvg,
+		startOnlineShare,
+		pickAndStartOnlineShare,
+		stopOnlineShare
+	} = useNotchShare({
+		windowLabel,
+		shelfItemsRef,
+		addShelfItemsRef,
+		showShelfNoticeRef
+	});
 
 	// Picking a file back up is a drag-out gesture: press, move past a small
 	// threshold, and the OS takes over the drag. A press without movement is a
@@ -2391,11 +1774,6 @@ function App() {
 		}
 	};
 
-	// A full shelf never evicts silently: whatever fits is added and the rest
-	// is reported. Reads through a ref so the drop listener (mounted once) sees
-	// the current list.
-	const shelfItemsRef = useRef<ShelfItem[]>(shelfItems);
-	shelfItemsRef.current = shelfItems;
 	// Tiles that were just added get an entrance animation; ones restored when
 	// the panel reopens do not (the panel itself already fades in).
 	const shelfNewIdsRef = useRef<Set<string>>(new Set());
@@ -2415,6 +1793,7 @@ function App() {
 			setShelfNotice(null);
 		}, 2600);
 	};
+	showShelfNoticeRef.current = showShelfNotice;
 
 	const addShelfItems = (paths: string[], source: "local" | "lan-drop" = "local") => {
 		if (paths.length === 0) return;
@@ -2447,6 +1826,7 @@ function App() {
 		markShelfNew(added.map((i) => i.id));
 		setShelfItems([...added, ...prev]);
 	};
+	addShelfItemsRef.current = addShelfItems;
 
 	const addShelfText = (text: string) => {
 		const prev = shelfItemsRef.current;
@@ -2803,6 +2183,8 @@ function App() {
 			target.closest(".auto-notch-body") ||
 			target.closest(".clipboard-list") ||
 			target.closest(".clipboard-search-input") ||
+			target.closest(".palette-list") ||
+			target.closest(".palette-input") ||
 			target.closest(".translator-notch-content") ||
 			target.closest(".converter-notch-content") ||
 			target.closest(".notification-notch-body") ||
@@ -2840,7 +2222,8 @@ function App() {
 			notificationBannerOpenRef.current ||
 			notchPanelMode === "translator" ||
 			notchPanelMode === "converter" ||
-			notchPanelMode === "voice"
+			notchPanelMode === "voice" ||
+			notchPanelMode === "palette"
 		) {
 			return false;
 		}
@@ -2862,167 +2245,39 @@ function App() {
 		setNotchPanelMode(panels[(index + direction + panels.length) % panels.length]);
 	};
 
-	// Timer state
-	const [timerSeconds, setTimerSeconds] = useState(0);
-	const [isTimerRunning, setIsTimerRunning] = useState(false);
-	const [isTimerFinished, setIsTimerFinished] = useState(false);
-	const [isEditingTimer, setIsEditingTimer] = useState(false);
-	const [timerEditDigits, setTimerEditDigits] = useState("");
-	const [lastDurationSeconds, setLastDurationSeconds] = useState(() => {
-		const stored = parseInt(localStorage.getItem("zenith-timer-last-duration") || "", 10);
-		return Number.isFinite(stored) && stored > 0 ? stored : 25 * 60;
+	// Timer state (managed by useNotchTimer)
+	const {
+		timerSeconds,
+		isTimerRunning,
+		isTimerFinished,
+		lastDurationSeconds,
+		isEditingTimer,
+		timerEditDigits,
+		setTimerEditDigits,
+		timerInputRef,
+		timerEditValid,
+		timerState,
+		timerEndTime,
+		minuteDigitItems,
+		secondDigitItems,
+		clockCompact,
+		primaryTimerLabel,
+		timerActive,
+		startTimer,
+		resetTimer,
+		handlePrimaryTimerAction,
+		beginTimerEdit,
+		commitTimerEdit,
+		formatTimerTime
+	} = useNotchTimer({
+		timeFormat24h,
+		settingsTimerSoundEnabled,
+		settingsTimerAutoDnd,
+		notificationsSilent,
+		setNotificationsSilentValue,
+		notchMode,
+		triggerEventPeek
 	});
-	const timerInputRef = useRef<HTMLInputElement>(null);
-	const timerEditActiveRef = useRef(false);
-	const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-	const prevTimerFinishedRef = useRef(false);
-
-	const formatTimerTime = (totalSeconds: number) => {
-		const mins = Math.floor(Math.abs(totalSeconds) / 60);
-		const secs = Math.abs(totalSeconds) % 60;
-		return `${mins}:${secs.toString().padStart(2, "0")}`;
-	};
-
-	const startTimer = (seconds: number) => {
-		// Unlock audio here (user gesture) so the completion chime can play later.
-		getTimerChimeCtx();
-		timerEditActiveRef.current = false;
-		setIsEditingTimer(false);
-		setTimerSeconds(seconds);
-		setLastDurationSeconds(seconds);
-		localStorage.setItem("zenith-timer-last-duration", String(seconds));
-		setIsTimerRunning(true);
-		setIsTimerFinished(false);
-	};
-
-	const resetTimer = () => {
-		timerEditActiveRef.current = false;
-		setIsEditingTimer(false);
-		setIsTimerRunning(false);
-		setTimerSeconds(0);
-		setIsTimerFinished(false);
-	};
-
-	// Idle/finished play restarts the last duration; paused play resumes.
-	const handlePrimaryTimerAction = () => {
-		if (isEditingTimer) {
-			commitTimerEdit(true);
-		} else if (isTimerRunning) {
-			setIsTimerRunning(false);
-		} else if (timerSeconds > 0) {
-			getTimerChimeCtx();
-			setIsTimerRunning(true);
-		} else {
-			startTimer(lastDurationSeconds);
-		}
-	};
-
-	// Clicking the big time turns it into a masked editor. Digits fill from the
-	// right, so the colon never has to be typed.
-	const beginTimerEdit = () => {
-		if (isTimerRunning || isEditingTimer) return;
-		if (isTimerFinished) resetTimer();
-		const base = timerSeconds > 0 ? timerSeconds : lastDurationSeconds;
-		setTimerEditDigits(timerSecondsToDigits(base));
-		timerEditActiveRef.current = true;
-		setIsEditingTimer(true);
-	};
-
-	const commitTimerEdit = (start: boolean) => {
-		if (!timerEditActiveRef.current) return;
-		timerEditActiveRef.current = false;
-		setIsEditingTimer(false);
-		const total = timerDigitsToSeconds(timerEditDigits);
-		if (total === null) return;
-		const base = timerSeconds > 0 ? timerSeconds : lastDurationSeconds;
-		// A tap that changes nothing (e.g. paused timer) must not reset the state.
-		if (!start && total === base) return;
-		localStorage.setItem("zenith-timer-last-duration", String(total));
-		setLastDurationSeconds(total);
-		setTimerSeconds(start ? total : 0);
-		setIsTimerRunning(start);
-		setIsTimerFinished(false);
-		if (start) getTimerChimeCtx();
-	};
-
-	useEffect(() => {
-		if (!isEditingTimer) return;
-		invoke("set_notch_keyboard_focus", { focused: true }).catch(() => {});
-		timerInputRef.current?.focus();
-		timerInputRef.current?.select();
-		return () => {
-			invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-		};
-	}, [isEditingTimer]);
-
-	const timerEditValid = timerDigitsToSeconds(timerEditDigits) !== null;
-
-	const timerState: "idle" | "running" | "paused" | "finished" = isEditingTimer
-		? "idle"
-		: isTimerFinished
-			? "finished"
-			: isTimerRunning
-				? "running"
-				: timerSeconds > 0
-					? "paused"
-					: "idle";
-	const timerDisplaySeconds =
-		timerSeconds > 0 || isTimerFinished ? timerSeconds : lastDurationSeconds;
-	const primaryTimerLabel = isTimerRunning
-		? nu.timerPause
-		: timerSeconds > 0
-			? nu.timerResume
-			: isTimerFinished
-				? nu.timerRestart
-				: nu.timerStart;
-	const timerEndTime =
-		timerSeconds > 0 && !isTimerFinished
-			? new Date(Date.now() + timerSeconds * 1000).toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-US", {
-					hour: "2-digit",
-					minute: "2-digit",
-					hour12: !timeFormat24h
-				})
-			: null;
-
-	// Split the display time into individual flip-clock digits. Keys are counted
-	// from the right so existing digits keep their identity when minutes grow
-	// from two digits to three. While editing, the same clock renders the digits
-	// being typed so the layout never changes.
-	const clockText = isEditingTimer
-		? formatTimerDigits(timerEditDigits)
-		: formatTimerTime(timerDisplaySeconds);
-	const [clockMinutesText, clockSecondsText] = clockText.split(":");
-	const clockMinutesPadded = clockMinutesText.padStart(2, "0");
-	const clockCompact = clockMinutesPadded.length > 2;
-	const minuteDigitItems = clockMinutesPadded
-		.split("")
-		.map((digit, i, arr) => ({ digit, key: `m${arr.length - i}` }));
-	const secondDigitItems = clockSecondsText
-		.split("")
-		.map((digit, i, arr) => ({ digit, key: `s${arr.length - i}` }));
-
-	useEffect(() => {
-		if (isTimerRunning && timerSeconds > 0) {
-			timerIntervalRef.current = setInterval(() => {
-				setTimerSeconds((s) => s - 1);
-			}, 1000);
-		} else if (isTimerRunning && timerSeconds === 0) {
-			setIsTimerRunning(false);
-			setIsTimerFinished(true);
-		}
-		return () => {
-			if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-		};
-	}, [isTimerRunning, timerSeconds === 0]);
-
-	// Completion moment: chime once and reveal the notch in peek mode.
-	useEffect(() => {
-		if (isTimerFinished && !prevTimerFinishedRef.current) {
-			if (settingsTimerSoundEnabled) playTimerChime();
-			if (notchMode === "peek") triggerEventPeek(6000);
-		}
-		prevTimerFinishedRef.current = isTimerFinished;
-	}, [isTimerFinished, settingsTimerSoundEnabled, notchMode, triggerEventPeek]);
 
 	const lastTrackRef = useRef<string | null>(null);
 	const lastPlayingRef = useRef<boolean>(false);
@@ -3045,7 +2300,6 @@ function App() {
 	// time. Music fades a few seconds after playback stops. A set timer
 	// (running, paused or just finished) takes the pill, and music then moves to
 	// its own bubble beside it.
-	const timerActive = timerSeconds > 0 || isTimerFinished;
 	const peekMuted = notchMode === "peek" && !isHovered;
 	const musicActivity =
 		!peekMuted &&
@@ -3091,7 +2345,8 @@ function App() {
 			notificationBannerOpenRef.current ||
 			notchPanelMode === "translator" ||
 			notchPanelMode === "converter" ||
-			notchPanelMode === "voice"
+			notchPanelMode === "voice" ||
+			notchPanelMode === "palette"
 		) {
 			return;
 		}
@@ -3160,6 +2415,35 @@ function App() {
 			setNotchPanelMode(isOpen ? openingPanel() : collapsedMode);
 		}
 	}, [settingsAutomationsEnabled, notchPanelMode, isOpen]);
+
+	useEffect(() => {
+		if (!settingsPaletteEnabled && notchPanelMode === "palette") {
+			setNotchPinned(false);
+			setNotchPanelMode(isOpen ? openingPanel() : collapsedMode);
+		}
+	}, [settingsPaletteEnabled, notchPanelMode, isOpen]);
+
+	useEffect(() => {
+		if (windowLabel !== "main") return;
+		const unsub = listen("notch-toggle-palette", () => {
+			if (!settingsPaletteEnabledRef.current) return;
+			if (notchPanelModeRef.current === "palette" && isOpenRef.current) {
+				setNotchPinned(false);
+				setIsOpen(false);
+				setIsHovered(false);
+				setIsNotchHovered(false);
+				setNotchPanelMode(restingModeRef.current);
+				return;
+			}
+			setIsHovered(true);
+			setIsOpen(true);
+			setNotchPinned(true);
+			setNotchPanelMode("palette");
+		});
+		return () => {
+			void unsub.then((f) => f());
+		};
+	}, [windowLabel]);
 
 	const rememberTasksSubTab = useCallback((tab: TasksSubTab) => {
 		setTasksConfig((prev) => ({ ...prev, lastTab: tab }));
@@ -4145,6 +3429,7 @@ function App() {
 		if (notchPanelMode === "ai-chat" && isOpen) return 480;
 		if (notchPanelMode === "automations" && isOpen) return 480;
 		if (notchPanelMode === "clipboard" && isOpen) return 480;
+		if (notchPanelMode === "palette" && isOpen) return 480;
 		if (notchPanelMode === "shelf") return lanDropSession || onlineShareResult ? 480 : 380;
 		if (notchPanelMode === "command-center" && isOpen) return 350;
 		if (notchPanelMode === "notifications") return 370;
@@ -4204,6 +3489,7 @@ function App() {
 		if (notchPanelMode === "ai-chat") return isOpen ? 310 : 36;
 		if (notchPanelMode === "automations") return isOpen ? 310 : 36;
 		if (notchPanelMode === "clipboard") return isOpen ? 300 : 36;
+		if (notchPanelMode === "palette") return isOpen ? 310 : 36;
 		// Shelf expands on mode alone (no hover needed: there is no cursor
 		// hover during an OS drag) and is sized to exactly one row of tiles,
 		// plus room for the scrollbar once the tiles overflow it.
@@ -5450,364 +4736,51 @@ function App() {
 								{/* Command Center Panel */}
 								<AnimatePresence>
 									{!showAthanBanner && notchPanelMode === "command-center" && (
-										<motion.div
-											className="command-center-content-minimal"
+										<NotchCommandCenterPanel
 											dir={dir}
-											onClick={(e) => e.stopPropagation()}
-											initial={{ opacity: 0 }}
-											animate={{ opacity: 1 }}
-											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
-											transition={{ type: "spring", stiffness: 400, damping: 30 }}
-										>
-											{/* Pills Grid */}
-											<div className="cc-pills-grid">
-												{/* Wi-Fi Pill */}
-												<div
-													className={`cc-pill-tile ${wifiEnabled ? "active" : ""}`}
-													onClick={(e) => {
-														e.stopPropagation();
-														toggleWifi();
-													}}
-													onContextMenu={handleWifiRightClick}
-													title={nu.wifiTitle}
-												>
-													<div className="cc-pill-icon-wrapper">
-														<WifiIcon enabled={wifiEnabled} connected={wifiConnected} />
-													</div>
-													<div className="cc-pill-info">
-														<span className="cc-pill-title">{nu.wifi}</span>
-														<span className="cc-pill-status">
-															{wifiStatus === null
-																? "…"
-																: !wifiEnabled
-																	? t.common.off
-																	: wifiConnected
-																		? (wifiStatus?.ssid ?? t.common.connected)
-																		: t.common.notConnected}
-														</span>
-													</div>
-													<button
-														className="cc-pill-more"
-														aria-label={nu.wifiNetworks}
-														title={nu.wifiNetworks}
-														onClick={(e) => {
-															e.stopPropagation();
-															setNotchPanelMode("wifi");
-														}}
-													>
-														<ChevronRight />
-													</button>
-												</div>
-
-												{/* Dock Mode Pill */}
-												<div
-													className={`cc-pill-tile ${dockMode === "fixed" ? "active" : ""}`}
-													onClick={toggleDockModeSetting}
-													title={nu.dockModeTitle}
-												>
-													<div className="cc-pill-icon-wrapper">
-														<DockIcon />
-													</div>
-													<div className="cc-pill-info">
-														<span className="cc-pill-title">{nu.dockMode}</span>
-														<span className="cc-pill-status">
-															{dockMode === "fixed"
-																? t.dock.modeFixed
-																: dockMode === "smart"
-																	? t.dock.modeSmart
-																	: t.dock.modePeek}
-														</span>
-													</div>
-												</div>
-
-												{/* Bluetooth Pill */}
-												<div
-													className={`cc-pill-tile ${bluetoothEnabled ? "active" : ""} ${bluetoothBusy ? "busy" : ""}`}
-													aria-busy={bluetoothBusy}
-													onClick={(e) => {
-														e.stopPropagation();
-														if (!bluetoothBusy) void toggleBluetooth();
-													}}
-													onContextMenu={handleBluetoothRightClick}
-													title={nu.bluetoothTitle}
-												>
-													<div className="cc-pill-icon-wrapper">
-														<BluetoothIcon />
-													</div>
-													<div className="cc-pill-info">
-														<span className="cc-pill-title">{nu.bluetooth}</span>
-														<span className="cc-pill-status">
-															{!bluetoothEnabled
-																? t.common.off
-																: btConnectedNames.length === 1
-																	? btConnectedNames[0]
-																	: btConnectedNames.length > 1
-																		? nu.bluetoothConnectedCount(btConnectedNames.length)
-																		: t.common.on}
-														</span>
-													</div>
-													<button
-														className="cc-pill-more"
-														aria-label={nu.bluetoothDevices}
-														title={nu.bluetoothDevices}
-														onClick={(e) => {
-															e.stopPropagation();
-															setNotchPanelMode("bluetooth");
-														}}
-													>
-														<ChevronRight />
-													</button>
-												</div>
-
-												{/* Notch Mode Pill */}
-												<div
-													className={`cc-pill-tile ${notchMode === "fixed" ? "active" : ""}`}
-													onClick={toggleNotchModeSetting}
-													title={nu.notchModeTitle}
-												>
-													<div className="cc-pill-icon-wrapper">
-														<NotchIcon />
-													</div>
-													<div className="cc-pill-info">
-														<span className="cc-pill-title">{nu.notchMode}</span>
-														<span className="cc-pill-status">
-															{notchMode === "fixed"
-																? t.notch.modeFixed
-																: notchMode === "smart"
-																	? t.notch.modeSmart
-																	: notchMode === "work"
-																		? t.notch.modeWork
-																		: t.notch.modePeek}
-														</span>
-													</div>
-												</div>
-											</div>
-
-											{/* Circular Actions Row */}
-											<div className="cc-circular-actions-row">
-												<button
-													className={`cc-circular-btn ${notificationsSilent ? "active" : ""}`}
-													onClick={(e) => {
-														e.stopPropagation();
-														toggleNotificationsSilentSetting();
-													}}
-													title={nu.focusDnd(notificationsSilent)}
-												>
-													<MoonIcon />
-												</button>
-												{batteryDetails?.present ? (
-													<button
-														className={`cc-circular-btn ${batterySaverEnabled ? "active" : ""}`}
-														onClick={(e) => {
-															e.stopPropagation();
-															openBatterySaverSettings();
-														}}
-														title={nu.energySaver(batterySaverEnabled)}
-													>
-														<BatterySaverIcon />
-													</button>
-												) : (
-													<button
-														className={`cc-circular-btn ${keepAwakeEnabled ? "active" : ""}`}
-														onClick={(e) => {
-															e.stopPropagation();
-															toggleKeepAwake();
-														}}
-														title={nu.keepAwake(keepAwakeEnabled)}
-													>
-														<KeepAwakeIcon />
-													</button>
-												)}
-												{dockEnabled ? (
-													<button
-														className="cc-circular-btn"
-														onClick={(e) => {
-															e.stopPropagation();
-															openSystemTray(e);
-														}}
-														title={nu.systemTray}
-													>
-														<TrayIcon />
-													</button>
-												) : (
-													<button
-														className="cc-circular-btn"
-														onClick={(e) => {
-															e.stopPropagation();
-															setNotchPanelMode("clipboard");
-														}}
-														title={nu.smartClipboard}
-													>
-														<SmartClipboardIcon />
-													</button>
-												)}
-												<button
-													className="cc-circular-btn"
-													onClick={(e) => {
-														e.stopPropagation();
-														setNotchPanelMode("notifications");
-													}}
-													onContextMenu={(e) => {
-														e.preventDefault();
-														e.stopPropagation();
-														invoke("open_notification_center");
-													}}
-													title={nu.notificationsBtnTitle}
-												>
-													<BellIcon />
-												</button>
-												<button
-													className="cc-circular-btn"
-													onClick={(e) => {
-														e.stopPropagation();
-														openSettingsWindow();
-													}}
-													title={nu.zenithSettings}
-												>
-													<SettingsIcon />
-												</button>
-												<button
-													className="cc-circular-btn"
-													onClick={(e) => {
-														e.stopPropagation();
-														invoke("restart_zenith");
-													}}
-													title={nu.restartZenith}
-												>
-													<ReloadIcon />
-												</button>
-											</div>
-
-											{/* Classic Sliders Area */}
-											<div className="cc-classic-sliders-area">
-												{/* Volume Slider */}
-												<div className="cc-classic-slider-row">
-													<div className="cc-classic-slider-label">
-														<VolumeLowIcon style={{ opacity: 0.5 }} />
-														<span>{nu.volume}</span>
-													</div>
-													<div className="cc-classic-slider-track">
-														<input
-															type="range"
-															min="0"
-															max="1"
-															step="0.01"
-															value={displayVolume}
-															onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-															onPointerDown={(e) => e.stopPropagation()}
-															onClick={(e) => e.stopPropagation()}
-															className="cc-classic-input"
-														/>
-														<div
-															className="cc-classic-fill"
-															style={{ width: `${displayVolume * 100}%` }}
-														/>
-													</div>
-													<span className="cc-classic-percentage">
-														{Math.round(displayVolume * 100)}%
-													</span>
-												</div>
-
-												{/* Brightness Slider */}
-												<div className="cc-classic-slider-row">
-													<div className="cc-classic-slider-label">
-														<BrightnessLowIcon />
-														<span>{nu.brightness}</span>
-													</div>
-													<div className="cc-classic-slider-track">
-														<input
-															type="range"
-															min="0"
-															max="100"
-															step="1"
-															value={currentBrightness}
-															onChange={(e) => handleBrightnessChange(parseInt(e.target.value))}
-															onPointerDown={(e) => e.stopPropagation()}
-															onClick={(e) => e.stopPropagation()}
-															className="cc-classic-input"
-														/>
-														<div
-															className="cc-classic-fill"
-															style={{ width: `${currentBrightness}%` }}
-														/>
-													</div>
-													<span className="cc-classic-percentage">{currentBrightness}%</span>
-												</div>
-											</div>
-										</motion.div>
+											wifiEnabled={wifiEnabled}
+											wifiConnected={wifiConnected}
+											wifiStatus={wifiStatus}
+											toggleWifi={toggleWifi}
+											handleWifiRightClick={handleWifiRightClick}
+											dockMode={dockMode}
+											toggleDockModeSetting={toggleDockModeSetting}
+											bluetoothEnabled={bluetoothEnabled}
+											bluetoothBusy={bluetoothBusy}
+											btConnectedNames={btConnectedNames}
+											toggleBluetooth={toggleBluetooth}
+											handleBluetoothRightClick={handleBluetoothRightClick}
+											notchMode={notchMode}
+											toggleNotchModeSetting={toggleNotchModeSetting}
+											notificationsSilent={notificationsSilent}
+											toggleNotificationsSilentSetting={toggleNotificationsSilentSetting}
+											batteryDetails={batteryDetails}
+											batterySaverEnabled={batterySaverEnabled}
+											openBatterySaverSettings={openBatterySaverSettings}
+											keepAwakeEnabled={keepAwakeEnabled}
+											toggleKeepAwake={toggleKeepAwake}
+											dockEnabled={dockEnabled}
+											openSystemTray={openSystemTray}
+											openSettingsWindow={openSettingsWindow}
+											setNotchPanelMode={setNotchPanelMode}
+											displayVolume={displayVolume}
+											handleVolumeChange={handleVolumeChange}
+											currentBrightness={currentBrightness}
+											handleBrightnessChange={handleBrightnessChange}
+										/>
 									)}
 								</AnimatePresence>
 
 								{/* Translator Card in Notch */}
 								<AnimatePresence>
 									{!showAthanBanner && notchPanelMode === "translator" && notchTranslation && (
-										<motion.div
-											key="translator-notch-view"
-											className={`translator-notch-content ${notchTranslation.error ? "is-error" : ""}`}
-											dir="rtl"
-											onClick={(e) => e.stopPropagation()}
-											initial={{ opacity: 0, y: -4 }}
-											animate={{ opacity: 1, y: 0 }}
-											exit={{
-												opacity: 0,
-												filter: "blur(4px)",
-												transition: { duration: 0.1 }
-											}}
-											transition={{ type: "spring", stiffness: 420, damping: 32 }}
-										>
-											{notchTranslation.status === "loading" ? (
-												<div className="translator-notch-loading">
-													<span className="translator-notch-spinner" />
-													<span>{notchTranslation.title}</span>
-												</div>
-											) : (
-												<>
-													<div
-														className={`translator-notch-body ${notchTranslation.error ? "error" : ""}`}
-														style={{ fontSize: `${notchTranslation.fontSize}px` }}
-														dir="auto"
-													>
-														{notchTranslation.text}
-													</div>
-													<div className="translator-notch-footer">
-														<div className="translator-notch-title-wrap">
-															<span className="translator-notch-dot" />
-															<span className="translator-notch-title">{notchTranslation.title}</span>
-														</div>
-														<div className="translator-notch-actions">
-															<button
-																type="button"
-																className="translator-notch-ghost-btn"
-																onClick={dismissNotchTranslation}
-																title={t.common.dismiss}
-																aria-label={t.common.dismiss}
-															>
-																<X size={13} strokeWidth={2.2} />
-															</button>
-															<button
-																type="button"
-																className={`translator-notch-copy-btn ${notchTranslationCopied ? "copied" : ""}`}
-																onClick={() => {
-																	if (!notchTranslation.text) return;
-																	invoke("translator_copy_text", { text: notchTranslation.text }).catch(() => {});
-																	setNotchTranslationCopied(true);
-																	window.setTimeout(() => setNotchTranslationCopied(false), 1600);
-																}}
-															>
-																{notchTranslationCopied ? <Check size={12} strokeWidth={2.5} /> : <Copy size={11} />}
-																<span>{notchTranslationCopied ? "تم النسخ" : "نسخ"}</span>
-															</button>
-														</div>
-													</div>
-													<div className="translator-notch-progress">
-														<div
-															className="translator-notch-progress-fill"
-															style={{ width: `${notchTranslationRemainingPct}%` }}
-														/>
-													</div>
-												</>
-											)}
-										</motion.div>
+										<NotchTranslatorCard
+											notchTranslation={notchTranslation}
+											notchTranslationCopied={notchTranslationCopied}
+											setNotchTranslationCopied={setNotchTranslationCopied}
+											notchTranslationRemainingPct={notchTranslationRemainingPct}
+											dismissNotchTranslation={dismissNotchTranslation}
+										/>
 									)}
 								</AnimatePresence>
 
@@ -5847,236 +4820,40 @@ function App() {
 								{/* Converter Completion / Failure Card in Notch */}
 								<AnimatePresence>
 									{!showAthanBanner && notchPanelMode === "converter" && notchConverterToast && (
-										<motion.div
-											key="converter-notch-view"
-											className={`converter-notch-content is-${notchConverterToast.status} ${
-												notchConverterToast.status === "completed" &&
-												notchConverterToast.outputs.length > 0
-													? "is-clickable"
-													: ""
-											}`}
+										<NotchConverterCard
 											dir={dir}
-											onClick={(e) => {
-												e.stopPropagation();
-												if (
-													notchConverterToast.status === "completed" &&
-													notchConverterToast.outputs.length > 0
-												) {
-													invoke("converter_open_output", {
-														path: notchConverterToast.outputs[0]
-													}).catch(() => {});
-													dismissNotchConverterToast();
-												}
-											}}
-											initial={{ opacity: 0, y: -4 }}
-											animate={{ opacity: 1, y: 0 }}
-											exit={{
-												opacity: 0,
-												filter: "blur(4px)",
-												transition: { duration: 0.1 }
-											}}
-											transition={{ type: "spring", stiffness: 420, damping: 32 }}
-										>
-											<div className="converter-notch-row">
-												<div className={`converter-notch-badge is-${notchConverterToast.status}`}>
-													{notchConverterToast.status === "completed" ? (
-														<CheckCircle2 size={15} strokeWidth={2.2} />
-													) : (
-														<AlertCircle size={15} strokeWidth={2.2} />
-													)}
-												</div>
-
-												<div className="converter-notch-meta">
-													<div className="converter-notch-title-row">
-														<span className="converter-notch-title">
-															{notchConverterToast.status === "completed"
-																? nu.converterDone
-																: nu.converterFailed}
-														</span>
-														{notchConverterToast.targetLabel && (
-															<span className="converter-notch-format-pill" dir="ltr">
-																{notchConverterToast.targetLabel}
-															</span>
-														)}
-													</div>
-													<div className="converter-notch-sub" dir="auto">
-														{notchConverterToast.status === "completed"
-															? notchConverterToast.outputs.length > 1
-																? nu.converterFilesReady(notchConverterToast.outputs.length)
-																: converterBaseName(
-																		notchConverterToast.outputs[0] ??
-																			notchConverterToast.inputs[0] ??
-																			""
-																	) || nu.converterFilesReady(1)
-															: notchConverterToast.error ||
-																converterBaseName(notchConverterToast.inputs[0] ?? "")}
-													</div>
-												</div>
-
-												<div className="converter-notch-actions">
-													{notchConverterToast.status === "completed" &&
-														notchConverterToast.outputs.length > 0 && (
-															<>
-																<button
-																	type="button"
-																	className="converter-notch-open-btn"
-																	onClick={(e) => {
-																		e.stopPropagation();
-																		invoke("converter_open_output", {
-																			path: notchConverterToast.outputs[0]
-																		}).catch(() => {});
-																		dismissNotchConverterToast();
-																	}}
-																	title={nu.converterOpen}
-																>
-																	<span>{nu.converterOpen}</span>
-																</button>
-																<button
-																	type="button"
-																	className="converter-notch-ghost-btn"
-																	onClick={(e) => {
-																		e.stopPropagation();
-																		invoke("converter_open_output", {
-																			path: notchConverterToast.outputs[0],
-																			revealInFolder: true
-																		}).catch(() => {});
-																		dismissNotchConverterToast();
-																	}}
-																	title={nu.converterReveal}
-																	aria-label={nu.converterReveal}
-																>
-																	<FolderOpen size={13} strokeWidth={2} />
-																</button>
-															</>
-														)}
-													<button
-														type="button"
-														className="converter-notch-ghost-btn"
-														onClick={(e) => {
-															e.stopPropagation();
-															dismissNotchConverterToast();
-														}}
-														title={t.common.dismiss}
-														aria-label={t.common.dismiss}
-													>
-														<X size={13} strokeWidth={2.2} />
-													</button>
-												</div>
-											</div>
-										</motion.div>
+											notchConverterToast={notchConverterToast}
+											dismissNotchConverterToast={dismissNotchConverterToast}
+										/>
 									)}
 								</AnimatePresence>
 
 								{/* Calendar & Timer Split View */}
 								<AnimatePresence>
 									{!showAthanBanner && settingsCalendarEnabled && isCalendarMode && (
-										<motion.div
-											className="calendar-timer-content split-view"
+										<NotchCalendarTimerPanel
 											dir={dir}
-											onClick={(e) =>
-												e.stopPropagation()
-											} /* Block mode switches when clicking inside */
-											initial={{ opacity: 0 }}
-											animate={{ opacity: 1 }}
-											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
-											transition={{ type: "spring", stiffness: 400, damping: 30 }}
-										>
-											<div className="calendar-column">
-												<Calendar />
-											</div>
-
-											<div className="timer-column">
-												<div className={`timer-section-new state-${timerState}`}>
-													<div className="timer-main">
-														<div className="timer-status">
-															{isEditingTimer
-																? nu.timerSetDuration
-																: isTimerFinished
-																	? nu.timerTimesUp
-																	: timerEndTime
-																		? timerState === "paused"
-																			? nu.timerPausedEnds(timerEndTime)
-																			: nu.timerEnds(timerEndTime)
-																		: nu.timerClickToEdit}
-														</div>
-
-														<div className={`timer-clock-row ${isEditingTimer ? "editing" : ""}`}>
-															<div
-																className={`timer-clock ${isEditingTimer && !timerEditValid ? "invalid" : ""}`}
-																onClick={beginTimerEdit}
-																title={isTimerRunning ? undefined : nu.timerClickToEdit}
-															>
-																{minuteDigitItems.map(({ digit, key }) => (
-																	<RollDigit key={key} value={digit} compact={clockCompact} />
-																))}
-																<span className="timer-colon">:</span>
-																{secondDigitItems.map(({ digit, key }) => (
-																	<RollDigit key={key} value={digit} compact={clockCompact} />
-																))}
-															</div>
-															<span className="timer-edit-underline" aria-hidden="true" />
-															{isEditingTimer && (
-																<input
-																	ref={timerInputRef}
-																	className="timer-edit-input"
-																	type="text"
-																	inputMode="numeric"
-																	aria-label={nu.timerAriaLabel}
-																	value={formatTimerDigits(timerEditDigits)}
-																	onChange={(e) =>
-																		setTimerEditDigits(
-																			e.target.value.replace(/\D/g, "").slice(0, 5)
-																		)
-																	}
-																	onKeyDown={(e) => {
-																		if (e.key === "Enter") commitTimerEdit(true);
-																	}}
-																	onBlur={() => commitTimerEdit(false)}
-																	onWheel={(e) => e.stopPropagation()}
-																/>
-															)}
-														</div>
-													</div>
-
-													<div className="timer-controls-row">
-														<span className="timer-controls-spacer" aria-hidden="true" />
-														<button
-															onClick={handlePrimaryTimerAction}
-															onMouseDown={(e) => e.preventDefault()}
-															className="timer-btn-play"
-															title={primaryTimerLabel}
-														>
-															{isTimerRunning ? (
-																<Pause size={14} strokeWidth={2} fill="currentColor" />
-															) : (
-																<Play size={14} strokeWidth={2} fill="currentColor" />
-															)}
-															<span>{primaryTimerLabel}</span>
-														</button>
-														<button
-															onClick={resetTimer}
-															className="timer-btn-reset"
-															disabled={timerSeconds === 0 && !isTimerFinished}
-															title={nu.timerReset}
-														>
-															<RotateCcw size={14} strokeWidth={2.5} />
-														</button>
-													</div>
-
-													<div className="timer-preset-group">
-														{[5, 15, 25, 50].map((mins) => (
-															<button
-																key={mins}
-																onClick={() => startTimer(mins * 60)}
-																className={`timer-preset-segment ${lastDurationSeconds === mins * 60 && !isTimerFinished ? "active" : ""}`}
-															>
-																{mins}m
-															</button>
-														))}
-													</div>
-												</div>
-											</div>
-										</motion.div>
+											timerState={timerState}
+											isEditingTimer={isEditingTimer}
+											isTimerFinished={isTimerFinished}
+											isTimerRunning={isTimerRunning}
+											timerEndTime={timerEndTime}
+											timerEditValid={timerEditValid}
+											beginTimerEdit={beginTimerEdit}
+											minuteDigitItems={minuteDigitItems}
+											secondDigitItems={secondDigitItems}
+											clockCompact={clockCompact}
+											timerInputRef={timerInputRef}
+											timerEditDigits={timerEditDigits}
+											setTimerEditDigits={setTimerEditDigits}
+											commitTimerEdit={commitTimerEdit}
+											handlePrimaryTimerAction={handlePrimaryTimerAction}
+											primaryTimerLabel={primaryTimerLabel}
+											resetTimer={resetTimer}
+											timerSeconds={timerSeconds}
+											startTimer={startTimer}
+											lastDurationSeconds={lastDurationSeconds}
+										/>
 									)}
 								</AnimatePresence>
 
@@ -6136,6 +4913,8 @@ function App() {
 												onConsumePendingDrop={consumePendingAiDrop}
 												pendingText={pendingAiText}
 												onConsumePendingText={consumePendingAiText}
+												pendingCaptureScreen={pendingAiCaptureScreen}
+												onConsumePendingCaptureScreen={consumePendingAiCaptureScreen}
 												isDragHovering={isDragHovering}
 												onPinChange={setNotchPinned}
 											/>
@@ -6194,380 +4973,112 @@ function App() {
 										)}
 								</AnimatePresence>
 
+								{/* Command Palette / Quick Launcher (Alt+Space) */}
+								<AnimatePresence>
+									{settingsPaletteEnabled &&
+										notchPanelMode === "palette" &&
+										isOpen &&
+										!showAthanBanner && (
+											<motion.div
+												key="palette-view"
+												style={{ width: "100%", height: "100%" }}
+												initial={{ opacity: 0, y: -4 }}
+												animate={{ opacity: 1, y: 0 }}
+												exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
+												transition={{ type: "spring", stiffness: 420, damping: 32 }}
+											>
+												<NotchCommandPalette
+													dir={dir}
+													aiChatEnabled={aiChatConfig.enabled}
+													onClose={() => {
+														setNotchPinned(false);
+														setIsOpen(false);
+														setIsHovered(false);
+														setIsNotchHovered(false);
+														setNotchPanelMode(restingModeRef.current);
+													}}
+													onOpenPanel={(panel) => {
+														setNotchPinned(false);
+														setIsOpen(true);
+														setNotchPanelMode(panel);
+													}}
+													onStartTimer={startTimer}
+													onToggleWifi={toggleWifi}
+													onToggleBluetooth={toggleBluetooth}
+													onToggleDnd={toggleNotificationsSilentSetting}
+													onToggleMic={() => {
+														void invoke("toggle_mic_mute_hud").catch(() => {});
+													}}
+													onPickColor={() => {
+														setNotchPinned(false);
+														setIsOpen(false);
+														setIsHovered(false);
+														setIsNotchHovered(false);
+														setNotchPanelMode(restingModeRef.current);
+														void invoke<string>("pick_screen_color")
+															.then(async (hex) => {
+																await writeText(hex).catch(() => {});
+																showShelfNotice(t.notchUi.palette.colorCopied(hex));
+																if (notchMode === "peek") triggerEventPeek(2500);
+															})
+															.catch(() => {});
+													}}
+													onOpenSettings={openSettingsWindow}
+													onAskAi={(prompt) => {
+														setNotchPinned(false);
+														setPendingAiText(prompt);
+														setIsOpen(true);
+														setNotchPanelMode("ai-chat");
+													}}
+													onAskAboutScreen={() => {
+														setNotchPinned(false);
+														setPendingAiCaptureScreen(true);
+														setIsOpen(true);
+														setNotchPanelMode("ai-chat");
+													}}
+												/>
+											</motion.div>
+										)}
+								</AnimatePresence>
+
 								{/* Shelf Panel */}
 								<AnimatePresence>
 									{!showAthanBanner && notchPanelMode === "shelf" && (
-										<motion.div
-											className={`shelf-content${lanDropSession || onlineShareResult ? " is-landrop" : ""}`}
+										<NotchShelfPanel
 											dir={dir}
-											onClick={(e) => e.stopPropagation()}
-											onWheel={handleShelfWheel}
-											initial={{ opacity: 0 }}
-											animate={{ opacity: 1 }}
-											exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
-											transition={{ type: "spring", stiffness: 400, damping: 30 }}
-										>
-											{shelfNotice && <div className="shelf-notice">{shelfNotice}</div>}
-											{onlineShareStatus && !onlineShareResult && (
-												<div className="shelf-notice">{onlineShareStatus}</div>
-											)}
-											{onlineShareError && !onlineShareResult && (
-												<div className="shelf-notice">{onlineShareError}</div>
-											)}
-											{lanDropError && !lanDropSession && (
-												<div className="shelf-notice">{lanDropError}</div>
-											)}
-											{onlineShareResult && onlineShareSvg ? (
-												<div className="shelf-landrop-card">
-													<div className="shelf-landrop-qr-wrap">
-														<svg
-															className="shelf-landrop-qr"
-															viewBox={`0 0 ${onlineShareSvg.viewBoxSize} ${onlineShareSvg.viewBoxSize}`}
-															shapeRendering="crispEdges"
-														>
-															<rect
-																width={onlineShareSvg.viewBoxSize}
-																height={onlineShareSvg.viewBoxSize}
-																fill="#ffffff"
-															/>
-															<path d={onlineShareSvg.path} fill="#090b10" />
-														</svg>
-													</div>
-													<div className="shelf-landrop-info">
-														<div className="shelf-landrop-head">
-															<span className="shelf-landrop-title">
-																<span className="shelf-landrop-dot" />
-																{nu.shelfOnlineShareTitle}
-															</span>
-															<span className="shelf-landrop-ttl">
-																{onlineShareResult.expires_label === "live"
-																	? nu.shelfOnlineShareLive
-																	: onlineShareResult.expires_label}
-															</span>
-														</div>
-														<div className="shelf-landrop-sub">
-															{onlineShareResult.provider === "tunnel"
-																? nu.shelfOnlineShareTunnelDesc
-																: onlineShareResult.provider === "temp"
-																	? nu.shelfOnlineShareTempDesc
-																	: nu.shelfOnlineShareCustomDesc}
-														</div>
-														<button
-															type="button"
-															className="shelf-landrop-url"
-															title={onlineShareResult.url}
-															onClick={(e) => {
-																e.stopPropagation();
-																void writeText(onlineShareResult.url);
-																setOnlineShareCopied(true);
-																window.setTimeout(() => setOnlineShareCopied(false), 1500);
-															}}
-														>
-															{onlineShareResult.url}
-														</button>
-														<div className="shelf-landrop-actions">
-															<button
-																type="button"
-																className="shelf-landrop-btn is-primary"
-																onClick={(e) => {
-																	e.stopPropagation();
-																	void writeText(onlineShareResult.url);
-																	setOnlineShareCopied(true);
-																	window.setTimeout(() => setOnlineShareCopied(false), 1500);
-																}}
-															>
-																<span className="shelf-landrop-btn-label">
-																	{onlineShareCopied
-																		? nu.shelfLanDropCopied
-																		: nu.shelfLanDropCopyUrl}
-																</span>
-																<span className="shelf-landrop-btn-icon" aria-hidden="true">
-																	{onlineShareCopied ? <Check size={14} /> : <Copy size={14} />}
-																</span>
-															</button>
-															<button
-																type="button"
-																className="shelf-landrop-btn is-stop"
-																onClick={(e) => {
-																	e.stopPropagation();
-																	void stopOnlineShare();
-																}}
-															>
-																<span className="shelf-landrop-btn-label">
-																	{onlineShareResult.is_live_tunnel
-																		? nu.shelfLanDropStop
-																		: nu.shelfOnlineShareClose}
-																</span>
-																<span className="shelf-landrop-btn-icon" aria-hidden="true">
-																	<X size={15} />
-																</span>
-															</button>
-														</div>
-													</div>
-												</div>
-											) : lanDropSession && lanDropSvg ? (
-												<div className="shelf-landrop-card">
-													<div className="shelf-landrop-qr-wrap">
-														<svg
-															className="shelf-landrop-qr"
-															viewBox={`0 0 ${lanDropSvg.viewBoxSize} ${lanDropSvg.viewBoxSize}`}
-															shapeRendering="crispEdges"
-														>
-															<rect
-																width={lanDropSvg.viewBoxSize}
-																height={lanDropSvg.viewBoxSize}
-																fill="#ffffff"
-															/>
-															<path d={lanDropSvg.path} fill="#090b10" />
-														</svg>
-													</div>
-													<div className="shelf-landrop-info">
-														<div className="shelf-landrop-head">
-															<span className="shelf-landrop-title">
-																<span className="shelf-landrop-dot" />
-																{nu.shelfLanDropTitle}
-															</span>
-															<span className="shelf-landrop-ttl">
-																{lanDropConnected
-																	? nu.shelfLanDropConnected
-																	: `${Math.floor(lanDropRemaining / 60)}:${String(lanDropRemaining % 60).padStart(2, "0")}`}
-															</span>
-														</div>
-														<div className="shelf-landrop-sub">
-															{nu.shelfLanDropSubtitle(lanDropSession.file_count)}
-														</div>
-														<button
-															type="button"
-															className="shelf-landrop-url"
-															title={lanDropSession.url}
-															onClick={(e) => {
-																e.stopPropagation();
-																void writeText(lanDropSession.url);
-																setLanDropCopied(true);
-																window.setTimeout(() => setLanDropCopied(false), 1500);
-															}}
-														>
-															{lanDropSession.ip}:{lanDropSession.port}
-														</button>
-														<div className="shelf-landrop-actions">
-															<button
-																type="button"
-																className="shelf-landrop-btn is-primary"
-																onClick={(e) => {
-																	e.stopPropagation();
-																	void writeText(lanDropSession.url);
-																	setLanDropCopied(true);
-																	window.setTimeout(() => setLanDropCopied(false), 1500);
-																}}
-															>
-																<span className="shelf-landrop-btn-label">
-																	{lanDropCopied
-																		? nu.shelfLanDropCopied
-																		: nu.shelfLanDropCopyUrl}
-																</span>
-																<span className="shelf-landrop-btn-icon" aria-hidden="true">
-																	{lanDropCopied ? <Check size={14} /> : <Copy size={14} />}
-																</span>
-															</button>
-															<button
-																type="button"
-																className="shelf-landrop-btn is-stop"
-																onClick={(e) => {
-																	e.stopPropagation();
-																	void stopLanDrop();
-																}}
-															>
-																<span className="shelf-landrop-btn-label">
-																	{nu.shelfLanDropStop}
-																</span>
-																<span className="shelf-landrop-btn-icon" aria-hidden="true">
-																	<X size={15} />
-																</span>
-															</button>
-														</div>
-													</div>
-												</div>
-											) : shelfItems.length === 0 ? (
-												<div className="shelf-empty">
-													<span>{nu.shelfEmpty}</span>
-													<div className="shelf-empty-actions">
-														<button
-															type="button"
-															className="shelf-landrop-trigger"
-															disabled={lanDropLoading || onlineShareLoading}
-															onClick={(e) => {
-																e.stopPropagation();
-																void startLanDrop();
-															}}
-														>
-															<Wifi size={13} />
-															<span>{nu.shelfLanDropBtn}</span>
-														</button>
-														<button
-															type="button"
-															className="shelf-landrop-trigger"
-															disabled={onlineShareLoading || lanDropLoading}
-															onClick={(e) => {
-																e.stopPropagation();
-																void pickAndStartOnlineShare();
-															}}
-														>
-															<Globe size={13} />
-															<span>
-																{onlineShareLoading
-																	? nu.shelfOnlineShareWorking
-																	: nu.shelfOnlineShareBtn}
-															</span>
-														</button>
-													</div>
-												</div>
-											) : (
-												<>
-													<div className="shelf-header-bar">
-														<button
-															type="button"
-															className={`shelf-landrop-trigger is-pill-expand is-expand-left${lanDropLoading ? " is-expanded" : ""}`}
-															disabled={lanDropLoading || onlineShareLoading}
-															title={nu.shelfLanDropBtn}
-															onClick={(e) => {
-																e.stopPropagation();
-																void startLanDrop();
-															}}
-														>
-															<Wifi size={14} />
-															<span className="shelf-trigger-label" dir={dir}>{nu.shelfLanDropBtn}</span>
-														</button>
-														<button
-															type="button"
-															className={`shelf-landrop-trigger is-pill-expand is-expand-right${onlineShareLoading ? " is-expanded" : ""}`}
-															disabled={onlineShareLoading || lanDropLoading}
-															title={nu.shelfOnlineShareBtn}
-															onClick={(e) => {
-																e.stopPropagation();
-																void startOnlineShare();
-															}}
-														>
-															<Globe size={14} />
-															<span className="shelf-trigger-label" dir={dir}>
-																{onlineShareLoading
-																	? nu.shelfOnlineShareWorking
-																	: nu.shelfOnlineShareBtn}
-															</span>
-														</button>
-													</div>
-													<div
-														className={`shelf-items-grid ${shelfOverflowing ? "overflowing" : ""}`}
-														ref={shelfGridRef}
-													>
-													<AnimatePresence mode="popLayout" onExitComplete={measureShelfOverflow}>
-														{shelfItems.map((item) => {
-															const preview = item.path ? shelfThumbs[item.path] : undefined;
-															const thumb = preview?.thumb;
-															return (
-																<motion.div
-																	key={item.id}
-																	layout
-																	initial={
-																		shelfNewIdsRef.current.has(item.id)
-																			? { opacity: 0, scale: 0.82 }
-																			: false
-																	}
-																	animate={{ opacity: 1, scale: 1 }}
-																	exit={{
-																		opacity: 0,
-																		scale: 0.82,
-																		transition: { duration: 0.16, ease: "easeOut" }
-																	}}
-																	transition={{
-																		type: "spring",
-																		stiffness: 520,
-																		damping: 38,
-																		mass: 0.7
-																	}}
-																	className={`shelf-tile ${item.type === "text" || (!thumb && preview?.text) ? "is-text" : ""} ${item.source === "lan-drop" ? "is-received" : ""}`}
-																	title={
-																		item.type === "text" ? item.text?.slice(0, 1000) : item.path
-																	}
-																	onPointerDown={(e) => handleShelfPointerDown(e, item)}
-																	onPointerMove={(e) => handleShelfPointerMove(e, item)}
-																	onClick={(e) => handleShelfTileClick(e, item)}
-																>
-																	<div className="shelf-tile-preview">
-																		{item.source === "lan-drop" && (
-																			<span className="shelf-tile-received-badge">{nu.shelfLanDropReceivedBadge}</span>
-																		)}
-																		{item.type === "text" ? (
-																			<div className="shelf-tile-text">
-																				<Type
-																					size={11}
-																					strokeWidth={2}
-																					className="shelf-tile-text-icon"
-																				/>
-																				<span className="shelf-tile-text-body">{item.text}</span>
-																			</div>
-																		) : !thumb && preview?.text ? (
-																			// A document or text file: its opening text,
-																			// marked with its type's icon.
-																			<div className="shelf-tile-text">
-																				<ShelfTypeIcon
-																					name={item.name}
-																					folder={false}
-																					size={11}
-																					className="shelf-tile-text-icon"
-																				/>
-																				<span className="shelf-tile-text-body">{preview.text}</span>
-																			</div>
-																		) : (
-																			<>
-																				<div className="shelf-tile-placeholder">
-																					{preview && !thumb ? (
-																						<ShelfTypeIcon
-																							name={item.name}
-																							folder={preview.folder}
-																						/>
-																					) : null}
-																				</div>
-																				{thumb ? (
-																					<img src={thumb} alt="" draggable={false} />
-																				) : null}
-																			</>
-																		)}
-																	</div>
-																	<span className="shelf-tile-name">
-																		{item.type === "text"
-																			? nu.shelfTextChars(item.text?.length ?? 0)
-																			: item.name}
-																	</span>
-																	{item.source === "lan-drop" && item.path && (
-																		<button
-																			className="shelf-tile-reveal"
-																			title={nu.shelfLanDropRevealTitle}
-																			onClick={(e) => {
-																				e.stopPropagation();
-																				void invoke("lan_drop_reveal", { path: item.path }).catch(() => {});
-																			}}
-																		>
-																			<FolderOpen size={11} strokeWidth={2.3} />
-																		</button>
-																	)}
-																	<button
-																		className="shelf-tile-remove"
-																		title={nu.shelfRemoveTitle}
-																		onClick={(e) => {
-																			e.stopPropagation();
-																			removeShelfItem(item.id);
-																		}}
-																	>
-																		<X size={11} strokeWidth={2.5} />
-																	</button>
-																</motion.div>
-															);
-														})}
-													</AnimatePresence>
-													</div>
-												</>
-											)}
-										</motion.div>
+											handleShelfWheel={handleShelfWheel}
+											shelfNotice={shelfNotice}
+											onlineShareStatus={onlineShareStatus}
+											onlineShareError={onlineShareError}
+											lanDropError={lanDropError}
+											onlineShareResult={onlineShareResult}
+											onlineShareSvg={onlineShareSvg}
+											onlineShareCopied={onlineShareCopied}
+											setOnlineShareCopied={setOnlineShareCopied}
+											stopOnlineShare={stopOnlineShare}
+											lanDropSession={lanDropSession}
+											lanDropSvg={lanDropSvg}
+											lanDropConnected={lanDropConnected}
+											lanDropRemaining={lanDropRemaining}
+											lanDropCopied={lanDropCopied}
+											setLanDropCopied={setLanDropCopied}
+											stopLanDrop={stopLanDrop}
+											shelfItems={shelfItems}
+											lanDropLoading={lanDropLoading}
+											onlineShareLoading={onlineShareLoading}
+											startLanDrop={startLanDrop}
+											pickAndStartOnlineShare={pickAndStartOnlineShare}
+											startOnlineShare={startOnlineShare}
+											shelfOverflowing={shelfOverflowing}
+											shelfGridRef={shelfGridRef}
+											measureShelfOverflow={measureShelfOverflow}
+											shelfThumbs={shelfThumbs}
+											shelfNewIdsRef={shelfNewIdsRef}
+											handleShelfPointerDown={handleShelfPointerDown}
+											handleShelfPointerMove={handleShelfPointerMove}
+											handleShelfTileClick={handleShelfTileClick}
+											removeShelfItem={removeShelfItem}
+										/>
 									)}
 								{showNotchNav && notchNavPosition === "integrated" && (
 									<NotchNavBar
@@ -6625,263 +5136,6 @@ function App() {
 				</div>
 			</div>
 		</div>
-	);
-}
-
-function Calendar() {
-	const { t, lang } = useI18n();
-	const [date] = useState(new Date());
-
-	const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
-	const firstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
-
-	const currentMonth = date.getMonth();
-	const currentYear = date.getFullYear();
-	const monthName = date.toLocaleString(lang === "ar" ? "ar-EG" : "en-US", { month: "long" });
-
-	const totalDays = daysInMonth(currentYear, currentMonth);
-	const startDay = firstDayOfMonth(currentYear, currentMonth);
-	const days = [];
-
-	// Padding for start of month
-	for (let i = 0; i < startDay; i++) {
-		days.push(<div key={`empty-${i}`} className="calendar-day empty" />);
-	}
-
-	// Actual days
-	const today = new Date().getDate();
-	const isCurrentMonth =
-		new Date().getMonth() === currentMonth && new Date().getFullYear() === currentYear;
-
-	for (let i = 1; i <= totalDays; i++) {
-		days.push(
-			<div key={i} className={`calendar-day ${isCurrentMonth && i === today ? "today" : ""}`}>
-				{i}
-			</div>
-		);
-	}
-
-	return (
-		<div className="calendar-container">
-			<div className="calendar-header">
-				<span className="month-year">
-					{monthName} {currentYear}
-				</span>
-			</div>
-			<div className="calendar-grid">
-				{t.notchUi.calendarWeekdays.map((d, i) => (
-					<div key={`${d}-${i}`} className="day-name">
-						{d}
-					</div>
-				))}
-				{days}
-			</div>
-		</div>
-	);
-}
-
-function BluetoothIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11" />
-		</svg>
-	);
-}
-
-function SettingsIcon() {
-	return (
-		<svg
-			width="14"
-			height="14"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			style={{ opacity: 0.9 }}
-		>
-			<circle cx="12" cy="12" r="3" />
-			<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-		</svg>
-	);
-}
-
-function BrightnessLowIcon() {
-	return (
-		<svg
-			width="12"
-			height="12"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			style={{ opacity: 0.5 }}
-		>
-			<circle cx="12" cy="12" r="5" fill="currentColor" />
-		</svg>
-	);
-}
-
-function MoonIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-		</svg>
-	);
-}
-
-function DockIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<rect x="2" y="14" width="20" height="8" rx="2" />
-			<line x1="6" y1="18" x2="6.01" y2="18" strokeWidth="3.5" strokeLinecap="round" />
-			<line x1="10" y1="18" x2="10.01" y2="18" strokeWidth="3.5" strokeLinecap="round" />
-			<line x1="14" y1="18" x2="14.01" y2="18" strokeWidth="3.5" strokeLinecap="round" />
-			<line x1="18" y1="18" x2="18.01" y2="18" strokeWidth="3.5" strokeLinecap="round" />
-		</svg>
-	);
-}
-
-function NotchIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M4 3h16a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-			<path d="M9 9v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V9" />
-		</svg>
-	);
-}
-
-function BellIcon() {
-	return (
-		<svg
-			width="14"
-			height="14"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9z" />
-			<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-		</svg>
-	);
-}
-
-function ReloadIcon() {
-	return (
-		<svg
-			width="14"
-			height="14"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-		</svg>
-	);
-}
-
-function BatterySaverIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.75"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<rect x="2" y="7" width="17" height="10" rx="2.5" />
-			<path d="M21 10.5v3" />
-			<path d="M11 10l-1.5 2h3L11 14" />
-		</svg>
-	);
-}
-
-function KeepAwakeIcon() {
-	return (
-		<svg
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.8"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d="M17 8h1a4 4 0 1 1 0 8h-1" />
-			<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-			<line x1="6" y1="2" x2="6" y2="4" />
-			<line x1="10" y1="2" x2="10" y2="4" />
-			<line x1="14" y1="2" x2="14" y2="4" />
-		</svg>
-	);
-}
-
-function SmartClipboardIcon() {
-	return (
-		<svg
-			width="17"
-			height="17"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.8"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
-			<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-			<path d="M9 14h6" />
-			<path d="M9 10h6" />
-		</svg>
 	);
 }
 

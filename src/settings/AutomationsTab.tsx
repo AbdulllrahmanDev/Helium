@@ -616,6 +616,12 @@ export function AutomationsTab({
 								<option value="daily">{isAr ? "يومي" : "Daily"}</option>
 								<option value="interval">{isAr ? "كل X دقيقة" : "Every X min"}</option>
 								<option value="weekly">{isAr ? "أسبوعي" : "Weekly"}</option>
+								<option value="on_pomodoro_complete">
+									{isAr ? "عند انتهاء البومودورو" : "On Pomodoro Complete"}
+								</option>
+								<option value="on_low_battery">
+									{isAr ? "عند انخفاض البطارية" : "On Low Battery"}
+								</option>
 								<option value="manual">{isAr ? "يدوي" : "Manual"}</option>
 							</ZenithSelect>
 						</label>
@@ -629,7 +635,9 @@ export function AutomationsTab({
 									onChange={(e) => setTaskInterval(Number(e.target.value) || 60)}
 								/>
 							</label>
-						) : taskScheduleKind !== "manual" ? (
+						) : taskScheduleKind !== "manual" &&
+						  taskScheduleKind !== "on_pomodoro_complete" &&
+						  taskScheduleKind !== "on_low_battery" ? (
 							<label className="auto-field">
 								<span>{isAr ? "الوقت (HH:MM)" : "Time (HH:MM)"}</span>
 								<input

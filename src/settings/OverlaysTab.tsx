@@ -87,6 +87,8 @@ interface OverlaysTabProps {
 	toggleMicOverlay: () => void;
 	warmthOverlayEnabled: boolean;
 	toggleWarmthOverlay: () => void;
+	excludedApps: string;
+	setExcludedApps: (val: string) => void;
 }
 
 export function OverlaysTab({
@@ -119,7 +121,9 @@ export function OverlaysTab({
 	micOverlayEnabled,
 	toggleMicOverlay,
 	warmthOverlayEnabled,
-	toggleWarmthOverlay
+	toggleWarmthOverlay,
+	excludedApps,
+	setExcludedApps
 }: OverlaysTabProps) {
 	const { t } = useI18n();
 	const ov = t.overlays;
@@ -269,7 +273,7 @@ export function OverlaysTab({
 					</label>
 				</SettingRow>
 
-				<SettingRow icon={Moon} label={ov.warmthHud} desc={ov.warmthHudDesc} divider={false}>
+				<SettingRow icon={Moon} label={ov.warmthHud} desc={ov.warmthHudDesc}>
 					{warmthOverlayEnabled && (
 						<SideSelector
 							value={warmthOverlaySide}
@@ -282,6 +286,17 @@ export function OverlaysTab({
 						<input type="checkbox" checked={warmthOverlayEnabled} onChange={toggleWarmthOverlay} />
 						<span className="slider"></span>
 					</label>
+				</SettingRow>
+
+				<SettingRow icon={Shield} label={ov.excludedApps} desc={ov.excludedAppsDesc} divider={false}>
+					<input
+						type="text"
+						className="setting-text-input"
+						value={excludedApps}
+						placeholder={ov.excludedAppsPlaceholder}
+						onChange={(e) => setExcludedApps(e.target.value)}
+						style={{ width: 220 }}
+					/>
 				</SettingRow>
 			</div>
 		</>

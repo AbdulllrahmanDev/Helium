@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
+	Camera,
 	Check,
 	Copy,
 	FileCode2,
@@ -38,6 +39,8 @@ interface AiChatNotchPanelProps {
 	onConsumePendingDrop: () => void;
 	pendingText?: string | null;
 	onConsumePendingText?: () => void;
+	pendingCaptureScreen?: boolean;
+	onConsumePendingCaptureScreen?: () => void;
 	isDragHovering: boolean;
 	onPinChange: (pinned: boolean) => void;
 }
@@ -55,6 +58,8 @@ export function AiChatNotchPanel({
 	onConsumePendingDrop,
 	pendingText,
 	onConsumePendingText,
+	pendingCaptureScreen,
+	onConsumePendingCaptureScreen,
 	isDragHovering,
 	onPinChange
 }: AiChatNotchPanelProps) {
@@ -200,6 +205,26 @@ export function AiChatNotchPanel({
 		onConsumePendingText?.();
 		requestAnimationFrame(() => inputRef.current?.focus());
 	}, [pendingText, onConsumePendingText]);
+
+	const handleCaptureScreen = useCallback(async () => {
+		setPreparingCount((n) => n + 1);
+		setSendError(null);
+		try {
+			const att = await invoke<ChatAttachment>("ai_chat_capture_screen");
+			setStaged((prev) => [...prev, att].slice(0, 4));
+			requestAnimationFrame(() => inputRef.current?.focus());
+		} catch (e) {
+			setSendError(String(e));
+		} finally {
+			setPreparingCount((n) => Math.max(0, n - 1));
+		}
+	}, []);
+
+	useEffect(() => {
+		if (!pendingCaptureScreen) return;
+		onConsumePendingCaptureScreen?.();
+		void handleCaptureScreen();
+	}, [pendingCaptureScreen, onConsumePendingCaptureScreen, handleCaptureScreen]);
 
 	const handleInputFocus = () => {
 		if (focusedRef.current) return;
@@ -683,6 +708,16 @@ export function AiChatNotchPanel({
 					aria-label={ac.attachFiles}
 				>
 					<Paperclip size={14} />
+				</button>
+				<button
+					type="button"
+					className="ai-chat-icon-btn"
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={() => void handleCaptureScreen()}
+					title={ac.captureScreen}
+					aria-label={ac.captureScreen}
+				>
+					<Camera size={14} />
 				</button>
 				<button
 					type="button"

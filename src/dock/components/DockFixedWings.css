@@ -387,3 +387,54 @@
 	opacity: 1;
 	background: rgba(255, 255, 255, 0.12);
 }
+
+.dock-volume-devices {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	max-height: 112px;
+	overflow-y: auto;
+	padding-top: 2px;
+	border-top: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+}
+
+.dock-volume-device-btn {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 7px;
+	border: none;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--zenith-text, #ffffff);
+	opacity: 0.72;
+	font-size: 11px;
+	text-align: start;
+	cursor: pointer;
+	transition: background 0.1s ease, opacity 0.1s ease;
+}
+
+.dock-volume-device-btn:hover {
+	opacity: 1;
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.dock-volume-device-btn.is-active {
+	opacity: 1;
+	background: rgba(255, 255, 255, 0.12);
+	font-weight: 600;
+}
+
+.dock-volume-device-icon {
+	flex-shrink: 0;
+	opacity: 0.8;
+}
+
+.dock-volume-device-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

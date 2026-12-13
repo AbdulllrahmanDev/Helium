@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Battery, BatteryCharging, Bell, ChevronUp, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Battery, BatteryCharging, Bell, Check, ChevronUp, Pause, Play, SkipForward, Speaker, Volume2, VolumeX } from "lucide-react";
 import { useSetting } from "../../settings/settingsStore";
 import type { TrayApp } from "../../dockApps";
 import "./DockFixedWings.css";
+
+interface AudioOutputDevice {
+	id: string;
+	name: string;
+	is_default: boolean;
+}
 
 interface MediaPayload {
 	has_media?: boolean;
@@ -41,6 +47,7 @@ interface DockFixedWingsProps {
 		trayQuit: string;
 		playPause: string;
 		next: string;
+		audioOutput: string;
 	};
 	onMouseEnter: () => void;
 	onMouseLeave: () => void;
@@ -77,6 +84,7 @@ export function DockFixedWings({
 		volume: 0.5,
 		isMuted: false
 	});
+	const [outputDevices, setOutputDevices] = useState<AudioOutputDevice[]>([]);
 	const lastNonZeroVolumeRef = useRef(0.5);
 
 	useEffect(() => {
@@ -174,6 +182,19 @@ export function DockFixedWings({
 			unlisten?.();
 		};
 	}, [showMedia]);
+
+	useEffect(() => {
+		if (!volumeOpen) return;
+		let cancelled = false;
+		invoke<AudioOutputDevice[]>("list_audio_output_devices")
+			.then((list) => {
+				if (!cancelled) setOutputDevices(list);
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [volumeOpen]);
 
 	useEffect(() => {
 		if (!trayOpen) {
@@ -417,6 +438,38 @@ export function DockFixedWings({
 						/>
 						<span className="dock-volume-pct">{displayPct}%</span>
 					</div>
+					{outputDevices.length > 0 && (
+						<div className="dock-volume-devices" aria-label={labels.audioOutput}>
+							{outputDevices.map((dev) => (
+								<button
+									key={dev.id}
+									type="button"
+									className={`dock-volume-device-btn${dev.is_default ? " is-active" : ""}`}
+									title={dev.name}
+									onClick={() => {
+										if (dev.is_default) return;
+										setOutputDevices((prev) =>
+											prev.map((d) => ({ ...d, is_default: d.id === dev.id }))
+										);
+										invoke("set_default_audio_output", { deviceId: dev.id })
+											.then(async () => {
+												const [vol, list] = await Promise.all([
+													invoke<{ volume: number; is_muted: boolean }>("get_volume_state"),
+													invoke<AudioOutputDevice[]>("list_audio_output_devices")
+												]);
+												setVolumeState({ volume: vol.volume, isMuted: vol.is_muted });
+												setOutputDevices(list);
+											})
+											.catch(() => {});
+									}}
+								>
+									<Speaker size={12} strokeWidth={2} className="dock-volume-device-icon" />
+									<span className="dock-volume-device-name">{dev.name}</span>
+									{dev.is_default && <Check size={12} strokeWidth={2.4} />}
+								</button>
+							))}
+						</div>
+					)}
 					<button
 						type="button"
 						className="dock-volume-settings-btn"

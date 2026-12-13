@@ -10,5 +10,6 @@ export { OverlaysTab } from "./OverlaysTab";
 export { MouseTab } from "./MouseTab";
 export { ConverterTab } from "./ConverterTab";
 export { TranslatorTab } from "./TranslatorTab";
+export { ShortcutsTab } from "./ShortcutsTab";
 export { AboutTab } from "./AboutTab";
 export type { WidgetConfig, SettingsTab, SettingRowProps } from "./types";

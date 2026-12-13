@@ -3,10 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
+	Braces,
 	Check,
 	Clipboard,
 	ClipboardPaste,
 	Copy,
+	Eraser,
 	FileText,
 	Image as ImageIcon,
 	Languages,
@@ -17,10 +19,12 @@ import {
 	Search,
 	Share2,
 	ShieldCheck,
+	Sparkles,
 	Trash2,
 	X
 } from "lucide-react";
 import { useI18n } from "../i18n";
+import { cleanTrackingUrl, formatJsonText, normalizeWhitespace } from "../utils/clipboardPipelines";
 import { qrToSvgPaths } from "../utils/qrCode";
 import "./ClipboardNotchPanel.css";
 
@@ -56,6 +60,7 @@ export function ClipboardNotchPanel({
 	const [filter, setFilter] = useState<FilterMode>("all");
 	const [query, setQuery] = useState("");
 	const [pastedId, setPastedId] = useState<string | null>(null);
+	const [transformedId, setTransformedId] = useState<string | null>(null);
 	const [translatingId, setTranslatingId] = useState<string | null>(null);
 	const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
 	const [ocrDoneId, setOcrDoneId] = useState<string | null>(null);
@@ -134,6 +139,18 @@ export function ClipboardNotchPanel({
 			}, 1200);
 		} catch (e) {
 			console.error("Clipboard paste failed:", e);
+		}
+	}, []);
+
+	const handleTransformCopy = useCallback(async (id: string, transformed: string) => {
+		try {
+			await writeText(transformed);
+			setTransformedId(id);
+			window.setTimeout(() => {
+				setTransformedId((prev) => (prev === id ? null : prev));
+			}, 1200);
+		} catch (e) {
+			console.error("Clipboard transform copy failed:", e);
 		}
 	}, []);
 
@@ -399,6 +416,10 @@ export function ClipboardNotchPanel({
 								: item.kind === "image"
 									? ImageIcon
 									: FileText;
+						const cleanedUrl = item.kind === "link" ? cleanTrackingUrl(item.text) : null;
+						const formattedJson = item.kind === "text" ? formatJsonText(item.text) : null;
+						const cleanedText =
+							item.kind === "text" && !formattedJson ? normalizeWhitespace(item.text) : null;
 						return (
 							<div
 								key={item.id}
@@ -423,6 +444,36 @@ export function ClipboardNotchPanel({
 									>
 										{pastedId === item.id ? <Check size={12} /> : <ClipboardPaste size={12} />}
 									</button>
+									{cleanedUrl && (
+										<button
+											type="button"
+											className={`clipboard-act-btn ${transformedId === item.id ? "is-done" : ""}`}
+											onClick={() => void handleTransformCopy(item.id, cleanedUrl)}
+											title={cb.cleanUrl}
+										>
+											{transformedId === item.id ? <Check size={12} /> : <Sparkles size={12} />}
+										</button>
+									)}
+									{formattedJson && (
+										<button
+											type="button"
+											className={`clipboard-act-btn ${transformedId === item.id ? "is-done" : ""}`}
+											onClick={() => void handleTransformCopy(item.id, formattedJson)}
+											title={cb.formatJson}
+										>
+											{transformedId === item.id ? <Check size={12} /> : <Braces size={12} />}
+										</button>
+									)}
+									{cleanedText && (
+										<button
+											type="button"
+											className={`clipboard-act-btn ${transformedId === item.id ? "is-done" : ""}`}
+											onClick={() => void handleTransformCopy(item.id, cleanedText)}
+											title={cb.cleanWhitespace}
+										>
+											{transformedId === item.id ? <Check size={12} /> : <Eraser size={12} />}
+										</button>
+									)}
 									{item.kind !== "image" && (
 										<button
 											type="button"

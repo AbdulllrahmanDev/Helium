@@ -34,7 +34,8 @@ import {
 	Image,
 	ShieldCheck,
 	Trash2,
-	Layers
+	Layers,
+	Search
 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -89,6 +90,8 @@ interface NotchTabProps {
 	toggleCalendar: () => void;
 	clipboardEnabled: boolean;
 	toggleClipboardEnabled: () => void;
+	notchPaletteEnabled: boolean;
+	toggleNotchPaletteEnabled: () => void;
 	clipboardMaxItems: string;
 	handleClipboardMaxItemsChange: (val: string) => void;
 	clipboardSaveImages: boolean;
@@ -122,6 +125,8 @@ interface NotchTabProps {
 	setPrayerCoordsValue: (lat: string, lon: string, city?: string, country?: string) => void;
 	timerSoundEnabled: boolean;
 	toggleTimerSound: () => void;
+	timerAutoDnd: boolean;
+	toggleTimerAutoDnd: () => void;
 	musicModeEnabled: boolean;
 	toggleMusicMode: () => void;
 	musicCompactNotch: boolean;
@@ -203,6 +208,8 @@ export function NotchTab({
 	toggleCalendar,
 	clipboardEnabled,
 	toggleClipboardEnabled,
+	notchPaletteEnabled,
+	toggleNotchPaletteEnabled,
 	clipboardMaxItems,
 	handleClipboardMaxItemsChange,
 	clipboardSaveImages,
@@ -236,6 +243,8 @@ export function NotchTab({
 	setPrayerCoordsValue,
 	timerSoundEnabled,
 	toggleTimerSound,
+	timerAutoDnd,
+	toggleTimerAutoDnd,
 	musicModeEnabled,
 	toggleMusicMode,
 	musicCompactNotch,
@@ -674,16 +683,29 @@ export function NotchTab({
 				</SettingRow>
 
 				{calendarEnabled && (
-					<SettingRow
-						icon={BellRing}
-						label={n.timerSound}
-						desc={n.timerSoundDesc}
-					>
-						<label className="toggle-switch">
-							<input type="checkbox" checked={timerSoundEnabled} onChange={toggleTimerSound} />
-							<span className="slider"></span>
-						</label>
-					</SettingRow>
+					<>
+						<SettingRow
+							icon={BellRing}
+							label={n.timerSound}
+							desc={n.timerSoundDesc}
+						>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={timerSoundEnabled} onChange={toggleTimerSound} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+
+						<SettingRow
+							icon={Moon}
+							label={n.timerAutoDnd}
+							desc={n.timerAutoDndDesc}
+						>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={timerAutoDnd} onChange={toggleTimerAutoDnd} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+					</>
 				)}
 
 				<SettingRow icon={Music} label={n.musicMode} desc={n.musicModeDesc}>
@@ -1351,6 +1373,23 @@ export function NotchTab({
 						)}
 					</div>
 				)}
+			</div>
+
+			<div className="setting-group">
+				<SettingRow
+					icon={Search}
+					label={n.paletteEnabled}
+					desc={n.paletteEnabledDesc}
+				>
+					<label className="toggle-switch">
+						<input
+							type="checkbox"
+							checked={notchPaletteEnabled}
+							onChange={toggleNotchPaletteEnabled}
+						/>
+						<span className="slider"></span>
+					</label>
+				</SettingRow>
 			</div>
 
 			<div className="setting-group-label">{n.clipboardGroup}</div>

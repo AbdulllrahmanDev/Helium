@@ -1077,10 +1077,36 @@ fn compute_snap_rect(
     let total_w = (work_right - work_left).max(1);
     let total_h = (work_bottom - work_top).max(1);
     let half_w = (total_w / 2).max(1);
-    if side == "right" {
-        (work_left + half_w, work_top, total_w - half_w, total_h)
-    } else {
-        (work_left, work_top, half_w, total_h)
+    let half_h = (total_h / 2).max(1);
+    let third_w = (total_w / 3).max(1);
+    match side {
+        "right" => (work_left + half_w, work_top, (total_w - half_w).max(1), total_h),
+        "top-left" => (work_left, work_top, half_w, half_h),
+        "top-right" => (work_left + half_w, work_top, (total_w - half_w).max(1), half_h),
+        "bottom-left" => (work_left, work_top + half_h, half_w, (total_h - half_h).max(1)),
+        "bottom-right" => (
+            work_left + half_w,
+            work_top + half_h,
+            (total_w - half_w).max(1),
+            (total_h - half_h).max(1),
+        ),
+        "left-third" => (work_left, work_top, third_w, total_h),
+        "center-third" => (work_left + third_w, work_top, third_w, total_h),
+        "right-third" => (
+            work_left + third_w * 2,
+            work_top,
+            (total_w - third_w * 2).max(1),
+            total_h,
+        ),
+        "center" => {
+            let cw = ((total_w * 3) / 4).max(1);
+            let ch = ((total_h * 82) / 100).max(1);
+            let cx = work_left + (total_w - cw) / 2;
+            let cy = work_top + (total_h - ch) / 2;
+            (cx, cy, cw, ch)
+        }
+        "maximize" => (work_left, work_top, total_w, total_h),
+        _ => (work_left, work_top, half_w, total_h),
     }
 }
 
@@ -1193,7 +1219,8 @@ pub fn snap_active_window(hwnd: isize, side: String) -> Result<(), String> {
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        IsWindow, IsZoomed, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
+        IsWindow, IsZoomed, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER, SW_MAXIMIZE,
+        SW_RESTORE,
     };
 
     if hwnd == 0 {
@@ -1203,6 +1230,10 @@ pub fn snap_active_window(hwnd: isize, side: String) -> Result<(), String> {
     unsafe {
         if !IsWindow(Some(handle)).as_bool() {
             return Err("Window no longer exists".into());
+        }
+        if side == "maximize" {
+            let _ = ShowWindow(handle, SW_MAXIMIZE);
+            return Ok(());
         }
         if IsZoomed(handle).as_bool() {
             let _ = ShowWindow(handle, SW_RESTORE);
@@ -1360,6 +1391,46 @@ mod tests {
         assert_eq!(
             compute_snap_rect(0, 36, 1920, 1040, "right"),
             (960, 36, 960, 1004)
+        );
+    }
+
+    #[test]
+    fn computes_quadrant_third_center_and_maximize_snap_rects() {
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "top-left"),
+            (0, 0, 960, 540)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "top-right"),
+            (960, 0, 960, 540)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "bottom-left"),
+            (0, 540, 960, 540)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "bottom-right"),
+            (960, 540, 960, 540)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "left-third"),
+            (0, 0, 640, 1080)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "center-third"),
+            (640, 0, 640, 1080)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "right-third"),
+            (1280, 0, 640, 1080)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "center"),
+            (240, 97, 1440, 885)
+        );
+        assert_eq!(
+            compute_snap_rect(0, 0, 1920, 1080, "maximize"),
+            (0, 0, 1920, 1080)
         );
     }
 

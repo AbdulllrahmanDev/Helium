@@ -500,3 +500,182 @@ pub(super) fn re_register_appbars(app: &AppHandle, settings: &HashMap<String, se
     });
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AudioOutputDevice {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+}
+
+fn sort_audio_output_devices(devices: &mut [AudioOutputDevice]) {
+    devices.sort_by(|a, b| {
+        b.is_default
+            .cmp(&a.is_default)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+}
+
+unsafe fn pwstr_to_string_and_free(pwstr: windows::core::PWSTR) -> String {
+    if pwstr.is_null() {
+        return String::new();
+    }
+    let len = (0..).take_while(|&i| *pwstr.0.add(i) != 0).count();
+    let slice = std::slice::from_raw_parts(pwstr.0, len);
+    let out = String::from_utf16_lossy(slice);
+    windows::Win32::System::Com::CoTaskMemFree(Some(pwstr.0 as *const core::ffi::c_void));
+    out
+}
+
+#[tauri::command]
+pub async fn list_audio_output_devices() -> Result<Vec<AudioOutputDevice>, String> {
+    tauri::async_runtime::spawn_blocking(|| unsafe {
+        use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+        use windows::Win32::Media::Audio::{
+            eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+        };
+        use windows::Win32::System::Com::{
+            CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+            STGM_READ,
+        };
+
+        let com_initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let result = (|| -> Result<Vec<AudioOutputDevice>, String> {
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                    .map_err(|e| e.to_string())?;
+
+            let default_id = enumerator
+                .GetDefaultAudioEndpoint(eRender, eConsole)
+                .ok()
+                .and_then(|dev| dev.GetId().ok())
+                .map(|pw| pwstr_to_string_and_free(pw))
+                .unwrap_or_default();
+
+            let devices = enumerator
+                .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+                .map_err(|e| e.to_string())?;
+            let count = devices.GetCount().map_err(|e| e.to_string())?;
+            let mut list = Vec::with_capacity(count as usize);
+
+            for i in 0..count {
+                let Ok(device) = devices.Item(i) else {
+                    continue;
+                };
+                let Ok(pw_id) = device.GetId() else {
+                    continue;
+                };
+                let id = pwstr_to_string_and_free(pw_id);
+                if id.is_empty() {
+                    continue;
+                }
+                let name = device
+                    .OpenPropertyStore(STGM_READ)
+                    .ok()
+                    .and_then(|store| store.GetValue(&PKEY_Device_FriendlyName).ok())
+                    .map(|prop| prop.to_string().trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Audio Output".to_string());
+                let is_default = !default_id.is_empty() && id == default_id;
+                list.push(AudioOutputDevice {
+                    id,
+                    name,
+                    is_default,
+                });
+            }
+
+            sort_audio_output_devices(&mut list);
+            Ok(list)
+        })();
+        if com_initialized {
+            CoUninitialize();
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_default_audio_output(device_id: String) -> Result<(), String> {
+    if device_id.trim().is_empty() {
+        return Err("Empty device id".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        use windows::core::{GUID, HRESULT, IUnknown, Interface, PCWSTR};
+        use windows::Win32::System::Com::{
+            CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+        };
+
+        const CLSID_POLICY_CONFIG_CLIENT: GUID =
+            GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+        const IID_IPOLICY_CONFIG: GUID = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
+
+        let com_initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let result = (|| -> Result<(), String> {
+            let unk: IUnknown =
+                CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
+                    .map_err(|e| e.to_string())?;
+            let mut raw: *mut core::ffi::c_void = core::ptr::null_mut();
+            let hr = unk.query(&IID_IPOLICY_CONFIG, &mut raw);
+            if hr.is_err() || raw.is_null() {
+                return Err(format!("IPolicyConfig query failed: {hr:?}"));
+            }
+            let _guard = IUnknown::from_raw(raw);
+
+            // IPolicyConfig::SetDefaultEndpoint lives at vtable slot 13.
+            let vtable = *(raw as *const *const *const core::ffi::c_void);
+            let set_default_endpoint: unsafe extern "system" fn(
+                *mut core::ffi::c_void,
+                PCWSTR,
+                u32,
+            ) -> HRESULT = core::mem::transmute(*vtable.add(13));
+
+            let wide: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
+            let pcw = PCWSTR(wide.as_ptr());
+            let hr_console = set_default_endpoint(raw, pcw, 0);
+            if hr_console.is_err() {
+                return Err(format!("SetDefaultEndpoint failed: {hr_console:?}"));
+            }
+            let _ = set_default_endpoint(raw, pcw, 1);
+            let _ = set_default_endpoint(raw, pcw, 2);
+            Ok(())
+        })();
+        if com_initialized {
+            CoUninitialize();
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{sort_audio_output_devices, AudioOutputDevice};
+
+    #[test]
+    fn sorts_default_audio_output_first_then_by_name() {
+        let mut devices = vec![
+            AudioOutputDevice {
+                id: "2".into(),
+                name: "Speakers (Realtek)".into(),
+                is_default: false,
+            },
+            AudioOutputDevice {
+                id: "1".into(),
+                name: "Headphones".into(),
+                is_default: false,
+            },
+            AudioOutputDevice {
+                id: "3".into(),
+                name: "USB DAC".into(),
+                is_default: true,
+            },
+        ];
+        sort_audio_output_devices(&mut devices);
+        assert_eq!(devices[0].id, "3");
+        assert_eq!(devices[1].id, "1");
+        assert_eq!(devices[2].id, "2");
+    }
+}
+

@@ -321,7 +321,7 @@ const Dock = memo(function Dock() {
 	const isHidden =
 		!startupAnimating &&
 		((dockMode === "smart" && isOverlapped && interactionState === "none") ||
-			(dockMode === "peek" && interactionState === "none"));
+			((dockMode === "peek" || dockMode === "work") && interactionState === "none"));
 
 	// Adaptive mode (fixed dock only): stretch into a full-width taskbar while a
 	// standard maximized window is in the foreground, so the reserved strip no
@@ -1496,7 +1496,8 @@ const Dock = memo(function Dock() {
 						trayMenu: t.dock.wingTrayMenu,
 						trayQuit: t.dock.wingTrayQuit,
 						playPause: t.dock.wingPlayPause,
-						next: t.dock.wingNext
+						next: t.dock.wingNext,
+						audioOutput: t.dock.wingAudioOutput
 					}}
 					onMouseEnter={() => setIsDockHovered(true)}
 					onMouseLeave={() => setIsDockHovered(false)}
@@ -1520,7 +1521,10 @@ const Dock = memo(function Dock() {
 					ref={dockRef}
 					layout
 					className={`dock ${isExpanded && !isHidden ? "dock-expanded" : ""} ${isImpacted && !isExpanded && !isHidden ? "dock-impacted" : ""} ${dockIconOnly ? "dock-icon-only" : ""} ${isAdaptive ? "dock-adaptive" : ""} ${isFloating ? "dock-floating" : ""}`}
-					onMouseEnter={() => setIsDockHovered(true)}
+					onMouseEnter={() => {
+						if (dockMode === "work" && isHidden) return;
+						setIsDockHovered(true);
+					}}
 					onMouseLeave={() => {
 						setIsDockHovered(false);
 						setHoveredApp(null);
@@ -1855,6 +1859,32 @@ const Dock = memo(function Dock() {
 																			<div className="preview-label">{prev.title || app.name}</div>
 																			{dockWindowActions && (
 																				<>
+																					<div className="preview-snap-bar">
+																						{(
+																							[
+																								["left", t.dockUi.snapLeft, "◧"],
+																								["right", t.dockUi.snapRight, "◨"],
+																								["maximize", t.dockUi.snapMaximize, "□"]
+																							] as const
+																						).map(([side, label, glyph]) => (
+																							<button
+																								key={side}
+																								type="button"
+																								className="preview-snap-btn"
+																								onClick={(e) => {
+																									e.stopPropagation();
+																									invoke("snap_active_window", {
+																										hwnd: prev.hwnd,
+																										side
+																									}).catch(showActionError);
+																								}}
+																								title={label}
+																								aria-label={label}
+																							>
+																								{glyph}
+																							</button>
+																						))}
+																					</div>
 																					<button
 																						className="preview-action-btn preview-pin-btn"
 																						onClick={(e) => {
@@ -2482,6 +2512,42 @@ const Dock = memo(function Dock() {
 													}}
 												>
 													{t.dockUi.moveToNextDisplay}
+												</div>
+												<div className="menu-snap-section">
+													<div className="menu-snap-label">{t.dockUi.snapLayout}</div>
+													<div className="menu-snap-grid">
+														{(
+															[
+																["left", t.dockUi.snapLeft, "◧"],
+																["right", t.dockUi.snapRight, "◨"],
+																["maximize", t.dockUi.snapMaximize, "□"],
+																["center", t.dockUi.snapCenter, "▣"],
+																["top-left", t.dockUi.snapTopLeft, "◰"],
+																["top-right", t.dockUi.snapTopRight, "◳"],
+																["bottom-left", t.dockUi.snapBottomLeft, "◱"],
+																["bottom-right", t.dockUi.snapBottomRight, "◲"],
+																["left-third", t.dockUi.snapLeftThird, "⅓"],
+																["center-third", t.dockUi.snapCenterThird, "◫"],
+																["right-third", t.dockUi.snapRightThird, "⅔"]
+															] as const
+														).map(([side, label, glyph]) => (
+															<button
+																key={side}
+																type="button"
+																className="menu-snap-btn"
+																title={label}
+																aria-label={label}
+																onClick={() => {
+																	invoke("snap_active_window", { hwnd: app.hwnd, side }).catch(
+																		showActionError
+																	);
+																	closeMenu();
+																}}
+															>
+																{glyph}
+															</button>
+														))}
+													</div>
 												</div>
 											</>
 										)}

@@ -1,12 +1,14 @@
-import { StrictMode, Suspense, lazy, useState, useEffect } from "react";
+import { StrictMode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow } from "lucide-react";
+import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard } from "lucide-react";
 import { ZenithAiIcon } from "./icons/ZenithAiIcon";
 import { useSettings, GeneralTab } from "./settings/index";
 import type { SettingsTab } from "./settings/index";
+import { searchSettingsIndex } from "./settings/settingsSearchIndex";
+import { detectShortcutConflicts, type ShortcutEntry } from "./settings/shortcutsUtils";
 
 const AppearanceTab = lazy(() => import("./settings/AppearanceTab").then((m) => ({ default: m.AppearanceTab })));
 const NotchTab = lazy(() => import("./settings/NotchTab").then((m) => ({ default: m.NotchTab })));
@@ -18,6 +20,7 @@ const OverlaysTab = lazy(() => import("./settings/OverlaysTab").then((m) => ({ d
 const MouseTab = lazy(() => import("./settings/MouseTab").then((m) => ({ default: m.MouseTab })));
 const ConverterTab = lazy(() => import("./settings/ConverterTab").then((m) => ({ default: m.ConverterTab })));
 const TranslatorTab = lazy(() => import("./settings/TranslatorTab").then((m) => ({ default: m.TranslatorTab })));
+const ShortcutsTab = lazy(() => import("./settings/ShortcutsTab").then((m) => ({ default: m.ShortcutsTab })));
 const AboutTab = lazy(() => import("./settings/AboutTab").then((m) => ({ default: m.AboutTab })));
 import { LanguageProvider, useI18n } from "./i18n";
 import { initTheme } from "./theme";
@@ -29,7 +32,7 @@ type SidebarEntry =
 	| {
 			kind: "tab";
 			id: Exclude<SettingsTab, "mouse-compass" | "mouse-converter">;
-			labelKey: "general" | "appearance" | "notch" | "tasks" | "ai" | "automations" | "dock" | "overlays" | "translator" | "about";
+			labelKey: "general" | "appearance" | "notch" | "tasks" | "ai" | "automations" | "dock" | "overlays" | "translator" | "shortcuts" | "about";
 			icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
 	  }
 	| {
@@ -48,6 +51,7 @@ const SIDEBAR_ENTRIES: SidebarEntry[] = [
 	{ kind: "tab", id: "overlays", labelKey: "overlays", icon: PanelRight },
 	{ kind: "mouse-group", icon: MousePointer },
 	{ kind: "tab", id: "translator", labelKey: "translator", icon: Languages },
+	{ kind: "tab", id: "shortcuts", labelKey: "shortcuts", icon: Keyboard },
 	{ kind: "tab", id: "about", labelKey: "about", icon: Info }
 ];
 
@@ -55,9 +59,162 @@ function SettingsApp() {
 	const [activeTab, setActiveTab] = useState<SettingsTab>("general");
 	const [mouseGroupOpen, setMouseGroupOpen] = useState(false);
 	const [isMaximized, setIsMaximized] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const searchInputRef = useRef<HTMLInputElement>(null);
 	const settings = useSettings();
 	const { dir, t } = useI18n();
 	const isMouseTabActive = activeTab === "mouse-compass" || activeTab === "mouse-converter";
+	const searchResults = useMemo(() => searchSettingsIndex(searchQuery), [searchQuery]);
+
+	const shortcutEntries = useMemo<ShortcutEntry[]>(() => {
+		const st = t.shortcutsTab;
+		return [
+			{
+				id: "notch-palette",
+				label: st.lblPalette,
+				combo: "Alt+Space",
+				enabled: settings.notchPaletteEnabled,
+				tab: "notch",
+				category: st.catNotch
+			},
+			{
+				id: "tr-ar-en",
+				label: st.lblTrArToEn,
+				combo: settings.translatorHotkeyArToEn,
+				enabled: settings.translatorEnabled,
+				tab: "translator",
+				category: st.catTranslator
+			},
+			{
+				id: "tr-any-ar",
+				label: st.lblTrAnyToAr,
+				combo: settings.translatorHotkeyAnyToAr,
+				enabled: settings.translatorEnabled,
+				tab: "translator",
+				category: st.catTranslator
+			},
+			{
+				id: "tr-screen",
+				label: st.lblTrScreen,
+				combo: settings.translatorHotkeyScreen,
+				enabled: settings.translatorEnabled,
+				tab: "translator",
+				category: st.catTranslator
+			},
+			{
+				id: "tr-fullpage",
+				label: st.lblTrFullpage,
+				combo: settings.translatorHotkeyFullpage,
+				enabled: settings.translatorEnabled,
+				tab: "translator",
+				category: st.catTranslator
+			},
+			{
+				id: "tr-toggle",
+				label: st.lblTrToggle,
+				combo: settings.translatorHotkeyToggle,
+				enabled: settings.translatorEnabled,
+				tab: "general",
+				category: st.catTranslator
+			},
+			{
+				id: "voice-main",
+				label: st.lblVoiceMain,
+				combo: settings.voiceHotkey,
+				enabled: settings.voiceEnabled,
+				tab: "ai",
+				category: st.catVoice
+			},
+			...(settings.voiceMultiHotkeys
+				? [
+						{
+							id: "voice-paste",
+							label: st.lblVoicePaste,
+							combo: settings.voiceHotkeyPaste,
+							enabled: settings.voiceEnabled && Boolean(settings.voiceHotkeyPaste.trim()),
+							tab: "ai" as const,
+							category: st.catVoice
+						},
+						{
+							id: "voice-shelf",
+							label: st.lblVoiceShelf,
+							combo: settings.voiceHotkeyShelf,
+							enabled: settings.voiceEnabled && Boolean(settings.voiceHotkeyShelf.trim()),
+							tab: "ai" as const,
+							category: st.catVoice
+						},
+						{
+							id: "voice-note",
+							label: st.lblVoiceNote,
+							combo: settings.voiceHotkeyNote,
+							enabled: settings.voiceEnabled && Boolean(settings.voiceHotkeyNote.trim()),
+							tab: "ai" as const,
+							category: st.catVoice
+						},
+						{
+							id: "voice-task",
+							label: st.lblVoiceTask,
+							combo: settings.voiceHotkeyTask,
+							enabled: settings.voiceEnabled && Boolean(settings.voiceHotkeyTask.trim()),
+							tab: "ai" as const,
+							category: st.catVoice
+						}
+					]
+				: []),
+			{
+				id: "overlay-cycle",
+				label: st.lblOverlayCycle,
+				combo: settings.overlaysCycleKey,
+				enabled: settings.overlaysCycleKey !== "off",
+				tab: "overlays",
+				category: st.catOverlays
+			},
+			{
+				id: "converter-trigger",
+				label: st.lblConverterTrigger,
+				combo: settings.converterTriggerKey,
+				enabled: settings.converterEnabled,
+				tab: "mouse-converter",
+				category: st.catConverter
+			}
+		];
+	}, [
+		t.shortcutsTab,
+		settings.notchPaletteEnabled,
+		settings.translatorEnabled,
+		settings.translatorHotkeyArToEn,
+		settings.translatorHotkeyAnyToAr,
+		settings.translatorHotkeyScreen,
+		settings.translatorHotkeyFullpage,
+		settings.translatorHotkeyToggle,
+		settings.voiceEnabled,
+		settings.voiceHotkey,
+		settings.voiceMultiHotkeys,
+		settings.voiceHotkeyPaste,
+		settings.voiceHotkeyShelf,
+		settings.voiceHotkeyNote,
+		settings.voiceHotkeyTask,
+		settings.overlaysCycleKey,
+		settings.converterEnabled,
+		settings.converterTriggerKey
+	]);
+
+	const shortcutConflictCount = useMemo(
+		() => detectShortcutConflicts(shortcutEntries).size,
+		[shortcutEntries]
+	);
+
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "k" || e.key.toLowerCase() === "f")) {
+				e.preventDefault();
+				searchInputRef.current?.focus();
+				searchInputRef.current?.select();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
 
 	useEffect(() => {
 		if (isMouseTabActive) {
@@ -214,7 +371,51 @@ function SettingsApp() {
 
 			<div className="settings-body">
 				<div className="settings-sidebar">
-					{SIDEBAR_ENTRIES.map((entry) => {
+					<div className="sidebar-search">
+						<Search size={13} strokeWidth={1.75} className="sidebar-search-icon" />
+						<input
+							ref={searchInputRef}
+							type="text"
+							className="sidebar-search-input"
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							placeholder={t.settingsWindow.searchPlaceholder}
+							aria-label={t.settingsWindow.searchPlaceholder}
+						/>
+						{searchQuery && (
+							<button
+								type="button"
+								className="sidebar-search-clear"
+								onClick={() => setSearchQuery("")}
+								aria-label={t.settingsWindow.close}
+							>
+								<X size={11} strokeWidth={2} />
+							</button>
+						)}
+					</div>
+					{searchQuery.trim() ? (
+						<div className="sidebar-search-results">
+							{searchResults.length === 0 ? (
+								<div className="sidebar-search-empty">{t.settingsWindow.searchNoResults}</div>
+							) : (
+								searchResults.map((item) => (
+									<button
+										key={item.id}
+										type="button"
+										className="sidebar-search-item"
+										onClick={() => {
+											setActiveTab(item.tab);
+											if (item.tab.startsWith("mouse-")) setMouseGroupOpen(true);
+											setSearchQuery("");
+										}}
+									>
+										<span>{dir === "rtl" ? item.titleAr : item.titleEn}</span>
+									</button>
+								))
+							)}
+						</div>
+					) : (
+						SIDEBAR_ENTRIES.map((entry) => {
 						if (entry.kind === "mouse-group") {
 							const GroupIcon = entry.icon;
 							return (
@@ -276,9 +477,13 @@ function SettingsApp() {
 									<Icon size={14} strokeWidth={1.5} />
 								</div>
 								<span>{t.settingsWindow.tabs[labelKey]}</span>
+								{id === "shortcuts" && shortcutConflictCount > 0 && (
+									<span className="sidebar-conflict-badge">{shortcutConflictCount}</span>
+								)}
 							</button>
 						);
-					})}
+					})
+					)}
 				</div>
 
 				<div className="settings-content">
@@ -360,6 +565,8 @@ function SettingsApp() {
 							toggleCalendar={settings.toggleCalendar}
 							clipboardEnabled={settings.clipboardEnabled}
 							toggleClipboardEnabled={settings.toggleClipboardEnabled}
+							notchPaletteEnabled={settings.notchPaletteEnabled}
+							toggleNotchPaletteEnabled={settings.toggleNotchPaletteEnabled}
 							clipboardMaxItems={settings.clipboardMaxItems}
 							handleClipboardMaxItemsChange={settings.handleClipboardMaxItemsChange}
 							clipboardSaveImages={settings.clipboardSaveImages}
@@ -393,6 +600,8 @@ function SettingsApp() {
 							aiChatEnabled={settings.aiChatEnabled}
 							timerSoundEnabled={settings.timerSoundEnabled}
 							toggleTimerSound={settings.toggleTimerSound}
+							timerAutoDnd={settings.timerAutoDnd}
+							toggleTimerAutoDnd={settings.toggleTimerAutoDnd}
 							musicModeEnabled={settings.musicModeEnabled}
 							toggleMusicMode={settings.toggleMusicMode}
 							musicCompactNotch={settings.musicCompactNotch}
@@ -584,6 +793,8 @@ function SettingsApp() {
 							toggleMicOverlay={settings.toggleMicOverlay}
 							warmthOverlayEnabled={settings.warmthOverlayEnabled}
 							toggleWarmthOverlay={settings.toggleWarmthOverlay}
+							excludedApps={settings.excludedApps}
+							setExcludedApps={settings.setExcludedApps}
 						/>
 					)}
 					{activeTab === "mouse-compass" && (
@@ -759,6 +970,15 @@ function SettingsApp() {
 							handleTranslatorCustomPromptInplaceChange={settings.handleTranslatorCustomPromptInplaceChange}
 							translatorCustomPromptQuick={settings.translatorCustomPromptQuick}
 							handleTranslatorCustomPromptQuickChange={settings.handleTranslatorCustomPromptQuickChange}
+						/>
+					)}
+					{activeTab === "shortcuts" && (
+						<ShortcutsTab
+							entries={shortcutEntries}
+							onNavigateTab={(tab) => {
+								setActiveTab(tab);
+								if (tab.startsWith("mouse-")) setMouseGroupOpen(true);
+							}}
 						/>
 					)}
 					{activeTab === "about" && (

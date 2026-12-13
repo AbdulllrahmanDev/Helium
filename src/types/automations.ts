@@ -43,7 +43,7 @@ export interface TelegramConfig {
 }
 
 export interface AutomationSchedule {
-	kind: "manual" | "interval" | "daily" | "weekly" | "once";
+	kind: "manual" | "interval" | "daily" | "weekly" | "once" | "on_pomodoro_complete" | "on_low_battery";
 	interval_minutes: number;
 	time_hhmm: string;
 	weekdays: number[];

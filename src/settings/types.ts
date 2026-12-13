@@ -17,6 +17,7 @@ export type SettingsTab =
 	| "mouse-compass"
 	| "mouse-converter"
 	| "translator"
+	| "shortcuts"
 	| "about";
 
 export interface SettingRowProps {

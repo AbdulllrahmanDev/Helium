@@ -10,6 +10,7 @@ mod commands;
 mod converter;
 mod diagnostics;
 mod dock_extras;
+mod dpapi;
 mod lan_drop;
 mod notifications;
 mod online_share;
@@ -301,6 +302,8 @@ fn main() {
             get_audio_sessions,
             set_app_volume,
             set_app_mute,
+            list_audio_output_devices,
+            set_default_audio_output,
             set_volume_mixer_rect,
             clear_volume_mixer_rect,
             save_setting,
@@ -385,6 +388,7 @@ fn main() {
             ai_chat_select_conversation,
             ai_chat_delete_conversation,
             ai_chat_prepare_attachments,
+            ai_chat_capture_screen,
             ai_chat_send_message,
             ai_chat_cancel,
             ai_chat_open_settings,
@@ -444,6 +448,7 @@ fn main() {
             automations::automations_delete_task,
             automations::automations_toggle_task,
             automations::automations_run_now,
+            automations::automations_fire_event,
             automations::automations_approve_run,
             automations::automations_reject_run,
             automations::automations_clear_runs,
@@ -456,7 +461,8 @@ fn main() {
             automations::automations_stop_local_n8n,
             automations::telegram_start_pairing,
             automations::telegram_unlink,
-            automations::telegram_send_test
+            automations::telegram_send_test,
+            pick_screen_color
         ])
         .setup(move |app| {
             crate::converter::set_main_thread_id(std::thread::current().id());

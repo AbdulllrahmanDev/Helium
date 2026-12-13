@@ -1296,8 +1296,13 @@ pub fn read_settings_file(
     path: &std::path::Path,
 ) -> Result<std::collections::HashMap<String, serde_json::Value>, String> {
     match std::fs::read_to_string(path) {
-        Ok(content) => serde_json::from_str(content.trim_start_matches('\u{feff}'))
-            .map_err(|e| format!("Invalid settings file: {e}")),
+        Ok(content) => {
+            let mut settings: std::collections::HashMap<String, serde_json::Value> =
+                serde_json::from_str(content.trim_start_matches('\u{feff}'))
+                    .map_err(|e| format!("Invalid settings file: {e}"))?;
+            crate::dpapi::decrypt_sensitive_settings(&mut settings);
+            Ok(settings)
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
         Err(e) => Err(format!("Could not read settings file: {e}")),
     }
@@ -1331,7 +1336,8 @@ pub fn write_settings_file(
     path: &std::path::Path,
     settings: &std::collections::HashMap<String, serde_json::Value>,
 ) -> Result<(), String> {
-    let content = serde_json::to_vec(settings).map_err(|e| e.to_string())?;
+    let protected = crate::dpapi::encrypt_sensitive_settings(settings);
+    let content = serde_json::to_vec(&protected).map_err(|e| e.to_string())?;
     atomic_write_file(path, &content)
 }
 

@@ -93,10 +93,11 @@ export const SETTINGS_SCHEMA = {
 	"zenith-mic-overlay-side": enumSetting(["left", "right"] as const, "left"),
 	"zenith-warmth-overlay-enabled": boolSetting(true),
 	"zenith-warmth-overlay-side": enumSetting(["left", "right"] as const, "right"),
+	"zenith-excluded-apps": strSetting(""),
 
 	// Dock
 	"zenith-dock-enabled": boolSetting(false),
-	"zenith-dock-mode": enumSetting(["fixed", "smart", "peek"] as const, "smart", {
+	"zenith-dock-mode": enumSetting(["fixed", "smart", "work", "peek"] as const, "smart", {
 		"auto-hide": "smart"
 	}),
 	"zenith-dock-position": enumSetting(["bottom", "left", "right"] as const, "bottom"),
@@ -172,6 +173,8 @@ export const SETTINGS_SCHEMA = {
 
 	// Clipboard & Online Share
 	"zenith-clipboard-enabled": boolSetting(true),
+	"zenith-notch-palette-enabled": boolSetting(true),
+	"zenith-timer-auto-dnd": boolSetting(false),
 	"zenith-clipboard-max-items": strSetting("40"),
 	"zenith-clipboard-save-images": boolSetting(true),
 	"zenith-clipboard-ignore-passwords": boolSetting(true),

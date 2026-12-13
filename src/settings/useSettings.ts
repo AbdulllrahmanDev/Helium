@@ -131,6 +131,7 @@ export function useSettings() {
 	const keyboardOverlayEnabled = useSetting("zenith-keyboard-overlay-enabled");
 	const micOverlayEnabled = useSetting("zenith-mic-overlay-enabled");
 	const warmthOverlayEnabled = useSetting("zenith-warmth-overlay-enabled");
+	const excludedApps = useSetting("zenith-excluded-apps");
 	const [mediaAmbienceEnabled, setMediaAmbienceEnabled] = useState(true);
 	const [mediaCompactGlowEnabled, setMediaCompactGlowEnabled] = useState(true);
 	const [mediaLayout, setMediaLayout] = useState<"classic" | "compact">(
@@ -157,6 +158,8 @@ export function useSettings() {
 	const notchWingWindowControls = useSetting("zenith-notch-wing-window-controls");
 	const notchWingStatus = useSetting("zenith-notch-wing-status");
 	const notchNavPosition = useSetting("zenith-notch-nav-position");
+	const notchPaletteEnabled = useSetting("zenith-notch-palette-enabled");
+	const timerAutoDnd = useSetting("zenith-timer-auto-dnd");
 	const showUpdateIndicator = useSetting("zenith-show-update-indicator");
 	const timeFormat24h = useSetting("zenith-time-format-24h");
 	const [tempUnitFahrenheit, setTempUnitFahrenheit] = useState(false);
@@ -1449,6 +1452,14 @@ export function useSettings() {
 		saveSetting("zenith-clipboard-enabled", String(!clipboardEnabled));
 	};
 
+	const toggleNotchPaletteEnabled = () => {
+		saveSetting("zenith-notch-palette-enabled", String(!notchPaletteEnabled));
+	};
+
+	const toggleTimerAutoDnd = () => {
+		saveSetting("zenith-timer-auto-dnd", String(!timerAutoDnd));
+	};
+
 	const handleClipboardMaxItemsChange = (val: string) => {
 		saveSetting("zenith-clipboard-max-items", val);
 	};
@@ -1576,6 +1587,10 @@ export function useSettings() {
 	const toggleWarmthOverlay = () => {
 		const next = !warmthOverlayEnabled;
 		saveSetting("zenith-warmth-overlay-enabled", String(next));
+	};
+
+	const setExcludedApps = (val: string) => {
+		saveSetting("zenith-excluded-apps", val);
 	};
 
 	const toggleAmbience = () => {
@@ -2536,6 +2551,10 @@ export function useSettings() {
 		toggleCalendar,
 		clipboardEnabled,
 		toggleClipboardEnabled,
+		notchPaletteEnabled,
+		toggleNotchPaletteEnabled,
+		timerAutoDnd,
+		toggleTimerAutoDnd,
 		clipboardMaxItems,
 		handleClipboardMaxItemsChange,
 		clipboardSaveImages,
@@ -2695,6 +2714,8 @@ export function useSettings() {
 		toggleMicOverlay,
 		warmthOverlayEnabled,
 		toggleWarmthOverlay,
+		excludedApps,
+		setExcludedApps,
 
 		// Mouse & Radial Menu
 		mouseRadialEnabled,

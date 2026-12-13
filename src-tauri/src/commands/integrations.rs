@@ -453,6 +453,11 @@ pub async fn ai_chat_prepare_attachments(
 }
 
 #[tauri::command]
+pub async fn ai_chat_capture_screen() -> Result<crate::ai_chat::ChatAttachment, String> {
+    crate::ai_chat::capture_screen_attachment().await
+}
+
+#[tauri::command]
 pub async fn ai_chat_send_message(
     app: AppHandle,
     conversation_id: Option<String>,
@@ -516,9 +521,67 @@ pub fn sync_language_from_cache(app: &AppHandle) {
     apply_language(app, lang.as_deref());
 }
 
+fn format_colorref_hex(colorref: u32) -> String {
+    let r = colorref & 0xFF;
+    let g = (colorref >> 8) & 0xFF;
+    let b = (colorref >> 16) & 0xFF;
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+/// Wait for the user's next left-click anywhere on screen and return the pixel color as `#RRGGBB`.
+#[tauri::command]
+pub async fn pick_screen_color() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| unsafe {
+        use std::time::{Duration, Instant};
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC, CLR_INVALID};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+        let release_deadline = Instant::now() + Duration::from_millis(400);
+        while (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
+            if Instant::now() >= release_deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+
+        let pick_deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            if (GetAsyncKeyState(VK_ESCAPE.0 as i32) as u16 & 0x8000) != 0 {
+                return Err("cancelled".to_string());
+            }
+            if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
+                let mut pt = POINT::default();
+                if GetCursorPos(&mut pt).is_err() {
+                    return Err("cursor".to_string());
+                }
+                let hdc = GetDC(None);
+                if hdc.is_invalid() {
+                    return Err("dc".to_string());
+                }
+                let color = GetPixel(hdc, pt.x, pt.y);
+                let _ = ReleaseDC(None, hdc);
+                if color.0 == CLR_INVALID {
+                    return Err("invalid_pixel".to_string());
+                }
+                return Ok(format_colorref_hex(color.0));
+            }
+            if Instant::now() >= pick_deadline {
+                return Err("timeout".to_string());
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod localization_tests {
-    use super::localized_strings;
+    use super::{format_colorref_hex, localized_strings};
 
     #[test]
     fn defaults_to_english() {
@@ -539,5 +602,13 @@ mod localization_tests {
         assert_eq!(s.open_settings, "فتح الإعدادات");
         assert_eq!(s.restart_zenith, "إعادة تشغيل Zenith");
         assert_eq!(s.quit_zenith, "إغلاق Zenith");
+    }
+
+    #[test]
+    fn formats_win32_colorref_as_rgb_hex() {
+        assert_eq!(format_colorref_hex(0x0000_00FF), "#FF0000");
+        assert_eq!(format_colorref_hex(0x0000_FF00), "#00FF00");
+        assert_eq!(format_colorref_hex(0x00FF_0000), "#0000FF");
+        assert_eq!(format_colorref_hex(0x00F8_BD38), "#38BDF8");
     }
 }

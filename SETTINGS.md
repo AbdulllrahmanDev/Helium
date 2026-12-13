@@ -24,7 +24,7 @@ Edit `settings.json` with any text editor while Zenith is running. Changes are a
 | `zenith-dock-enabled`               | `"true"` / `"false"`             | `"false"`     | Show or hide the Zenith Dock (taskbar replacement).                                                                                                                               |
 | `zenith-dock-display`               | `"primary"` / `"all"` / display id | `"primary"`   | Which display to show the dock on: `"primary"` (always primary display regardless of name/resolution), `"all"` (all displays), or specific display id. Locked to `"primary"` when only one display is connected. |
 | `zenith-dock-isolation`             | `"true"` / `"false"`             | `"false"`     | In multi-monitor mode, isolate dock apps to only show open windows running on that specific display.                                                                           |
-| `zenith-dock-mode`                  | `"fixed"` / `"smart"` / `"peek"` | `"smart"`     | Dock visibility behavior. **fixed** = always visible as AppBar. **smart** = auto-hide when overlapped by fullscreen apps. **peek** = hidden until cursor approaches bottom edge. |
+| `zenith-dock-mode`                  | `"fixed"` / `"smart"` / `"work"` / `"peek"` | `"smart"`     | Dock visibility behavior. **fixed** = always visible as AppBar. **smart** = auto-hide when overlapped by fullscreen apps. **work** = hidden until holding `Ctrl` while moving the cursor to the dock edge. **peek** = hidden until cursor approaches the dock edge. |
 | `zenith-dock-position`              | `"bottom"` / `"left"` / `"right"`| `"bottom"`    | Screen edge where the dock attaches. Placing it on `left` or `right` automatically disables side overlays on that same edge.                                                       |
 | `zenith-dock-edge-delay`            | milliseconds `"0"`–`"2000"`      | `"200"`       | In smart/peek mode, how long the cursor must rest against the bottom screen edge before the dock appears. `"0"` reveals instantly.                                               |
 | `zenith-dock-preview-enabled`       | `"true"` / `"false"`             | `"true"`      | Show window thumbnail previews when hovering dock icons.                                                                                                                         |
@@ -71,6 +71,8 @@ Edit `settings.json` with any text editor while Zenith is running. Changes are a
 | Key                         | Type                              | Default  | Description                                                                                              |
 | --------------------------- | --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
 | `zenith-calendar-enabled`    | `"true"` / `"false"`              | `"true"` | Enable calendar/timer mode in the notch.                                                                 |
+| `zenith-notch-palette-enabled` | `"true"` / `"false"`            | `"true"` | Enable the global `Alt+Space` Command Palette / Quick Launcher inside the notch.                         |
+| `zenith-timer-auto-dnd`        | `"true"` / `"false"`            | `"false"`| Automatically enable Focus/Silent mode while the Pomodoro timer is running and restore when stopped.     |
 | `zenith-clipboard-enabled`   | `"true"` / `"false"`              | `"true"` | Enable Smart Clipboard History monitoring and the Clipboard notch panel.                                 |
 | `zenith-clipboard-max-items` | `"20"` / `"40"` / `"80"` / `"100"` | `"40"`  | Maximum number of unpinned items retained in Smart Clipboard History (clamped `10`–`200`).               |
 | `zenith-clipboard-save-images` | `"true"` / `"false"`            | `"true"` | Capture copied images and screenshots in Smart Clipboard History.                                        |
@@ -134,6 +136,7 @@ Edit `settings.json` with any text editor while Zenith is running. Changes are a
 | `zenith-brightness-overlay-side`    | `"left"` / `"right"` | `"right"` | Screen edge for the brightness HUD. |
 | `zenith-mic-overlay-side`           | `"left"` / `"right"` | `"left"` | Screen edge for the microphone HUD. |
 | `zenith-warmth-overlay-side`        | `"left"` / `"right"` | `"right"` | Screen edge for the night light / warmth HUD. |
+| `zenith-excluded-apps`              | comma-separated exe names | `""` | Apps where Zenith suppresses Notch, Dock, and Side HUDs while focused. |
 | `zenith-keyboard-overlay-side`      | `"left"` / `"right"` | `"right"` | Screen edge for the keyboard & lock HUD. |
 | `zenith-volume-overlay-enabled`     | `"true"` / `"false"` | `"true"` | Show Zenith volume HUD when volume changes (replaces native Windows OSD). |
 | `zenith-volume-edge-enabled`        | `"true"` / `"false"` | `"true"` | Trigger volume HUD by hovering the left screen edge.                     |

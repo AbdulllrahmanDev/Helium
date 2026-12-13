@@ -1605,6 +1605,37 @@ pub async fn telegram_send_test(app: AppHandle) -> Result<String, String> {
     Ok("Test message sent to Telegram".to_string())
 }
 
+pub fn matching_event_task_ids(tasks: &[AutomationTask], event_kind: &str) -> Vec<String> {
+    tasks
+        .iter()
+        .filter(|task| task.enabled && task.schedule.kind == event_kind)
+        .map(|task| task.id.clone())
+        .collect()
+}
+
+pub fn fire_event_triggers(app: &AppHandle, event_kind: &str) -> usize {
+    let store = load_store(app);
+    let ids = matching_event_task_ids(&store.tasks, event_kind);
+    let count = ids.len();
+    let trigger = format!("event:{event_kind}");
+    for id in ids {
+        let app_clone = app.clone();
+        let trigger_clone = trigger.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = execute_task(app_clone, id, trigger_clone).await;
+        });
+    }
+    count
+}
+
+#[tauri::command]
+pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Result<usize, String> {
+    match event_kind.as_str() {
+        "on_pomodoro_complete" | "on_low_battery" => Ok(fire_event_triggers(&app, &event_kind)),
+        _ => Err(format!("Unsupported automation event kind: {event_kind}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1676,5 +1707,21 @@ mod tests {
         let tpl = build_n8n_starter_template("http://127.0.0.1:18456/webhook/zenith", "sec123");
         let parsed: serde_json::Value = serde_json::from_str(&tpl).unwrap();
         assert_eq!(parsed["nodes"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn matching_event_task_ids_filters_enabled_matching_tasks() {
+        let mut t1 = sample_task("on_pomodoro_complete");
+        t1.id = "t1".into();
+        let mut t2 = sample_task("on_pomodoro_complete");
+        t2.id = "t2".into();
+        t2.enabled = false;
+        let mut t3 = sample_task("daily");
+        t3.id = "t3".into();
+
+        assert_eq!(
+            matching_event_task_ids(&[t1, t2, t3], "on_pomodoro_complete"),
+            vec!["t1".to_string()]
+        );
     }
 }

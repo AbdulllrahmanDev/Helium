@@ -30,6 +30,12 @@ interface AudioSession {
 	is_muted: boolean;
 }
 
+interface AudioOutputDevice {
+	id: string;
+	name: string;
+	is_default: boolean;
+}
+
 // Sliders can unmount or lose focus while a drag is in progress. Always drop
 // their document listeners so an old slider cannot keep sending changes.
 function useMouseSliderDrag(onMove: (clientY: number) => void, onEnd?: () => void) {
@@ -215,6 +221,8 @@ function VolumeNotch({
 	const [sessions, setSessions] = useState<AudioSession[]>(lastKnownSessions);
 	const [sessionsLoaded, setSessionsLoaded] = useState(false);
 	const [sessionsError, setSessionsError] = useState(false);
+	const [outputDevices, setOutputDevices] = useState<AudioOutputDevice[]>([]);
+	const [pickingOutput, setPickingOutput] = useState(false);
 	const [showPercentage, setShowPercentage] = useState(false);
 	const percentageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -275,12 +283,22 @@ function VolumeNotch({
 			});
 	}, []);
 
+	const refreshOutputDevices = useCallback(() => {
+		invoke<AudioOutputDevice[]>("list_audio_output_devices")
+			.then((list) => setOutputDevices(list))
+			.catch(() => {});
+	}, []);
+
 	useEffect(() => {
-		if (!mixerExpanded) return;
+		if (!mixerExpanded) {
+			setPickingOutput(false);
+			return;
+		}
 		refreshSessions();
+		refreshOutputDevices();
 		const interval = setInterval(refreshSessions, 2000);
 		return () => clearInterval(interval);
-	}, [mixerExpanded, refreshSessions]);
+	}, [mixerExpanded, refreshSessions, refreshOutputDevices]);
 
 	// Report the shell bounds (notch + expanded panel) so the mouse hook keeps
 	// the whole card clickable and closes it as soon as the cursor leaves.
@@ -494,30 +512,79 @@ function VolumeNotch({
 								}
 							}}
 						>
-							<div
-								className="volume-mixer-list"
-								style={{ gridTemplateColumns: `repeat(${mixerColumns}, 1fr)` }}
-							>
-								{sessions.length === 0 ? (
-									<div className="volume-mixer-empty" dir={dir}>
-										{!sessionsLoaded
-											? t.overlayUi.mixerLoading
-											: sessionsError
-												? t.overlayUi.mixerError
-												: t.overlayUi.mixerEmpty}
-									</div>
-								) : (
-									sessions.map((session) => (
-										<MixerTile
-											key={session.pid}
-											session={session}
-											onVolumeChange={handleAppVolumeChange}
-											onMuteToggle={handleAppMuteToggle}
-											draggingRef={draggingRef}
-										/>
-									))
-								)}
-							</div>
+							{outputDevices.length > 1 && (
+								<button
+									type="button"
+									className={`volume-mixer-output-toggle${pickingOutput ? " active" : ""}`}
+									onClick={(e) => {
+										e.stopPropagation();
+										setPickingOutput((prev) => !prev);
+									}}
+									title={t.overlayUi.switchOutputDevice}
+									dir={dir}
+								>
+									<span className="volume-mixer-output-dot" />
+									<span className="volume-mixer-output-label">
+										{outputDevices.find((d) => d.is_default)?.name ?? t.overlayUi.audioOutput}
+									</span>
+								</button>
+							)}
+							{pickingOutput ? (
+								<div className="volume-mixer-output-list" dir={dir}>
+									{outputDevices.map((dev) => (
+										<button
+											key={dev.id}
+											type="button"
+											className={`volume-mixer-output-item${dev.is_default ? " is-active" : ""}`}
+											title={dev.name}
+											onClick={(e) => {
+												e.stopPropagation();
+												if (dev.is_default) {
+													setPickingOutput(false);
+													return;
+												}
+												setOutputDevices((prev) =>
+													prev.map((d) => ({ ...d, is_default: d.id === dev.id }))
+												);
+												setPickingOutput(false);
+												invoke("set_default_audio_output", { deviceId: dev.id })
+													.then(() => {
+														refreshOutputDevices();
+														refreshSessions();
+													})
+													.catch(() => {});
+											}}
+										>
+											<span className="volume-mixer-output-item-name">{dev.name}</span>
+										</button>
+									))}
+								</div>
+							) : (
+								<div
+									className="volume-mixer-list"
+									style={{ gridTemplateColumns: `repeat(${mixerColumns}, 1fr)` }}
+								>
+									{sessions.length === 0 ? (
+										<div className="volume-mixer-empty" dir={dir}>
+											{!sessionsLoaded
+												? t.overlayUi.mixerLoading
+												: sessionsError
+													? t.overlayUi.mixerError
+													: t.overlayUi.mixerEmpty}
+										</div>
+									) : (
+										sessions.map((session) => (
+											<MixerTile
+												key={session.pid}
+												session={session}
+												onVolumeChange={handleAppVolumeChange}
+												onMuteToggle={handleAppMuteToggle}
+												draggingRef={draggingRef}
+											/>
+										))
+									)}
+								</div>
+							)}
 						</motion.div>
 					)}
 				</AnimatePresence>

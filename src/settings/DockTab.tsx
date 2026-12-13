@@ -334,9 +334,27 @@ export function DockTab({
 							>
 								<option value="fixed">{d.modeFixed}</option>
 								<option value="smart">{d.modeSmart}</option>
+								<option value="work">{d.modeWork}</option>
 								<option value="peek">{d.modePeek}</option>
 							</ZenithSelect>
 						</SettingRow>
+
+						{dockMode === "work" && (
+							<div
+								style={{
+									margin: "4px 0 12px",
+									padding: "12px 16px",
+									background: "rgba(255, 255, 255, 0.05)",
+									border: "1px solid rgba(255, 255, 255, 0.08)",
+									borderRadius: "8px",
+									fontSize: "13px",
+									lineHeight: "1.6",
+									color: "var(--text-secondary, #a1a1aa)"
+								}}
+							>
+								{d.workModeNote}
+							</div>
+						)}
 
 						<SettingRow
 							icon={dockPosition === "left" ? PanelLeft : dockPosition === "right" ? PanelRight : PanelBottom}
