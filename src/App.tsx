@@ -62,6 +62,14 @@ import { AutomationsNotchPanel } from "./components/AutomationsNotchPanel";
 import { ClipboardNotchPanel } from "./components/ClipboardNotchPanel";
 import { VoiceNotchBar } from "./components/VoiceNotchBar";
 import { AthanNotchBanner } from "./components/AthanNotchBanner";
+import {
+	ScreenRecorderPanel,
+	type ScreenRecordStatus
+} from "./components/ScreenRecorderPanel";
+import {
+	MeetingAiPanel,
+	type MeetingAiStatus
+} from "./components/MeetingAiPanel";
 import type { TasksNotchConfig, TasksSubTab } from "./types/tasks";
 import type { AiChatNotchConfig, AiChatProviderChoice } from "./types/aiChat";
 import { NotificationPanel } from "./components/NotificationPanel";
@@ -3248,7 +3256,25 @@ function App() {
 	}, [clipboardPulse]);
 	const [ocrBusy, setOcrBusy] = useState(false);
 	const [meetingState, setMeetingState] = useState<MeetingContextState | null>(null);
-	const [meetingRecording, setMeetingRecording] = useState(false);
+	const [liveMeetingNoteId, setLiveMeetingNoteId] = useState<string | null>(null);
+	const [meetingLiveCaption, setMeetingLiveCaption] = useState("");
+	const [meetingAiStatus, setMeetingAiStatus] = useState<MeetingAiStatus>({
+		active: false,
+		phase: "idle",
+		mode: "audio_vision",
+		note_id: null,
+		error: null
+	});
+	const meetingRecording = meetingAiStatus.active;
+	const [screenRecordStatus, setScreenRecordStatus] = useState<ScreenRecordStatus>({
+		recording: false,
+		finalizing: false,
+		elapsed_ms: 0,
+		target_label: "",
+		encoder: "libx264",
+		output_path: null,
+		error: null
+	});
 
 	useEffect(() => {
 		if (!clipboardPulse || isHovered || isNotchHovered) return;
@@ -3267,10 +3293,39 @@ function App() {
 				if (s?.active) setMeetingState(s);
 			})
 			.catch(() => {});
+		void invoke<ScreenRecordStatus>("screen_recorder_status")
+			.then((st) => {
+				if (st) setScreenRecordStatus(st);
+			})
+			.catch(() => {});
+		void invoke<MeetingAiStatus>("meeting_ai_status")
+			.then((st) => {
+				if (st) setMeetingAiStatus(st);
+			})
+			.catch(() => {});
 
 		const unsubs = [
 			listen<MeetingContextState>("context-meeting-state", (e) => {
 				setMeetingState(e.payload);
+			}),
+			listen<MeetingAiStatus>("meeting-ai-status", (e) => {
+				if (e.payload) setMeetingAiStatus(e.payload);
+			}),
+			listen<{ note_id: string }>("meeting-note-started", (e) => {
+				if (e.payload?.note_id) {
+					setLiveMeetingNoteId(e.payload.note_id);
+				}
+			}),
+			listen<{ text: string; note_id?: string }>("meeting-live-caption", (e) => {
+				const chunk = e.payload?.text?.trim();
+				if (!chunk) return;
+				setMeetingLiveCaption((prev) => {
+					const combined = prev ? `${prev} ${chunk}` : chunk;
+					return combined.length > 180 ? combined.slice(combined.length - 180) : combined;
+				});
+			}),
+			listen<ScreenRecordStatus>("screen-recorder-status", (e) => {
+				if (e.payload) setScreenRecordStatus(e.payload);
 			}),
 			listen<ClipboardPulseEvent>("context-clipboard-pulse", (e) => {
 				if (!e.payload) return;
@@ -3300,33 +3355,23 @@ function App() {
 		}
 	}, []);
 
-	const handleToggleMeetingRecord = useCallback(async () => {
-		if (meetingRecording) {
-			setMeetingRecording(false);
-			try {
-				const transcript = await invoke<string>("voice_stop_recording");
-				const clean = transcript.trim();
-				if (clean) {
-					const prompt =
-						lang === "ar"
-							? `لخّص نقاط هذا الاجتماع بشكل مرتب ومختصر:\n\n${clean}`
-							: `Summarize the key points and action items from this meeting:\n\n${clean}`;
-					setPendingAiText(prompt);
-					setIsOpen(true);
-					setNotchPanelMode("ai-chat");
-				}
-			} catch {
-				/* ignore */
-			}
-		} else {
-			try {
-				await invoke("voice_start_recording", { target: "ai-chat" });
-				setMeetingRecording(true);
-			} catch {
-				setMeetingRecording(false);
-			}
+	const handleToggleMeetingRecord = useCallback(() => {
+		setIsOpen(true);
+		setNotchPanelMode("meeting-ai");
+	}, []);
+
+	const handleOpenLiveNote = useCallback(() => {
+		if (tasksConfig.enabled && tasksConfig.showNotesTab) {
+			setTasksConfig((prev) => ({ ...prev, lastTab: "notes" }));
+			setIsOpen(true);
+			setNotchPanelMode("tasks");
 		}
-	}, [meetingRecording, lang]);
+	}, [tasksConfig.enabled, tasksConfig.showNotesTab]);
+
+	const handleToggleScreenRecord = useCallback(() => {
+		setIsOpen(true);
+		setNotchPanelMode("screen-recorder");
+	}, []);
 
 	const handlePulseTranslate = useCallback(() => {
 		if (!clipboardPulse) return;
@@ -3408,7 +3453,9 @@ function App() {
 		if (showClipboardPulse && clipboardPulse) {
 			return clipboardPulse.kind === "foreign-text" ? 210 : 280;
 		}
-		if (showMeetingBar) return 240;
+		if (showMeetingBar) {
+			return meetingRecording ? 360 : screenRecordStatus.recording ? 290 : 240;
+		}
 		if (notchPanelMode === "voice" && voiceState) {
 			if (voiceState.status === "recording") return 156;
 			if (voiceState.status === "error") return 280;
@@ -3430,6 +3477,8 @@ function App() {
 		if (notchPanelMode === "automations" && isOpen) return 480;
 		if (notchPanelMode === "clipboard" && isOpen) return 480;
 		if (notchPanelMode === "palette" && isOpen) return 480;
+		if (notchPanelMode === "screen-recorder" && isOpen) return 480;
+		if (notchPanelMode === "meeting-ai" && isOpen) return 440;
 		if (notchPanelMode === "shelf") return lanDropSession || onlineShareResult ? 480 : 380;
 		if (notchPanelMode === "command-center" && isOpen) return 350;
 		if (notchPanelMode === "notifications") return 370;
@@ -3490,6 +3539,8 @@ function App() {
 		if (notchPanelMode === "automations") return isOpen ? 310 : 36;
 		if (notchPanelMode === "clipboard") return isOpen ? 300 : 36;
 		if (notchPanelMode === "palette") return isOpen ? 310 : 36;
+		if (notchPanelMode === "screen-recorder") return isOpen ? 320 : 36;
+		if (notchPanelMode === "meeting-ai") return isOpen ? 290 : 36;
 		// Shelf expands on mode alone (no hover needed: there is no cursor
 		// hover during an OS drag) and is sized to exactly one row of tiles,
 		// plus room for the scrollbar once the tiles overflow it.
@@ -3579,6 +3630,8 @@ function App() {
 		notchPanelMode !== "voice" &&
 		notchPanelMode !== "translator" &&
 		notchPanelMode !== "converter" &&
+		notchPanelMode !== "screen-recorder" &&
+		notchPanelMode !== "meeting-ai" &&
 		!(isMusicMode && !isCalendarMode);
 
 	const isIntegratedNav = showNotchNav && notchNavPosition === "integrated";
@@ -4093,15 +4146,24 @@ function App() {
 											<ContextMeetingBar
 												meeting={meetingState}
 												recording={meetingRecording}
+												liveCaption={meetingLiveCaption}
+												screenRecording={screenRecordStatus.recording}
+												screenRecordElapsedMs={screenRecordStatus.elapsed_ms}
 												onToggleMute={handleToggleMeetingMute}
 												onToggleRecord={handleToggleMeetingRecord}
+												onOpenLiveNote={handleOpenLiveNote}
+												onToggleScreenRecord={handleToggleScreenRecord}
 												labels={{
 													mute: nu.contextMeetingMute,
 													unmute: nu.contextMeetingUnmute,
-													camOn: nu.contextMeetingCamOn,
-													camOff: nu.contextMeetingCamOff,
 													record: nu.contextMeetingRecord,
-													stopRecord: nu.contextMeetingStopRecord
+													stopRecord: nu.contextMeetingStopRecord,
+													listening:
+														lang === "ar" ? "جاري الاستماع..." : "Listening...",
+													screenRecord:
+														lang === "ar" ? "تسجيل الشاشة" : "Screen Record",
+													stopScreenRecord:
+														lang === "ar" ? "فتح مسجل الشاشة" : "Open Screen Recorder"
 												}}
 											/>
 										</motion.div>
@@ -4888,6 +4950,7 @@ function App() {
 										>
 											<TasksNotchPanel
 												config={tasksConfig}
+												focusNoteId={liveMeetingNoteId}
 												onPinChange={setNotchPinned}
 												onRememberSubTab={rememberTasksSubTab}
 											/>
@@ -4967,6 +5030,66 @@ function App() {
 														setPendingAiDropPaths([path]);
 														setIsOpen(true);
 														setNotchPanelMode("ai-chat");
+													}}
+												/>
+											</motion.div>
+										)}
+								</AnimatePresence>
+
+								{/* Screen Recorder Panel */}
+								<AnimatePresence>
+									{notchPanelMode === "screen-recorder" &&
+										isOpen &&
+										!showAthanBanner && (
+											<motion.div
+												key="screen-recorder-view"
+												className="screen-rec-panel-wrapper"
+												onClick={(e) => e.stopPropagation()}
+												initial={{ opacity: 0, y: 6 }}
+												animate={{ opacity: 1, y: 0 }}
+												exit={{ opacity: 0, y: -4 }}
+												transition={{ duration: 0.16 }}
+											>
+												<ScreenRecorderPanel
+													lang={lang}
+													status={screenRecordStatus}
+													onStatusChange={setScreenRecordStatus}
+													onClose={() => {
+														setIsOpen(false);
+														setNotchPanelMode("status");
+													}}
+												/>
+											</motion.div>
+										)}
+								</AnimatePresence>
+
+								{/* Meeting AI Mode Picker Panel */}
+								<AnimatePresence>
+									{notchPanelMode === "meeting-ai" &&
+										isOpen &&
+										!showAthanBanner && (
+											<motion.div
+												key="meeting-ai-view"
+												className="meeting-ai-panel-wrapper"
+												onClick={(e) => e.stopPropagation()}
+												initial={{ opacity: 0, y: 6 }}
+												animate={{ opacity: 1, y: 0 }}
+												exit={{ opacity: 0, y: -4 }}
+												transition={{ duration: 0.16 }}
+											>
+												<MeetingAiPanel
+													lang={lang}
+													status={meetingAiStatus}
+													onStatusChange={setMeetingAiStatus}
+													onOpenLiveNote={handleOpenLiveNote}
+													onStartedBackground={() => {
+														setMeetingLiveCaption("");
+														setIsOpen(false);
+														setNotchPanelMode("status");
+													}}
+													onClose={() => {
+														setIsOpen(false);
+														setNotchPanelMode("status");
 													}}
 												/>
 											</motion.div>

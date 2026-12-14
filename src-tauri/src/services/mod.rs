@@ -28,6 +28,7 @@ mod appbar;
 mod audio_viz;
 mod keyboard_taskbar;
 mod mouse_interaction;
+pub(crate) use mouse_interaction::process_name_for_pid;
 mod system_worker;
 mod thumbnails;
 mod webview_health;

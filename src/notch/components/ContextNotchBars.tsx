@@ -11,7 +11,6 @@ import {
 	Sparkles,
 	Square,
 	Video,
-	VideoOff,
 	X
 } from "lucide-react";
 
@@ -34,23 +33,41 @@ export interface ClipboardPulseEvent {
 interface ContextMeetingBarProps {
 	meeting: MeetingContextState;
 	recording: boolean;
+	liveCaption?: string;
+	screenRecording?: boolean;
+	screenRecordElapsedMs?: number;
 	onToggleMute: () => void;
 	onToggleRecord: () => void;
+	onOpenLiveNote?: () => void;
+	onToggleScreenRecord?: () => void;
 	labels: {
 		mute: string;
 		unmute: string;
-		camOn: string;
-		camOff: string;
 		record: string;
 		stopRecord: string;
+		listening?: string;
+		screenRecord?: string;
+		stopScreenRecord?: string;
 	};
+}
+
+function formatRecClock(ms: number): string {
+	const totalSec = Math.max(0, Math.floor(ms / 1000));
+	const m = Math.floor(totalSec / 60);
+	const s = totalSec % 60;
+	return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export function ContextMeetingBar({
 	meeting,
 	recording,
+	liveCaption,
+	screenRecording = false,
+	screenRecordElapsedMs = 0,
 	onToggleMute,
 	onToggleRecord,
+	onOpenLiveNote,
+	onToggleScreenRecord,
 	labels
 }: ContextMeetingBarProps) {
 	return (
@@ -60,25 +77,55 @@ export function ContextMeetingBar({
 		>
 			<div className="context-meeting-badge">
 				<span className="context-meeting-dot" aria-hidden="true" />
-				<span className="context-meeting-app">{meeting.app_name}</span>
-				<span
-					className={`context-meeting-cam ${meeting.cam_active ? "is-on" : ""}`}
-					title={meeting.cam_active ? labels.camOn : labels.camOff}
-				>
-					{meeting.cam_active ? <Video size={13} /> : <VideoOff size={13} />}
-				</span>
+				{!recording && <span className="context-meeting-app">{meeting.app_name}</span>}
 			</div>
+			{recording && (
+				<div
+					className="context-meeting-caption-viewport"
+					title={labels.listening}
+					onClick={(e) => {
+						e.stopPropagation();
+						onOpenLiveNote?.();
+					}}
+				>
+					<span className="context-meeting-caption-track">
+						{liveCaption?.trim() ? liveCaption : (labels.listening ?? "Listening...")}
+					</span>
+				</div>
+			)}
 			<div className="context-meeting-actions">
+				{onToggleScreenRecord && (
+					<button
+						type="button"
+						className={`context-meeting-btn is-rec-screen ${screenRecording ? "is-active" : ""}`}
+						title={screenRecording ? labels.stopScreenRecord : labels.screenRecord}
+						onClick={(e) => {
+							e.stopPropagation();
+							onToggleScreenRecord();
+						}}
+					>
+						{screenRecording ? (
+							<>
+								<span className="context-rec-dot" aria-hidden="true" />
+								<span className="context-rec-timer">
+									{formatRecClock(screenRecordElapsedMs)}
+								</span>
+							</>
+						) : (
+							<Video size={14} />
+						)}
+					</button>
+				)}
 				<button
 					type="button"
-					className={`context-meeting-btn ${meeting.mic_muted ? "is-muted" : ""}`}
+					className={`context-meeting-btn is-mic ${meeting.mic_muted ? "is-muted" : ""}`}
 					title={meeting.mic_muted ? labels.unmute : labels.mute}
 					onClick={(e) => {
 						e.stopPropagation();
 						onToggleMute();
 					}}
 				>
-					{meeting.mic_muted ? <MicOff size={13} /> : <Mic size={13} />}
+					{meeting.mic_muted ? <MicOff size={14} /> : <Mic size={14} />}
 				</button>
 				<button
 					type="button"
@@ -89,7 +136,11 @@ export function ContextMeetingBar({
 						onToggleRecord();
 					}}
 				>
-					{recording ? <Square size={11} fill="currentColor" /> : <Sparkles size={13} />}
+					{recording ? (
+						<Square size={9} fill="currentColor" stroke="none" />
+					) : (
+						<span className="context-meeting-ai-label">AI</span>
+					)}
 				</button>
 			</div>
 		</div>

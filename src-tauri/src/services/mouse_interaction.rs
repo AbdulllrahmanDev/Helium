@@ -448,7 +448,7 @@ pub(crate) fn is_point_over_notch_window(pt: windows::Win32::Foundation::POINT) 
     false
 }
 
-pub(super) fn process_name_for_pid(pid: u32) -> Option<String> {
+pub(crate) fn process_name_for_pid(pid: u32) -> Option<String> {
     if pid == 0 {
         return None;
     }

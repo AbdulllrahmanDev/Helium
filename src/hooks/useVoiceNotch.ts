@@ -22,6 +22,7 @@ export function useVoiceNotch<TMode extends string>({
 	const voiceOpen =
 		voiceState !== null &&
 		voiceState.status !== "idle" &&
+		voiceState.target !== "meeting-notes" &&
 		(voiceState.target !== "ai-chat" || voiceState.status === "error");
 	const voiceOpenRef = useRef(false);
 	voiceOpenRef.current = voiceOpen;
@@ -36,9 +37,10 @@ export function useVoiceNotch<TMode extends string>({
 		let errTimer: number | undefined;
 		listen<VoiceStateEvent>("voice-state", (ev) => {
 			if (cancelled) return;
+			const p = ev.payload;
+			if (p.target === "meeting-notes") return;
 			const { getRestingMode: resting, onExpand: expand, onSetPanelMode: setMode } =
 				callbacksRef.current;
-			const p = ev.payload;
 			if (doneTimer) window.clearTimeout(doneTimer);
 			if (errTimer) window.clearTimeout(errTimer);
 			if (p.status === "idle") {

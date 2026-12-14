@@ -14,6 +14,7 @@ mod dpapi;
 mod lan_drop;
 mod notifications;
 mod online_share;
+mod screen_recorder;
 mod services;
 mod shelf;
 mod shelf_preview;
@@ -49,6 +50,7 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> BOOL {
         crate::converter::shutdown_converter();
         crate::translator::shutdown();
         crate::voice::shutdown();
+        crate::screen_recorder::shutdown();
         crate::lan_drop::shutdown();
         crate::online_share::shutdown();
         crate::automations::shutdown_local_n8n();
@@ -420,6 +422,9 @@ fn main() {
             voice::voice_stop_recording,
             voice::voice_cancel_recording,
             voice::voice_toggle_recording,
+            voice::meeting_ai_start,
+            voice::meeting_ai_stop,
+            voice::meeting_ai_status,
             voice::voice_test_engine,
             notifications::get_windows_notifications,
             notifications::get_windows_notification_duration_secs,
@@ -462,6 +467,12 @@ fn main() {
             automations::telegram_start_pairing,
             automations::telegram_unlink,
             automations::telegram_send_test,
+            screen_recorder::screen_recorder_list_sources,
+            screen_recorder::screen_recorder_preview,
+            screen_recorder::screen_recorder_status,
+            screen_recorder::screen_recorder_start,
+            screen_recorder::screen_recorder_stop,
+            screen_recorder::screen_recorder_open_folder,
             pick_screen_color
         ])
         .setup(move |app| {
@@ -523,6 +534,7 @@ fn main() {
                                 crate::converter::shutdown_converter();
                                 crate::translator::shutdown();
                                 crate::voice::shutdown();
+                                crate::screen_recorder::shutdown();
                                 crate::lan_drop::shutdown();
                                 crate::online_share::shutdown();
                                 crate::automations::shutdown_local_n8n();
@@ -544,6 +556,7 @@ fn main() {
                                 crate::converter::shutdown_converter();
                                 crate::translator::shutdown();
                                 crate::voice::shutdown();
+                                crate::screen_recorder::shutdown();
                                 crate::lan_drop::shutdown();
                                 crate::online_share::shutdown();
                                 crate::automations::shutdown_local_n8n();
@@ -929,6 +942,7 @@ fn main() {
             crate::converter::shutdown_converter();
             crate::translator::shutdown();
             crate::voice::shutdown();
+            crate::screen_recorder::shutdown();
             crate::lan_drop::shutdown();
             crate::automations::shutdown_local_n8n();
             crate::commands::release_appbars(app_handle);

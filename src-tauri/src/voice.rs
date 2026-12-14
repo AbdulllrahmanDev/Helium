@@ -39,6 +39,7 @@ const MODEL_SMALL_URL: &str =
 const MODEL_SMALL_APPROX_MB: f64 = 181.0;
 
 const MAX_RECORDING_MS: u64 = 120_000;
+const MAX_MEETING_RECORDING_MS: u64 = 3_600_000;
 const STREAM_POLL_MS: u64 = 300;
 const HK_VOICE_DICTATE: i32 = 101;
 const HK_VOICE_PASTE: i32 = 102;
@@ -78,6 +79,14 @@ struct WhisperServerState {
     model_path: PathBuf,
 }
 
+struct MeetingNotesState {
+    note_id: String,
+    title: String,
+    current_notes: String,
+    raw_transcript: String,
+    has_speech: bool,
+}
+
 struct CaptureSession {
     target: String,
     samples: Arc<Mutex<Vec<i16>>>,
@@ -88,6 +97,42 @@ struct CaptureSession {
     committed_idx: Arc<AtomicUsize>,
     has_pasted: Arc<AtomicBool>,
     chunk_lock: Arc<tokio::sync::Mutex<()>>,
+    meeting_notes: Option<Arc<tokio::sync::Mutex<MeetingNotesState>>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MeetingAiStatus {
+    pub active: bool,
+    pub phase: String, // "idle" | "starting" | "running" | "error"
+    pub mode: String,  // "audio_vision" | "vision_only" | "audio_only"
+    pub note_id: Option<String>,
+    pub error: Option<String>,
+}
+
+static MEETING_AI_CANCEL: AtomicBool = AtomicBool::new(false);
+static MEETING_AI_STATUS: OnceLock<Mutex<MeetingAiStatus>> = OnceLock::new();
+static MEETING_AI_VISION_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+fn meeting_ai_status_mutex() -> &'static Mutex<MeetingAiStatus> {
+    MEETING_AI_STATUS.get_or_init(|| Mutex::new(MeetingAiStatus {
+        active: false,
+        phase: "idle".to_string(),
+        mode: "audio_vision".to_string(),
+        note_id: None,
+        error: None,
+    }))
+}
+
+fn meeting_ai_vision_lock() -> &'static tokio::sync::Mutex<()> {
+    MEETING_AI_VISION_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+fn set_meeting_ai_status(app: &AppHandle, status: MeetingAiStatus) {
+    {
+        let mut guard = lock_recover(meeting_ai_status_mutex());
+        *guard = status.clone();
+    }
+    let _ = app.emit("meeting-ai-status", &status);
 }
 
 static SERVER_PROC: OnceLock<Mutex<Option<WhisperServerState>>> = OnceLock::new();
@@ -1231,6 +1276,53 @@ async fn transcribe_audio(
     Ok(text)
 }
 
+pub(crate) unsafe fn decode_wasapi_frames(
+    data_ptr: *const u8,
+    total_samples: usize,
+    bits: u16,
+    is_float: bool,
+    silent: bool,
+) -> Vec<f32> {
+    if silent || data_ptr.is_null() {
+        vec![0.0f32; total_samples]
+    } else if is_float && bits == 32 {
+        std::slice::from_raw_parts(data_ptr as *const f32, total_samples).to_vec()
+    } else if !is_float && bits == 32 {
+        std::slice::from_raw_parts(data_ptr as *const i32, total_samples)
+            .iter()
+            .map(|&s| (s as f32) / 2_147_483_648.0)
+            .collect()
+    } else if bits == 24 {
+        std::slice::from_raw_parts(data_ptr, total_samples * 3)
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|b| {
+                let raw = (b[0] as i32) | ((b[1] as i32) << 8) | ((b[2] as i8 as i32) << 16);
+                (raw as f32) / 8_388_608.0
+            })
+            .collect()
+    } else if bits == 16 {
+        std::slice::from_raw_parts(data_ptr as *const i16, total_samples)
+            .iter()
+            .map(|&s| s as f32 / 32768.0)
+            .collect()
+    } else {
+        vec![0.0f32; total_samples]
+    }
+}
+
+pub(crate) fn mix_audio_streams(loopback: &[i16], mic: &[i16]) -> Vec<i16> {
+    let len = loopback.len().max(mic.len());
+    let mut out = Vec::with_capacity(len);
+    for i in 0..len {
+        let lb = loopback.get(i).copied().unwrap_or(0) as i32;
+        let mc = mic.get(i).copied().unwrap_or(0) as i32;
+        out.push((lb + mc).clamp(i16::MIN as i32, i16::MAX as i32) as i16);
+    }
+    out
+}
+
 fn spawn_wasapi_capture(
     app: AppHandle,
     target: String,
@@ -1349,34 +1441,8 @@ fn spawn_wasapi_capture(
                     let silent = (flags & 2) != 0;
                     let total_samples = num_frames as usize * channels.max(1) as usize;
 
-                    let float_buf: Vec<f32> = if silent || data_ptr.is_null() {
-                        vec![0.0f32; total_samples]
-                    } else if is_float && bits == 32 {
-                        std::slice::from_raw_parts(data_ptr as *const f32, total_samples).to_vec()
-                    } else if !is_float && bits == 32 {
-                        std::slice::from_raw_parts(data_ptr as *const i32, total_samples)
-                            .iter()
-                            .map(|&s| (s as f32) / 2_147_483_648.0)
-                            .collect()
-                    } else if bits == 24 {
-                        std::slice::from_raw_parts(data_ptr, total_samples * 3)
-                            .as_chunks::<3>()
-                            .0
-                            .iter()
-                            .map(|b| {
-                                let raw =
-                                    (b[0] as i32) | ((b[1] as i32) << 8) | ((b[2] as i8 as i32) << 16);
-                                (raw as f32) / 8_388_608.0
-                            })
-                            .collect()
-                    } else if bits == 16 {
-                        std::slice::from_raw_parts(data_ptr as *const i16, total_samples)
-                            .iter()
-                            .map(|&s| s as f32 / 32768.0)
-                            .collect()
-                    } else {
-                        vec![0.0f32; total_samples]
-                    };
+                    let float_buf =
+                        decode_wasapi_frames(data_ptr as *const u8, total_samples, bits, is_float, silent);
 
                     let _ = capture_client.ReleaseBuffer(num_frames);
 
@@ -1436,6 +1502,797 @@ fn spawn_wasapi_capture(
             }
         }
     })
+}
+
+fn spawn_wasapi_meeting_capture(
+    app: AppHandle,
+    target: String,
+    samples: Arc<Mutex<Vec<i16>>>,
+    stop_flag: Arc<AtomicBool>,
+    started_at: Instant,
+    init_tx: std::sync::mpsc::SyncSender<Result<(), String>>,
+) -> JoinHandle<()> {
+    std::thread::spawn(move || {
+        use std::collections::VecDeque;
+        use windows::Win32::Media::Audio::{
+            eCapture, eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDevice,
+            IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_LOOPBACK, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+        };
+        use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+
+        const WAVE_FORMAT_PCM: u16 = 1;
+        const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
+        const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
+        const IEEE_FLOAT_SUBFORMAT: windows::core::GUID =
+            windows::core::GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71);
+
+        let mut init_tx = Some(init_tx);
+
+        let res: Result<(), String> = (|| unsafe {
+            let _com = crate::utils::ComGuard::new_mta();
+
+            let enumerator: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                    .map_err(|e| format!("تعذر تهيئة جهاز الصوت: {e:?}"))?;
+
+            let device: IMMDevice = enumerator
+                .GetDefaultAudioEndpoint(eRender, eConsole)
+                .map_err(|_| "لا يوجد جهاز إخراج صوتي افتراضي".to_string())?;
+
+            let audio_client: IAudioClient = device
+                .Activate(CLSCTX_ALL, None)
+                .map_err(|e| format!("تعذر فتح التقاط صوت النظام: {e:?}"))?;
+
+            let format_ptr: *mut WAVEFORMATEX = audio_client
+                .GetMixFormat()
+                .map_err(|e| format!("GetMixFormat failed: {e:?}"))?;
+
+            let channels = (*format_ptr).nChannels;
+            let sample_rate = (*format_ptr).nSamplesPerSec;
+            let bits = (*format_ptr).wBitsPerSample;
+            let tag = (*format_ptr).wFormatTag;
+
+            let is_float = if tag == WAVE_FORMAT_IEEE_FLOAT {
+                true
+            } else if tag == WAVE_FORMAT_EXTENSIBLE {
+                let ext = format_ptr as *const WAVEFORMATEXTENSIBLE;
+                let sub = std::ptr::addr_of!((*ext).SubFormat).read_unaligned();
+                sub == IEEE_FLOAT_SUBFORMAT
+            } else if tag == WAVE_FORMAT_PCM {
+                false
+            } else {
+                bits == 32
+            };
+
+            audio_client
+                .Initialize(
+                    AUDCLNT_SHAREMODE_SHARED,
+                    AUDCLNT_STREAMFLAGS_LOOPBACK,
+                    10_000_000,
+                    0,
+                    format_ptr,
+                    Some(std::ptr::null()),
+                )
+                .map_err(|e| {
+                    CoTaskMemFree(Some(format_ptr as *const _));
+                    format!("تعذر تهيئة التقاط صوت النظام: {e:?}")
+                })?;
+
+            CoTaskMemFree(Some(format_ptr as *const _));
+
+            let capture_client: IAudioCaptureClient = audio_client
+                .GetService()
+                .map_err(|e| format!("GetService failed: {e:?}"))?;
+
+            audio_client
+                .Start()
+                .map_err(|e| format!("Audio Start failed: {e:?}"))?;
+
+            let mic_queue: Arc<Mutex<VecDeque<i16>>> =
+                Arc::new(Mutex::new(VecDeque::with_capacity(16_000)));
+            let mic_queue_bg = mic_queue.clone();
+            let mic_stop = stop_flag.clone();
+            let mic_handle = std::thread::spawn(move || {
+                let _: Result<(), ()> = (|| {
+                    let _mic_com = crate::utils::ComGuard::new_mta();
+                    let mic_enum: IMMDeviceEnumerator =
+                        CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|_| ())?;
+                    let mic_dev: IMMDevice = mic_enum
+                        .GetDefaultAudioEndpoint(eCapture, eConsole)
+                        .map_err(|_| ())?;
+                    let mic_client: IAudioClient =
+                        mic_dev.Activate(CLSCTX_ALL, None).map_err(|_| ())?;
+                    let mic_fmt: *mut WAVEFORMATEX =
+                        mic_client.GetMixFormat().map_err(|_| ())?;
+
+                    let m_channels = (*mic_fmt).nChannels;
+                    let m_rate = (*mic_fmt).nSamplesPerSec;
+                    let m_bits = (*mic_fmt).wBitsPerSample;
+                    let m_tag = (*mic_fmt).wFormatTag;
+                    let m_float = if m_tag == WAVE_FORMAT_IEEE_FLOAT {
+                        true
+                    } else if m_tag == WAVE_FORMAT_EXTENSIBLE {
+                        let ext = mic_fmt as *const WAVEFORMATEXTENSIBLE;
+                        let sub = std::ptr::addr_of!((*ext).SubFormat).read_unaligned();
+                        sub == IEEE_FLOAT_SUBFORMAT
+                    } else if m_tag == WAVE_FORMAT_PCM {
+                        false
+                    } else {
+                        m_bits == 32
+                    };
+
+                    if mic_client
+                        .Initialize(
+                            AUDCLNT_SHAREMODE_SHARED,
+                            0,
+                            10_000_000,
+                            0,
+                            mic_fmt,
+                            Some(std::ptr::null()),
+                        )
+                        .is_err()
+                    {
+                        CoTaskMemFree(Some(mic_fmt as *const _));
+                        return Err(());
+                    }
+                    CoTaskMemFree(Some(mic_fmt as *const _));
+
+                    let mic_cap: IAudioCaptureClient =
+                        mic_client.GetService().map_err(|_| ())?;
+                    mic_client.Start().map_err(|_| ())?;
+
+                    while !mic_stop.load(Ordering::Acquire) {
+                        let mut plen = mic_cap.GetNextPacketSize().unwrap_or(0);
+                        while plen > 0 {
+                            let mut dptr: *mut u8 = std::ptr::null_mut();
+                            let mut nframes: u32 = 0;
+                            let mut mflags: u32 = 0;
+                            if mic_cap
+                                .GetBuffer(&mut dptr, &mut nframes, &mut mflags, None, None)
+                                .is_err()
+                            {
+                                break;
+                            }
+                            let silent = (mflags & 2) != 0;
+                            let total = nframes as usize * m_channels.max(1) as usize;
+                            let fbuf = decode_wasapi_frames(
+                                dptr as *const u8,
+                                total,
+                                m_bits,
+                                m_float,
+                                silent,
+                            );
+                            let _ = mic_cap.ReleaseBuffer(nframes);
+
+                            let resampled = resample_to_16k_mono(&fbuf, m_rate, m_channels);
+                            if !resampled.is_empty() {
+                                if let Ok(mut q) = mic_queue_bg.lock() {
+                                    q.extend(resampled);
+                                    if q.len() > 160_000 {
+                                        let excess = q.len() - 160_000;
+                                        q.drain(0..excess);
+                                    }
+                                }
+                            }
+                            plen = mic_cap.GetNextPacketSize().unwrap_or(0);
+                        }
+                        std::thread::sleep(Duration::from_millis(16));
+                    }
+                    let _ = mic_client.Stop();
+                    Ok(())
+                })();
+            });
+
+            if let Some(tx) = init_tx.take() {
+                let _ = tx.send(Ok(()));
+            }
+
+            let mut last_level_emit = Instant::now();
+            let mut recent_for_level: Vec<i16> = Vec::with_capacity(2048);
+
+            while !stop_flag.load(Ordering::Acquire) {
+                if started_at.elapsed().as_millis() as u64 >= MAX_MEETING_RECORDING_MS {
+                    stop_flag.store(true, Ordering::Release);
+                    let ah_timeout = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = voice_stop_recording(ah_timeout).await;
+                    });
+                    break;
+                }
+
+                let mut lb_chunk: Vec<i16> = Vec::new();
+                let mut packet_len = capture_client.GetNextPacketSize().unwrap_or(0);
+                while packet_len > 0 {
+                    let mut data_ptr: *mut u8 = std::ptr::null_mut();
+                    let mut num_frames: u32 = 0;
+                    let mut flags: u32 = 0;
+
+                    if capture_client
+                        .GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
+                        .is_err()
+                    {
+                        break;
+                    }
+
+                    let silent = (flags & 2) != 0;
+                    let total_samples = num_frames as usize * channels.max(1) as usize;
+                    let float_buf = decode_wasapi_frames(
+                        data_ptr as *const u8,
+                        total_samples,
+                        bits,
+                        is_float,
+                        silent,
+                    );
+                    let _ = capture_client.ReleaseBuffer(num_frames);
+
+                    let resampled = resample_to_16k_mono(&float_buf, sample_rate, channels);
+                    lb_chunk.extend_from_slice(&resampled);
+
+                    packet_len = capture_client.GetNextPacketSize().unwrap_or(0);
+                }
+
+                let mic_chunk: Vec<i16> = if let Ok(mut q) = mic_queue.lock() {
+                    q.drain(..).collect()
+                } else {
+                    Vec::new()
+                };
+
+                let mixed = mix_audio_streams(&lb_chunk, &mic_chunk);
+                if !mixed.is_empty() {
+                    recent_for_level.extend_from_slice(&mixed);
+                    if recent_for_level.len() > 1600 {
+                        let excess = recent_for_level.len() - 1600;
+                        recent_for_level.drain(0..excess);
+                    }
+                    if let Ok(mut guard) = samples.lock() {
+                        guard.extend_from_slice(&mixed);
+                    }
+                }
+
+                if last_level_emit.elapsed() >= Duration::from_millis(80) {
+                    let level = compute_rms_level(&recent_for_level);
+                    let _ = app.emit(
+                        "voice-level",
+                        serde_json::json!({
+                            "target": target,
+                            "level": level,
+                            "elapsed_ms": started_at.elapsed().as_millis() as u64,
+                        }),
+                    );
+                    last_level_emit = Instant::now();
+                }
+
+                std::thread::sleep(Duration::from_millis(16));
+            }
+
+            let _ = audio_client.Stop();
+            let _ = mic_handle.join();
+            Ok(())
+        })();
+
+        if let Err(err) = res {
+            stop_flag.store(true, Ordering::Release);
+            if let Some(tx) = init_tx.take() {
+                let _ = tx.send(Err(err));
+            } else {
+                VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
+                emit_voice_state(
+                    &app,
+                    VoiceStatePayload {
+                        status: "error".to_string(),
+                        target,
+                        partial_text: String::new(),
+                        final_text: String::new(),
+                        level: 0.0,
+                        elapsed_ms: 0,
+                        error: Some(err),
+                    },
+                );
+            }
+        }
+    })
+}
+
+fn parse_ai_meeting_output(raw: &str) -> (Option<String>, String) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return (None, String::new());
+    }
+    let mut lines = trimmed.lines();
+    while let Some(first) = lines.next() {
+        let line = first.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let upper = line.to_ascii_uppercase();
+        if upper.starts_with("TITLE:") {
+            let raw_title = line[6..].trim();
+            let clean_title = raw_title
+                .trim_matches(|c: char| matches!(c, '"' | '\'' | '*' | '#' | '`' | '-' | '–'))
+                .trim();
+            let title: String = clean_title.chars().take(64).collect();
+            let mut rest_lines: Vec<&str> = lines.collect();
+            while let Some(next_line) = rest_lines.first() {
+                let t = next_line.trim();
+                if t.is_empty() || t == "---" || t == "***" {
+                    rest_lines.remove(0);
+                } else {
+                    break;
+                }
+            }
+            let body = rest_lines.join("\n").trim().to_string();
+            let opt_title = if title.is_empty() { None } else { Some(title) };
+            return (opt_title, body);
+        }
+        return (None, trimmed.to_string());
+    }
+    (None, String::new())
+}
+
+async fn update_meeting_note_with_ai(
+    app: &AppHandle,
+    state: &Arc<tokio::sync::Mutex<MeetingNotesState>>,
+    new_chunk: &str,
+    is_final: bool,
+) {
+    let trimmed = new_chunk.trim();
+    if trimmed.is_empty() && !is_final {
+        return;
+    }
+
+    let (note_id, title, existing_notes, has_speech, raw_snapshot) = {
+        let mut guard = state.lock().await;
+        if !trimmed.is_empty() {
+            guard.has_speech = true;
+            if !guard.raw_transcript.is_empty() {
+                guard.raw_transcript.push(' ');
+            }
+            guard.raw_transcript.push_str(trimmed);
+            if guard.raw_transcript.len() > 12_000 {
+                let excess = guard.raw_transcript.len() - 12_000;
+                let cut = guard
+                    .raw_transcript
+                    .char_indices()
+                    .find(|(idx, _)| *idx >= excess)
+                    .map(|(idx, _)| idx)
+                    .unwrap_or(0);
+                guard.raw_transcript.drain(0..cut);
+            }
+        }
+        (
+            guard.note_id.clone(),
+            guard.title.clone(),
+            guard.current_notes.clone(),
+            guard.has_speech,
+            guard.raw_transcript.clone(),
+        )
+    };
+
+    if !has_speech && is_final {
+        let empty_msg = if configured_language(app) == "ar" {
+            "لم يتم التقاط كلام في هذه الجلسة.".to_string()
+        } else {
+            "No speech captured in this session.".to_string()
+        };
+        let _ = crate::tasks::update_note(app, note_id, title, empty_msg.clone(), false);
+        let mut guard = state.lock().await;
+        guard.current_notes = empty_msg;
+        return;
+    }
+
+    let system_prompt = "You are a fast, concise live meeting/lecture note-taker. Always output in this exact format:\nTITLE: <concise 3-6 word smart title describing the topic from the content, in the same language as the speech>\n---\n• <structured bullet points merging the new spoken segment into the existing notes>\n\nMatch the language of the speech (Arabic or English). Preserve key points, decisions, action items, names, and numbers; remove filler and repetition. Output ONLY the TITLE line, `---`, and bullet points with no extra preamble or markdown fences.";
+
+    let user_prompt = if is_final && trimmed.is_empty() {
+        format!(
+            "Do a brief final cleanup of these live meeting notes and refine the TITLE from the full content.\n\nCurrent title: {title}\nCurrent notes:\n{existing_notes}\n\nRecent transcript:\n{raw_snapshot}"
+        )
+    } else {
+        format!("Current title: {title}\nCurrent notes:\n{existing_notes}\n\nNew spoken segment:\n{trimmed}")
+    };
+
+    let cfg = crate::translator::config::TranslatorConfig::from_app(app);
+    let history = vec![crate::translator::engine::ChatTurnMessage {
+        role: "user".to_string(),
+        text: user_prompt,
+        images: Vec::new(),
+    }];
+
+    let ai_result = crate::translator::engine::run_chat_completion(
+        app,
+        &cfg,
+        None,
+        system_prompt,
+        &history,
+        512,
+    )
+    .await;
+
+    let mut final_title = title.clone();
+    let updated = match ai_result {
+        Ok((reply, _)) if !reply.trim().is_empty() => {
+            let (parsed_title, body) = parse_ai_meeting_output(&reply);
+            if let Some(smart_title) = parsed_title {
+                if raw_snapshot.chars().count() >= 35 || is_final {
+                    final_title = smart_title;
+                }
+            }
+            if body.is_empty() {
+                existing_notes.clone()
+            } else {
+                body
+            }
+        }
+        _ if !trimmed.is_empty() => {
+            if existing_notes.trim().is_empty() {
+                format!("• {trimmed}")
+            } else {
+                format!("{existing_notes}\n• {trimmed}")
+            }
+        }
+        _ => existing_notes.clone(),
+    };
+
+    {
+        let mut guard = state.lock().await;
+        guard.title = final_title.clone();
+        guard.current_notes = updated.clone();
+    }
+
+    let _ = crate::tasks::update_note(app, note_id, final_title, updated, is_final);
+}
+
+fn create_live_meeting_note(app: &AppHandle) -> Option<Arc<tokio::sync::Mutex<MeetingNotesState>>> {
+    let m_state = crate::context_notch::context_get_meeting_state();
+    let app_label = if m_state.app_name.trim().is_empty() {
+        "Meeting".to_string()
+    } else {
+        m_state.app_name
+    };
+    let st = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    let time_str = format!("{:02}:{:02}", st.wHour, st.wMinute);
+    let note_title = if configured_language(app) == "ar" {
+        format!("ملخص {app_label} ({time_str})")
+    } else {
+        format!("{app_label} Notes ({time_str})")
+    };
+    let initial_body = if configured_language(app) == "ar" {
+        "• جاري التحليل والتلخيص..."
+    } else {
+        "• Analyzing and summarizing..."
+    };
+    let snap = crate::tasks::add_note(app, note_title.clone(), initial_body.to_string(), false).ok()?;
+    let created = snap.notes.first()?;
+    let note_id = created.id.clone();
+    let _ = app.emit("meeting-note-started", serde_json::json!({ "note_id": note_id }));
+    Some(Arc::new(tokio::sync::Mutex::new(MeetingNotesState {
+        note_id,
+        title: note_title,
+        current_notes: String::new(),
+        raw_transcript: String::new(),
+        has_speech: false,
+    })))
+}
+
+fn compute_frame_signature(rgba: &image::RgbaImage) -> u64 {
+    let small = image::DynamicImage::ImageRgba8(rgba.clone())
+        .thumbnail_exact(16, 9)
+        .into_luma8();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in small.as_raw() {
+        hash ^= (b >> 3) as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+async fn update_meeting_note_with_vision(
+    app: &AppHandle,
+    state: &Arc<tokio::sync::Mutex<MeetingNotesState>>,
+    monitor_index: Option<usize>,
+    last_sig: &mut Option<u64>,
+) {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+
+    let _guard_vis = meeting_ai_vision_lock().lock().await;
+    if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+        return;
+    }
+
+    let prev_sig = *last_sig;
+    let capture_res = tokio::task::spawn_blocking(move || -> Result<Option<(u64, String, Option<String>)>, String> {
+        let (x, y, w, h) = crate::screen_recorder::resolve_monitor_rect(monitor_index)
+            .ok_or_else(|| "No monitor available".to_string())?;
+        let rgba = crate::translator::capture::capture_screen_rect(
+            crate::translator::capture::CaptureRect { x, y, w, h },
+        )?;
+        let sig = compute_frame_signature(&rgba);
+        if prev_sig == Some(sig) {
+            return Ok(None);
+        }
+
+        let thumb = image::DynamicImage::ImageRgba8(rgba.clone()).thumbnail(1024, 576);
+        let rgb = thumb.into_rgb8();
+        let mut buf = Vec::new();
+        rgb.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Jpeg)
+            .map_err(|e| format!("JPEG encode failed: {e}"))?;
+        let b64 = BASE64.encode(&buf);
+
+        let ocr_text = crate::translator::ocr::extract_raw_ocr_lines_from_rgba(&rgba, true)
+            .ok()
+            .map(|lines| {
+                lines
+                    .into_iter()
+                    .map(|l| l.text.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .filter(|s| !s.is_empty());
+
+        Ok(Some((sig, b64, ocr_text)))
+    })
+    .await;
+
+    let Ok(Ok(Some((sig, jpeg_b64, ocr_text)))) = capture_res else {
+        return;
+    };
+    *last_sig = Some(sig);
+
+    if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+        return;
+    }
+
+    let (note_id, title, existing_notes, raw_snapshot) = {
+        let mut guard = state.lock().await;
+        guard.has_speech = true;
+        if let Some(ref txt) = ocr_text {
+            if !guard.raw_transcript.is_empty() {
+                guard.raw_transcript.push(' ');
+            }
+            guard.raw_transcript.push_str(txt);
+            if guard.raw_transcript.len() > 12_000 {
+                let excess = guard.raw_transcript.len() - 12_000;
+                let cut = guard
+                    .raw_transcript
+                    .char_indices()
+                    .find(|(idx, _)| *idx >= excess)
+                    .map(|(idx, _)| idx)
+                    .unwrap_or(0);
+                guard.raw_transcript.drain(0..cut);
+            }
+        }
+        (
+            guard.note_id.clone(),
+            guard.title.clone(),
+            guard.current_notes.clone(),
+            guard.raw_transcript.clone(),
+        )
+    };
+
+    let cfg = crate::translator::config::TranslatorConfig::from_app(app);
+    let effective = crate::translator::engine::resolve_chat_config(&cfg, None);
+
+    if effective.engine == "local" {
+        if let Some(txt) = ocr_text {
+            let short: String = txt.chars().take(120).collect();
+            let _ = app.emit(
+                "meeting-live-caption",
+                serde_json::json!({ "text": short, "note_id": note_id }),
+            );
+            update_meeting_note_with_ai(app, state, &txt, false).await;
+        }
+        return;
+    }
+
+    let lang_hint = if configured_language(app) == "ar" {
+        "Arabic (or match the content language)"
+    } else {
+        "English (or match the content language)"
+    };
+    let system_prompt = format!(
+        "You are a fast, concise live meeting/lecture visual note-taker. Inspect the attached screen capture and merge any new slides, headings, code, diagrams, or key points into the existing structured bullet-point notes (`• ...`). Output in this exact format:\nTITLE: <concise 3-6 word smart title describing the topic, in {lang_hint}>\n---\n• <concise bullet points>\n\nDo not repeat unchanged items. Output ONLY the TITLE line, `---`, and bullet points."
+    );
+    let user_prompt = format!(
+        "Current title: {title}\nCurrent notes:\n{existing_notes}\n\nInspect the attached screen and update the notes with any new visual information."
+    );
+    let history = vec![crate::translator::engine::ChatTurnMessage {
+        role: "user".to_string(),
+        text: user_prompt,
+        images: vec![crate::translator::engine::ChatTurnAttachmentImage {
+            mime_type: "image/jpeg".to_string(),
+            data_base64: jpeg_b64,
+        }],
+    }];
+
+    if let Ok((reply, _)) = crate::translator::engine::run_chat_completion(
+        app,
+        &cfg,
+        None,
+        &system_prompt,
+        &history,
+        512,
+    )
+    .await
+    {
+        if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+            return;
+        }
+        let (parsed_title, body) = parse_ai_meeting_output(&reply);
+        let mut final_title = title;
+        if let Some(smart_title) = parsed_title {
+            if raw_snapshot.chars().count() >= 20 || !body.is_empty() {
+                final_title = smart_title;
+            }
+        }
+        if !body.is_empty() {
+            let last_line = body.lines().last().unwrap_or("").trim().trim_start_matches('•').trim();
+            if !last_line.is_empty() {
+                let _ = app.emit(
+                    "meeting-live-caption",
+                    serde_json::json!({ "text": last_line, "note_id": note_id }),
+                );
+            }
+            {
+                let mut guard = state.lock().await;
+                guard.title = final_title.clone();
+                guard.current_notes = body.clone();
+            }
+            let _ = crate::tasks::update_note(app, note_id, final_title, body, false);
+        }
+    }
+}
+
+fn spawn_vision_loop(
+    app: AppHandle,
+    state: Arc<tokio::sync::Mutex<MeetingNotesState>>,
+    monitor_index: Option<usize>,
+    interval_secs: u64,
+) {
+    tauri::async_runtime::spawn(async move {
+        let mut last_sig: Option<u64> = None;
+        update_meeting_note_with_vision(&app, &state, monitor_index, &mut last_sig).await;
+        while !MEETING_AI_CANCEL.load(Ordering::Acquire) {
+            for _ in 0..(interval_secs * 2) {
+                if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+                return;
+            }
+            update_meeting_note_with_vision(&app, &state, monitor_index, &mut last_sig).await;
+        }
+    });
+}
+
+#[tauri::command]
+pub fn meeting_ai_status() -> MeetingAiStatus {
+    lock_recover(meeting_ai_status_mutex()).clone()
+}
+
+#[tauri::command]
+pub async fn meeting_ai_start(
+    app: AppHandle,
+    mode: String,
+    monitor_index: Option<usize>,
+) -> Result<MeetingAiStatus, String> {
+    let norm_mode = match mode.as_str() {
+        "vision_only" | "audio_only" | "audio_vision" => mode,
+        _ => "audio_vision".to_string(),
+    };
+
+    MEETING_AI_CANCEL.store(false, Ordering::Release);
+    set_meeting_ai_status(
+        &app,
+        MeetingAiStatus {
+            active: true,
+            phase: "starting".to_string(),
+            mode: norm_mode.clone(),
+            note_id: None,
+            error: None,
+        },
+    );
+
+    if norm_mode == "vision_only" {
+        let Some(mn_state) = create_live_meeting_note(&app) else {
+            let err = "تعذر إنشاء الملاحظة".to_string();
+            set_meeting_ai_status(
+                &app,
+                MeetingAiStatus {
+                    active: false,
+                    phase: "error".to_string(),
+                    mode: norm_mode,
+                    note_id: None,
+                    error: Some(err.clone()),
+                },
+            );
+            return Err(err);
+        };
+        let note_id = mn_state.lock().await.note_id.clone();
+        let st = MeetingAiStatus {
+            active: true,
+            phase: "running".to_string(),
+            mode: norm_mode,
+            note_id: Some(note_id),
+            error: None,
+        };
+        set_meeting_ai_status(&app, st.clone());
+        spawn_vision_loop(app, mn_state, monitor_index, 12);
+        return Ok(st);
+    }
+
+    if let Err(err) = voice_start_recording(app.clone(), Some("meeting-notes".to_string())).await {
+        set_meeting_ai_status(
+            &app,
+            MeetingAiStatus {
+                active: false,
+                phase: "error".to_string(),
+                mode: norm_mode,
+                note_id: None,
+                error: Some(err.clone()),
+            },
+        );
+        return Err(err);
+    }
+
+    if MEETING_AI_CANCEL.load(Ordering::Acquire) {
+        let _ = voice_stop_recording(app.clone()).await;
+        let st = MeetingAiStatus {
+            active: false,
+            phase: "idle".to_string(),
+            mode: norm_mode,
+            note_id: None,
+            error: None,
+        };
+        set_meeting_ai_status(&app, st.clone());
+        return Ok(st);
+    }
+
+    let mn_opt = {
+        let guard = lock_recover(capture_mutex());
+        guard.as_ref().and_then(|s| s.meeting_notes.clone())
+    };
+    let note_id = if let Some(ref mn) = mn_opt {
+        Some(mn.lock().await.note_id.clone())
+    } else {
+        None
+    };
+
+    let st = MeetingAiStatus {
+        active: true,
+        phase: "running".to_string(),
+        mode: norm_mode.clone(),
+        note_id,
+        error: None,
+    };
+    set_meeting_ai_status(&app, st.clone());
+
+    if norm_mode == "audio_vision" {
+        if let Some(mn_state) = mn_opt {
+            spawn_vision_loop(app, mn_state, monitor_index, 15);
+        }
+    }
+
+    Ok(st)
+}
+
+#[tauri::command]
+pub async fn meeting_ai_stop(app: AppHandle) -> Result<MeetingAiStatus, String> {
+    MEETING_AI_CANCEL.store(true, Ordering::Release);
+    VOICE_STARTING.store(false, Ordering::Release);
+    let _ = voice_stop_recording(app.clone()).await;
+    let prev = lock_recover(meeting_ai_status_mutex()).clone();
+    let st = MeetingAiStatus {
+        active: false,
+        phase: "idle".to_string(),
+        mode: prev.mode,
+        note_id: prev.note_id,
+        error: None,
+    };
+    set_meeting_ai_status(&app, st.clone());
+    Ok(st)
 }
 
 #[tauri::command]
@@ -1530,14 +2387,25 @@ pub async fn voice_start_recording(
     let started_at = Instant::now();
     let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
 
-    let handle = spawn_wasapi_capture(
-        app.clone(),
-        tgt.clone(),
-        samples.clone(),
-        stop_flag.clone(),
-        started_at,
-        init_tx,
-    );
+    let handle = if tgt == "meeting-notes" {
+        spawn_wasapi_meeting_capture(
+            app.clone(),
+            tgt.clone(),
+            samples.clone(),
+            stop_flag.clone(),
+            started_at,
+            init_tx,
+        )
+    } else {
+        spawn_wasapi_capture(
+            app.clone(),
+            tgt.clone(),
+            samples.clone(),
+            stop_flag.clone(),
+            started_at,
+            init_tx,
+        )
+    };
 
     let init_res = tokio::task::spawn_blocking(move || init_rx.recv())
         .await
@@ -1567,6 +2435,12 @@ pub async fn voice_start_recording(
         return Err(err);
     }
 
+    let meeting_notes = if tgt == "meeting-notes" {
+        create_live_meeting_note(&app)
+    } else {
+        None
+    };
+
     {
         let mut guard = lock_recover(capture_mutex());
         *guard = Some(CaptureSession {
@@ -1579,6 +2453,7 @@ pub async fn voice_start_recording(
             committed_idx: committed_idx.clone(),
             has_pasted: has_pasted.clone(),
             chunk_lock: chunk_lock.clone(),
+            meeting_notes: meeting_notes.clone(),
         });
     }
     VOICE_RECORDING_ACTIVE.store(true, Ordering::Release);
@@ -1612,8 +2487,9 @@ pub async fn voice_start_recording(
     let app_stream = app.clone();
     let lang = configured_language(&app);
     let dest = resolve_destination(&app, &tgt);
-    let enable_live_stream =
-        tgt == "ai-chat" || (dest == "paste" && !TRIGGER_HOLD_MODE.load(Ordering::Relaxed));
+    let enable_live_stream = tgt == "ai-chat"
+        || tgt == "meeting-notes"
+        || (dest == "paste" && !TRIGGER_HOLD_MODE.load(Ordering::Relaxed));
     if enable_live_stream {
         tauri::async_runtime::spawn(async move {
         loop {
@@ -1628,7 +2504,7 @@ pub async fn voice_start_recording(
             }
 
             let chunk = {
-                let Ok(guard) = samples.lock() else {
+                let Ok(mut guard) = samples.lock() else {
                     break;
                 };
                 let start = committed_idx.load(Ordering::Acquire).min(guard.len());
@@ -1636,13 +2512,24 @@ pub async fn voice_start_recording(
                 if !should_flush_live_chunk(slice) {
                     // Trim long dead silence so memory/latency stays bounded
                     if slice.len() > 16_000 * 4 && compute_rms_level(slice) < 0.05 {
-                        committed_idx.store(guard.len().saturating_sub(8_000), Ordering::Release);
+                        if tgt == "meeting-notes" {
+                            let keep = guard.len().saturating_sub(8_000);
+                            guard.drain(0..keep);
+                            committed_idx.store(0, Ordering::Release);
+                        } else {
+                            committed_idx.store(guard.len().saturating_sub(8_000), Ordering::Release);
+                        }
                     }
                     continue;
                 }
-                let end = guard.len();
-                committed_idx.store(end, Ordering::Release);
-                slice.to_vec()
+                let out = slice.to_vec();
+                if tgt == "meeting-notes" {
+                    guard.clear();
+                    committed_idx.store(0, Ordering::Release);
+                } else {
+                    committed_idx.store(guard.len(), Ordering::Release);
+                }
+                out
             };
 
             let slow_done = Arc::new(AtomicBool::new(false));
@@ -1676,7 +2563,23 @@ pub async fn voice_start_recording(
                     Ok(text) => {
                         let trimmed = text.trim();
                         if !trimmed.is_empty() {
-                            if dest == "paste" && tgt != "ai-chat" {
+                            if tgt == "meeting-notes" {
+                                if let Some(mn_state) = &meeting_notes {
+                                    let note_id = {
+                                        let guard = mn_state.lock().await;
+                                        guard.note_id.clone()
+                                    };
+                                    let _ = app_stream.emit(
+                                        "meeting-live-caption",
+                                        serde_json::json!({
+                                            "text": trimmed,
+                                            "note_id": note_id,
+                                        }),
+                                    );
+                                    update_meeting_note_with_ai(&app_stream, mn_state, trimmed, false)
+                                        .await;
+                                }
+                            } else if dest == "paste" && tgt != "ai-chat" {
                                 let prev_pasted = has_pasted.swap(true, Ordering::AcqRel);
                                 let to_paste = format_chunk_for_paste(trimmed, prev_pasted);
                                 let _ = tokio::task::spawn_blocking(move || {
@@ -1827,7 +2730,7 @@ pub async fn voice_stop_recording(app: AppHandle) -> Result<String, String> {
         let dest = resolve_destination(&app, &sess.target);
         let trimmed = final_text.trim();
 
-        if !trimmed.is_empty() && dest != "ai-chat" {
+        if !trimmed.is_empty() && dest != "ai-chat" && sess.target != "meeting-notes" {
             match dest.as_str() {
                 "paste" => {
                     let prev_pasted = sess.has_pasted.swap(true, Ordering::AcqRel);
@@ -1860,6 +2763,24 @@ pub async fn voice_stop_recording(app: AppHandle) -> Result<String, String> {
                 _ => {}
             }
         }
+    }
+
+    if let Some(mn_state) = &sess.meeting_notes {
+        let tail = final_text.trim();
+        if !tail.is_empty() {
+            let note_id = {
+                let guard = mn_state.lock().await;
+                guard.note_id.clone()
+            };
+            let _ = app.emit(
+                "meeting-live-caption",
+                serde_json::json!({
+                    "text": tail,
+                    "note_id": note_id,
+                }),
+            );
+        }
+        update_meeting_note_with_ai(&app, mn_state, tail, true).await;
     }
 
     let emitted_target = resolve_destination(&app, &sess.target);
@@ -2319,6 +3240,7 @@ pub fn init(app: AppHandle) {
 
 pub fn shutdown() {
     CANCEL_DOWNLOAD.store(true, Ordering::SeqCst);
+    MEETING_AI_CANCEL.store(true, Ordering::Release);
     VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
     let session = capture_mutex().lock().ok().and_then(|mut g| g.take());
     if let Some(mut sess) = session {
@@ -2445,5 +3367,28 @@ mod tests {
 
         let parsed = parse_whisper_response(r#"{"text": " مرحبا [BLANK_AUDIO] world  "}"#);
         assert_eq!(parsed, "مرحبا world");
+    }
+
+    #[test]
+    fn mix_audio_streams_saturates_and_preserves_single_stream() {
+        assert_eq!(mix_audio_streams(&[1000, -1000], &[]), vec![1000, -1000]);
+        assert_eq!(mix_audio_streams(&[], &[500, -500]), vec![500, -500]);
+        assert_eq!(
+            mix_audio_streams(&[30_000, -30_000, 42], &[10_000, -10_000]),
+            vec![i16::MAX, i16::MIN, 42]
+        );
+    }
+
+    #[test]
+    fn parse_ai_meeting_output_extracts_smart_title_and_notes() {
+        let raw = "TITLE: \"مراجعة خطة الإطلاق الأسبوعية\"\n---\n• تحديد موعد الإطلاق\n• توزيع المهام";
+        let (title, body) = parse_ai_meeting_output(raw);
+        assert_eq!(title.as_deref(), Some("مراجعة خطة الإطلاق الأسبوعية"));
+        assert_eq!(body, "• تحديد موعد الإطلاق\n• توزيع المهام");
+
+        let plain = "• نقطة أولى\n• نقطة ثانية";
+        let (title2, body2) = parse_ai_meeting_output(plain);
+        assert_eq!(title2, None);
+        assert_eq!(body2, plain);
     }
 }

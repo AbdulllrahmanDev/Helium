@@ -32,6 +32,7 @@ import "./TasksNotchPanel.css";
 
 interface TasksNotchPanelProps {
 	config: TasksNotchConfig;
+	focusNoteId?: string | null;
 	onPinChange: (pinned: boolean) => void;
 	onRememberSubTab: (tab: TasksSubTab) => void;
 }
@@ -68,6 +69,7 @@ function SourceIcon({ source, size = 11 }: { source: TaskSource; size?: number }
 
 export function TasksNotchPanel({
 	config,
+	focusNoteId,
 	onPinChange,
 	onRememberSubTab
 }: TasksNotchPanelProps) {
@@ -228,7 +230,7 @@ export function TasksNotchPanel({
 		return snapshot.notes.find((n) => n.id === selectedNoteId) ?? snapshot.notes[0];
 	}, [snapshot.notes, selectedNoteId]);
 
-	// Keep draft synced when selecting a different note
+	// Keep draft synced when selecting a different note or receiving live AI updates
 	useEffect(() => {
 		if (!activeNote) {
 			setNoteTitleDraft("");
@@ -236,10 +238,23 @@ export function TasksNotchPanel({
 			return;
 		}
 		if (pendingNoteFlushRef.current?.id === activeNote.id) return;
+		const activeEl = document.activeElement;
+		const userEditingNote =
+			activeEl instanceof HTMLElement &&
+			Boolean(activeEl.closest(".tasks-note-editor")) &&
+			(activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+		if (userEditingNote && selectedNoteId === activeNote.id) return;
 		setSelectedNoteId(activeNote.id);
 		setNoteTitleDraft(activeNote.title);
 		setNoteContentDraft(activeNote.content);
-	}, [activeNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [activeNote?.id, activeNote?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+	useEffect(() => {
+		if (!focusNoteId) return;
+		if (!snapshot.notes.some((n) => n.id === focusNoteId)) return;
+		if (showNotes) setActiveTab("notes");
+		setSelectedNoteId(focusNoteId);
+	}, [focusNoteId, snapshot.notes, showNotes]);
 
 	const handleAddTask = async () => {
 		const trimmed = newTitle.trim();

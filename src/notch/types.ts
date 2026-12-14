@@ -158,7 +158,9 @@ export type NotchPanelMode =
 	| "wifi"
 	| "bluetooth"
 	| "notifications"
-	| "palette";
+	| "palette"
+	| "screen-recorder"
+	| "meeting-ai";
 
 export interface NotchTranslationState {
 	id: number;
