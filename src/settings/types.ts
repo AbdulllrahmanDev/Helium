@@ -5,10 +5,18 @@ export interface WidgetConfig {
 	right: string[];
 }
 
+export type NotchSettingsTab =
+	| "notch-general"
+	| "notch-recording"
+	| "notch-prayer"
+	| "notch-media"
+	| "notch-notifications"
+	| "notch-clipboard";
+
 export type SettingsTab =
 	| "general"
 	| "appearance"
-	| "notch"
+	| NotchSettingsTab
 	| "tasks"
 	| "ai"
 	| "automations"

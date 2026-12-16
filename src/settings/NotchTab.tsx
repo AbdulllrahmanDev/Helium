@@ -57,11 +57,13 @@ import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
 import { ZenithSelect } from "../components/ZenithSelect";
 import { StatusWidgetConfig } from "../components/StatusWidgetConfig";
-import type { WidgetConfig } from "./types";
+import type { WidgetConfig, NotchSettingsTab } from "./types";
 import type { DisplayInfo } from "../dockApps";
 import { POPULAR_PRAYER_COUNTRIES, findCountry } from "../utils/prayerLocations";
 
 interface NotchTabProps {
+	section: Exclude<NotchSettingsTab, "notch-recording">;
+	onOpenGeneral?: () => void;
 	notchEnabled: boolean;
 	toggleNotch: () => void;
 	notchFixedWings: boolean;
@@ -180,6 +182,8 @@ interface NotchTabProps {
 }
 
 export function NotchTab({
+	section,
+	onOpenGeneral,
 	notchEnabled,
 	toggleNotch,
 	notchFixedWings,
@@ -427,8 +431,21 @@ export function NotchTab({
 	};
 	return (
 		<>
-			<div className="setting-group-label">{n.notchGroup}</div>
-			<div className="setting-group">
+			{!notchEnabled && section !== "notch-general" && (
+				<div className="notch-calm-notice">
+					<span>{n.notchDisabledNotice}</span>
+					{onOpenGeneral && (
+						<button type="button" className="settings-btn-detect" onClick={onOpenGeneral}>
+							{n.notchDisabledEnableBtn}
+						</button>
+					)}
+				</div>
+			)}
+
+			{section === "notch-general" && (
+				<>
+					<div className="setting-group-label">{n.notchGroup}</div>
+					<div className="setting-group">
 				<SettingRow icon={PanelTop} label={n.enableNotch} desc={n.enableNotchDesc}>
 					<label className="toggle-switch">
 						<input type="checkbox" checked={notchEnabled} onChange={toggleNotch} />
@@ -655,8 +672,8 @@ export function NotchTab({
 					</label>
 				</SettingRow>
 
-				{!notchRememberPanel && (
-					<SettingRow icon={PanelTop} label={n.defaultPanel} desc={n.defaultPanelDesc}>
+					{!notchRememberPanel && (
+					<SettingRow icon={PanelTop} label={n.defaultPanel} desc={n.defaultPanelDesc} divider={false}>
 						<ZenithSelect
 							className="settings-select"
 							value={notchDefaultPanel}
@@ -675,40 +692,265 @@ export function NotchTab({
 					</SettingRow>
 				)}
 
-				<SettingRow icon={Calendar} label={n.calendarTimer} desc={n.calendarTimerDesc}>
-					<label className="toggle-switch">
-						<input type="checkbox" checked={calendarEnabled} onChange={toggleCalendar} />
-						<span className="slider"></span>
-					</label>
-				</SettingRow>
-
-				{calendarEnabled && (
-					<>
-						<SettingRow
-							icon={BellRing}
-							label={n.timerSound}
-							desc={n.timerSoundDesc}
-						>
-							<label className="toggle-switch">
-								<input type="checkbox" checked={timerSoundEnabled} onChange={toggleTimerSound} />
-								<span className="slider"></span>
-							</label>
-						</SettingRow>
-
-						<SettingRow
-							icon={Moon}
-							label={n.timerAutoDnd}
-							desc={n.timerAutoDndDesc}
-						>
-							<label className="toggle-switch">
-								<input type="checkbox" checked={timerAutoDnd} onChange={toggleTimerAutoDnd} />
-								<span className="slider"></span>
-							</label>
-						</SettingRow>
 					</>
 				)}
+			</div>
 
-				<SettingRow icon={Music} label={n.musicMode} desc={n.musicModeDesc}>
+			{notchEnabled && (
+				<>
+					<div className="setting-group">
+						<SettingRow
+							icon={Search}
+							label={n.paletteEnabled}
+							desc={n.paletteEnabledDesc}
+							divider={false}
+						>
+							<label className="toggle-switch">
+								<input
+									type="checkbox"
+									checked={notchPaletteEnabled}
+									onChange={toggleNotchPaletteEnabled}
+								/>
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+					</div>
+
+					<div className="setting-group-label">{n.widgetsGroup}</div>
+					<div className="setting-group">
+						<StatusWidgetConfig value={statusWidgets} onChange={handleWidgetsChange} />
+					</div>
+
+					<div className="setting-group-label">{t.settingsWindow.tabs.notchCalendar}</div>
+					<div className="setting-group">
+						<SettingRow icon={Calendar} label={n.calendarTimer} desc={n.calendarTimerDesc} divider={calendarEnabled}>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={calendarEnabled} onChange={toggleCalendar} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+
+						{calendarEnabled && (
+							<>
+								<SettingRow
+									icon={BellRing}
+									label={n.timerSound}
+									desc={n.timerSoundDesc}
+								>
+									<label className="toggle-switch">
+										<input type="checkbox" checked={timerSoundEnabled} onChange={toggleTimerSound} />
+										<span className="slider"></span>
+									</label>
+								</SettingRow>
+
+								<SettingRow
+									icon={Moon}
+									label={n.timerAutoDnd}
+									desc={n.timerAutoDndDesc}
+									divider={false}
+								>
+									<label className="toggle-switch">
+										<input type="checkbox" checked={timerAutoDnd} onChange={toggleTimerAutoDnd} />
+										<span className="slider"></span>
+									</label>
+								</SettingRow>
+							</>
+						)}
+					</div>
+
+					<div className="setting-group-label">{n.weatherGroup}</div>
+					<div className="setting-group">
+						<SettingRow
+							icon={CloudSun}
+							label={n.weatherStatus}
+							desc={cityName || n.weatherAutoDetect}
+							divider={weatherEnabled}
+						>
+							<div className="weather-controls">
+								<div className="unit-toggle-minimal" onClick={toggleTempUnit}>
+									<span className={!tempUnitFahrenheit ? "active" : ""}>C</span>
+									<span className={tempUnitFahrenheit ? "active" : ""}>F</span>
+								</div>
+								<label className="toggle-switch">
+									<input type="checkbox" checked={weatherEnabled} onChange={toggleWeather} />
+									<span className="slider"></span>
+								</label>
+							</div>
+						</SettingRow>
+
+						{weatherEnabled && (
+							<div className="manual-city-input">
+								<div className="city-input-row">
+									<input
+										type="text"
+										placeholder={n.searchCityPlaceholder}
+										value={cityName}
+										onChange={(e) => setCityName(e.target.value)}
+										onFocus={() => citySearchResults.length > 0 && setShowCityDropdown(true)}
+										onKeyDown={(e) => {
+											if (e.key === "Enter" && citySearchResults.length > 0) {
+												e.preventDefault();
+												selectCity(citySearchResults[0]);
+											}
+											if (e.key === "Escape") {
+												setShowCityDropdown(false);
+											}
+										}}
+										onBlur={() => setTimeout(() => setShowCityDropdown(false), 150)}
+									/>
+									{cityName && (
+										<button
+											className="city-clear-btn"
+											onMouseDown={(e) => {
+												e.preventDefault();
+												handleCityClear();
+											}}
+											title={n.clearCityTitle}
+										>
+											<X size={10} strokeWidth={2.5} />
+										</button>
+									)}
+								</div>
+								{showCityDropdown && citySearchResults.length > 0 && (
+									<div className="city-dropdown">
+										{citySearchResults.map((city) => (
+											<button
+												key={`${city.name}-${city.latitude}`}
+												className="city-dropdown-item"
+												onMouseDown={(e) => {
+													e.preventDefault();
+													selectCity(city);
+												}}
+											>
+												<span className="city-dropdown-name">{city.name}</span>
+												<span className="city-dropdown-country">{city.country}</span>
+											</button>
+										))}
+									</div>
+								)}
+							</div>
+						)}
+					</div>
+
+					<div className="setting-group-label">{n.shelfGroup}</div>
+					<div className="setting-group">
+						<SettingRow
+							icon={Archive}
+							label={n.keepItems}
+							desc={n.keepItemsDesc}
+							divider={false}
+						>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={shelfPersist} onChange={toggleShelfPersist} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+					</div>
+
+					<div className="setting-group-label">{n.onlineShareGroup}</div>
+					<div className="setting-group">
+						<SettingRow
+							icon={Globe}
+							label={n.onlineShareProvider}
+							desc={
+								shareProvider === "tunnel"
+									? n.onlineShareTunnelDesc
+									: shareProvider === "temp"
+										? n.onlineShareTempDesc
+										: n.onlineShareCustomDesc
+							}
+						>
+							<ZenithSelect
+								value={shareProvider}
+								onChange={(e) => handleShareProviderChange(e.target.value)}
+							>
+								<option value="tunnel">{n.onlineShareProviderTunnel}</option>
+								<option value="temp">{n.onlineShareProviderTemp}</option>
+								<option value="custom">{n.onlineShareProviderCustom}</option>
+							</ZenithSelect>
+						</SettingRow>
+
+						<SettingRow
+							icon={Copy}
+							label={n.onlineShareAutoCopy}
+							desc={n.onlineShareAutoCopyDesc}
+							divider={shareProvider !== "tunnel"}
+						>
+							<label className="toggle-switch">
+								<input type="checkbox" checked={shareAutoCopy} onChange={toggleShareAutoCopy} />
+								<span className="slider"></span>
+							</label>
+						</SettingRow>
+
+						{shareProvider === "temp" && (
+							<SettingRow
+								icon={Clock}
+								label={n.onlineShareTempExpiry}
+								desc={n.onlineShareTempExpiryDesc}
+								divider={false}
+							>
+								<ZenithSelect
+									value={shareTempExpiry}
+									onChange={(e) => handleShareTempExpiryChange(e.target.value)}
+								>
+									<option value="1h">1h</option>
+									<option value="12h">12h</option>
+									<option value="24h">24h</option>
+									<option value="72h">72h</option>
+								</ZenithSelect>
+							</SettingRow>
+						)}
+
+						{shareProvider === "custom" && (
+							<div className="manual-city-input" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+								<div className="city-input-row">
+									<Link2 size={12} style={{ opacity: 0.6, flexShrink: 0 }} />
+									<input
+										type="text"
+										placeholder={n.onlineShareCustomUrlPlaceholder}
+										value={shareCustomUrl}
+										onChange={(e) => handleShareCustomUrlChange(e.target.value)}
+									/>
+								</div>
+								<div style={{ display: "flex", gap: 8 }}>
+									<div className="city-input-row" style={{ flex: 1 }}>
+										<input
+											type="text"
+											placeholder={n.onlineShareCustomFieldPlaceholder}
+											value={shareCustomField}
+											onChange={(e) => handleShareCustomFieldChange(e.target.value)}
+										/>
+									</div>
+									<div className="city-input-row" style={{ flex: 1 }}>
+										<input
+											type="text"
+											placeholder={n.onlineShareCustomJsonPathPlaceholder}
+											value={shareCustomJsonPath}
+											onChange={(e) => handleShareCustomJsonPathChange(e.target.value)}
+										/>
+									</div>
+								</div>
+								<div className="city-input-row">
+									<input
+										type="text"
+										placeholder={n.onlineShareCustomHeadersPlaceholder}
+										value={shareCustomHeaders}
+										onChange={(e) => handleShareCustomHeadersChange(e.target.value)}
+									/>
+								</div>
+							</div>
+						)}
+					</div>
+				</>
+			)}
+				</>
+			)}
+
+			{notchEnabled && section === "notch-media" && (
+				<>
+					<div className="setting-group-label">{t.settingsWindow.tabs.notchMedia}</div>
+					<div className="setting-group">
+				<SettingRow icon={Music} label={n.musicMode} desc={n.musicModeDesc} divider={musicModeEnabled}>
 					<label className="toggle-switch">
 						<input type="checkbox" checked={musicModeEnabled} onChange={toggleMusicMode} />
 						<span className="slider"></span>
@@ -777,11 +1019,11 @@ export function NotchTab({
 						</SettingRow>
 					</>
 				)}
-					</>
-				)}
 			</div>
+				</>
+			)}
 
-			{notchEnabled && (
+			{notchEnabled && section === "notch-notifications" && (
 				<>
 					<div className="setting-group-label">{n.notificationsGroup}</div>
 			<div className="setting-group">
@@ -881,23 +1123,12 @@ export function NotchTab({
 					</button>
 				</SettingRow>
 			</div>
+				</>
+			)}
 
-			<div className="setting-group-label">{n.shelfGroup}</div>
-			<div className="setting-group">
-				<SettingRow
-					icon={Archive}
-					label={n.keepItems}
-					desc={n.keepItemsDesc}
-					divider={false}
-				>
-					<label className="toggle-switch">
-						<input type="checkbox" checked={shelfPersist} onChange={toggleShelfPersist} />
-						<span className="slider"></span>
-					</label>
-				</SettingRow>
-			</div>
-
-			<div className="setting-group-label">{n.prayerGroup}</div>
+			{notchEnabled && section === "notch-prayer" && (
+				<>
+					<div className="setting-group-label">{n.prayerGroup}</div>
 			<div className="setting-group">
 				<SettingRow
 					icon={Moon}
@@ -1301,98 +1532,12 @@ export function NotchTab({
 					</>
 				)}
 			</div>
+				</>
+			)}
 
-			<div className="setting-group-label">{n.weatherGroup}</div>
-			<div className="setting-group">
-				<SettingRow
-					icon={CloudSun}
-					label={n.weatherStatus}
-					desc={cityName || n.weatherAutoDetect}
-				>
-					<div className="weather-controls">
-						<div className="unit-toggle-minimal" onClick={toggleTempUnit}>
-							<span className={!tempUnitFahrenheit ? "active" : ""}>C</span>
-							<span className={tempUnitFahrenheit ? "active" : ""}>F</span>
-						</div>
-						<label className="toggle-switch">
-							<input type="checkbox" checked={weatherEnabled} onChange={toggleWeather} />
-							<span className="slider"></span>
-						</label>
-					</div>
-				</SettingRow>
-
-				{weatherEnabled && (
-					<div className="manual-city-input">
-						<div className="city-input-row">
-							<input
-								type="text"
-								placeholder={n.searchCityPlaceholder}
-								value={cityName}
-								onChange={(e) => setCityName(e.target.value)}
-								onFocus={() => citySearchResults.length > 0 && setShowCityDropdown(true)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" && citySearchResults.length > 0) {
-										e.preventDefault();
-										selectCity(citySearchResults[0]);
-									}
-									if (e.key === "Escape") {
-										setShowCityDropdown(false);
-									}
-								}}
-								onBlur={() => setTimeout(() => setShowCityDropdown(false), 150)}
-							/>
-							{cityName && (
-								<button
-									className="city-clear-btn"
-									onMouseDown={(e) => {
-										e.preventDefault();
-										handleCityClear();
-									}}
-									title={n.clearCityTitle}
-								>
-									<X size={10} strokeWidth={2.5} />
-								</button>
-							)}
-						</div>
-						{showCityDropdown && citySearchResults.length > 0 && (
-							<div className="city-dropdown">
-								{citySearchResults.map((city) => (
-									<button
-										key={`${city.name}-${city.latitude}`}
-										className="city-dropdown-item"
-										onMouseDown={(e) => {
-											e.preventDefault();
-											selectCity(city);
-										}}
-									>
-										<span className="city-dropdown-name">{city.name}</span>
-										<span className="city-dropdown-country">{city.country}</span>
-									</button>
-								))}
-							</div>
-						)}
-					</div>
-				)}
-			</div>
-
-			<div className="setting-group">
-				<SettingRow
-					icon={Search}
-					label={n.paletteEnabled}
-					desc={n.paletteEnabledDesc}
-				>
-					<label className="toggle-switch">
-						<input
-							type="checkbox"
-							checked={notchPaletteEnabled}
-							onChange={toggleNotchPaletteEnabled}
-						/>
-						<span className="slider"></span>
-					</label>
-				</SettingRow>
-			</div>
-
-			<div className="setting-group-label">{n.clipboardGroup}</div>
+			{notchEnabled && section === "notch-clipboard" && (
+				<>
+					<div className="setting-group-label">{n.clipboardGroup}</div>
 			<div className="setting-group">
 				<SettingRow
 					icon={Clipboard}
@@ -1493,108 +1638,9 @@ export function NotchTab({
 					</>
 				)}
 			</div>
-
-			<div className="setting-group-label">{n.onlineShareGroup}</div>
-			<div className="setting-group">
-				<SettingRow
-					icon={Globe}
-					label={n.onlineShareProvider}
-					desc={
-						shareProvider === "tunnel"
-							? n.onlineShareTunnelDesc
-							: shareProvider === "temp"
-								? n.onlineShareTempDesc
-								: n.onlineShareCustomDesc
-					}
-				>
-					<ZenithSelect
-						value={shareProvider}
-						onChange={(e) => handleShareProviderChange(e.target.value)}
-					>
-						<option value="tunnel">{n.onlineShareProviderTunnel}</option>
-						<option value="temp">{n.onlineShareProviderTemp}</option>
-						<option value="custom">{n.onlineShareProviderCustom}</option>
-					</ZenithSelect>
-				</SettingRow>
-
-				<SettingRow
-					icon={Copy}
-					label={n.onlineShareAutoCopy}
-					desc={n.onlineShareAutoCopyDesc}
-					divider={shareProvider !== "tunnel"}
-				>
-					<label className="toggle-switch">
-						<input type="checkbox" checked={shareAutoCopy} onChange={toggleShareAutoCopy} />
-						<span className="slider"></span>
-					</label>
-				</SettingRow>
-
-				{shareProvider === "temp" && (
-					<SettingRow
-						icon={Clock}
-						label={n.onlineShareTempExpiry}
-						desc={n.onlineShareTempExpiryDesc}
-						divider={false}
-					>
-						<ZenithSelect
-							value={shareTempExpiry}
-							onChange={(e) => handleShareTempExpiryChange(e.target.value)}
-						>
-							<option value="1h">1h</option>
-							<option value="12h">12h</option>
-							<option value="24h">24h</option>
-							<option value="72h">72h</option>
-						</ZenithSelect>
-					</SettingRow>
-				)}
-
-				{shareProvider === "custom" && (
-					<div className="manual-city-input" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-						<div className="city-input-row">
-							<Link2 size={12} style={{ opacity: 0.6, flexShrink: 0 }} />
-							<input
-								type="text"
-								placeholder={n.onlineShareCustomUrlPlaceholder}
-								value={shareCustomUrl}
-								onChange={(e) => handleShareCustomUrlChange(e.target.value)}
-							/>
-						</div>
-						<div style={{ display: "flex", gap: 8 }}>
-							<div className="city-input-row" style={{ flex: 1 }}>
-								<input
-									type="text"
-									placeholder={n.onlineShareCustomFieldPlaceholder}
-									value={shareCustomField}
-									onChange={(e) => handleShareCustomFieldChange(e.target.value)}
-								/>
-							</div>
-							<div className="city-input-row" style={{ flex: 1 }}>
-								<input
-									type="text"
-									placeholder={n.onlineShareCustomJsonPathPlaceholder}
-									value={shareCustomJsonPath}
-									onChange={(e) => handleShareCustomJsonPathChange(e.target.value)}
-								/>
-							</div>
-						</div>
-						<div className="city-input-row">
-							<input
-								type="text"
-								placeholder={n.onlineShareCustomHeadersPlaceholder}
-								value={shareCustomHeaders}
-								onChange={(e) => handleShareCustomHeadersChange(e.target.value)}
-							/>
-						</div>
-					</div>
-				)}
-			</div>
-
-			<div className="setting-group-label">{n.widgetsGroup}</div>
-			<div className="setting-group">
-				<StatusWidgetConfig value={statusWidgets} onChange={handleWidgetsChange} />
-			</div>
 				</>
 			)}
+
 		</>
 	);
 }

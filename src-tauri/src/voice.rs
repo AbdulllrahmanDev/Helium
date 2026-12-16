@@ -2177,7 +2177,9 @@ pub async fn meeting_ai_start(
     app: AppHandle,
     mode: String,
     monitor_index: Option<usize>,
+    vision_interval_secs: Option<u64>,
 ) -> Result<MeetingAiStatus, String> {
+    let interval = vision_interval_secs.unwrap_or(12).clamp(5, 60);
     let norm_mode = match mode.as_str() {
         "vision_only" | "audio_only" | "audio_vision" => mode,
         _ => "audio_vision".to_string(),
@@ -2219,7 +2221,7 @@ pub async fn meeting_ai_start(
             error: None,
         };
         set_meeting_ai_status(&app, st.clone());
-        spawn_vision_loop(app, mn_state, monitor_index, 12);
+        spawn_vision_loop(app, mn_state, monitor_index, interval);
         return Ok(st);
     }
 
@@ -2271,7 +2273,7 @@ pub async fn meeting_ai_start(
 
     if norm_mode == "audio_vision" {
         if let Some(mn_state) = mn_opt {
-            spawn_vision_loop(app, mn_state, monitor_index, 15);
+            spawn_vision_loop(app, mn_state, monitor_index, interval);
         }
     }
 
@@ -3263,9 +3265,9 @@ pub fn shutdown() {
 mod tests {
     use super::{
         build_groq_whisper_multipart, build_whisper_multipart, compute_rms_level,
-        encode_wav_16k_mono, format_chunk_for_paste, has_non_ar_en_script, parse_modifier_chord,
-        parse_whisper_response, resample_to_16k_mono, should_flush_live_chunk, MOD_BIT_ALT,
-        MOD_BIT_WIN,
+        encode_wav_16k_mono, format_chunk_for_paste, has_non_ar_en_script, mix_audio_streams,
+        parse_ai_meeting_output, parse_modifier_chord, parse_whisper_response,
+        resample_to_16k_mono, should_flush_live_chunk, MOD_BIT_ALT, MOD_BIT_WIN,
     };
 
     #[test]

@@ -537,8 +537,9 @@ const Dock = memo(function Dock() {
 			}
 		});
 
-		const unlistenVisibility = listen<boolean>("visibility-change", (event) => {
+		const unlistenDockVisibility = listen<boolean>("dock-visibility-change", (event) => {
 			setIsVisible(event.payload);
+			if (!event.payload) setIsEdgeHovered(false);
 		});
 
 		const unlistenMaximized = listen<boolean | { target?: string; maximized: boolean }>("dock-maximized", (event) => {
@@ -558,7 +559,7 @@ const Dock = memo(function Dock() {
 			unlistenOverlap.then((f) => f());
 			unlistenInstalledApps.then((f) => f());
 			unlistenEdgeHover.then((f) => f());
-			unlistenVisibility.then((f) => f());
+			unlistenDockVisibility.then((f) => f());
 			unlistenMaximized.then((f) => f());
 		};
 	}, []);

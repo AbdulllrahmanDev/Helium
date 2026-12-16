@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard } from "lucide-react";
+import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard, SlidersHorizontal, Video, Moon, Music, Bell, Clipboard } from "lucide-react";
 import { ZenithAiIcon } from "./icons/ZenithAiIcon";
 import { useSettings, GeneralTab } from "./settings/index";
 import type { SettingsTab } from "./settings/index";
@@ -12,6 +12,7 @@ import { detectShortcutConflicts, type ShortcutEntry } from "./settings/shortcut
 
 const AppearanceTab = lazy(() => import("./settings/AppearanceTab").then((m) => ({ default: m.AppearanceTab })));
 const NotchTab = lazy(() => import("./settings/NotchTab").then((m) => ({ default: m.NotchTab })));
+const NotchRecordingTab = lazy(() => import("./settings/NotchRecordingTab").then((m) => ({ default: m.NotchRecordingTab })));
 const TasksTab = lazy(() => import("./settings/TasksTab").then((m) => ({ default: m.TasksTab })));
 const AiTab = lazy(() => import("./settings/AiTab").then((m) => ({ default: m.AiTab })));
 const AutomationsTab = lazy(() => import("./settings/AutomationsTab").then((m) => ({ default: m.AutomationsTab })));
@@ -31,8 +32,12 @@ const appWindow = getCurrentWebviewWindow();
 type SidebarEntry =
 	| {
 			kind: "tab";
-			id: Exclude<SettingsTab, "mouse-compass" | "mouse-converter">;
-			labelKey: "general" | "appearance" | "notch" | "tasks" | "ai" | "automations" | "dock" | "overlays" | "translator" | "shortcuts" | "about";
+			id: Exclude<SettingsTab, "mouse-compass" | "mouse-converter" | `notch-${string}`>;
+			labelKey: "general" | "appearance" | "tasks" | "ai" | "automations" | "dock" | "overlays" | "translator" | "shortcuts" | "about";
+			icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+	  }
+	| {
+			kind: "notch-group";
 			icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
 	  }
 	| {
@@ -43,7 +48,7 @@ type SidebarEntry =
 const SIDEBAR_ENTRIES: SidebarEntry[] = [
 	{ kind: "tab", id: "general", labelKey: "general", icon: Settings },
 	{ kind: "tab", id: "appearance", labelKey: "appearance", icon: Palette },
-	{ kind: "tab", id: "notch", labelKey: "notch", icon: PanelTop },
+	{ kind: "notch-group", icon: PanelTop },
 	{ kind: "tab", id: "dock", labelKey: "dock", icon: PanelBottom },
 	{ kind: "tab", id: "tasks", labelKey: "tasks", icon: CheckSquare },
 	{ kind: "tab", id: "ai", labelKey: "ai", icon: ZenithAiIcon },
@@ -57,12 +62,14 @@ const SIDEBAR_ENTRIES: SidebarEntry[] = [
 
 function SettingsApp() {
 	const [activeTab, setActiveTab] = useState<SettingsTab>("general");
+	const [notchGroupOpen, setNotchGroupOpen] = useState(false);
 	const [mouseGroupOpen, setMouseGroupOpen] = useState(false);
 	const [isMaximized, setIsMaximized] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
 	const searchInputRef = useRef<HTMLInputElement>(null);
 	const settings = useSettings();
 	const { dir, t } = useI18n();
+	const isNotchTabActive = activeTab.startsWith("notch-");
 	const isMouseTabActive = activeTab === "mouse-compass" || activeTab === "mouse-converter";
 	const searchResults = useMemo(() => searchSettingsIndex(searchQuery), [searchQuery]);
 
@@ -74,7 +81,7 @@ function SettingsApp() {
 				label: st.lblPalette,
 				combo: "Alt+Space",
 				enabled: settings.notchPaletteEnabled,
-				tab: "notch",
+				tab: "notch-general",
 				category: st.catNotch
 			},
 			{
@@ -217,6 +224,12 @@ function SettingsApp() {
 	}, []);
 
 	useEffect(() => {
+		if (isNotchTabActive) {
+			setNotchGroupOpen(true);
+		}
+	}, [isNotchTabActive]);
+
+	useEffect(() => {
 		if (isMouseTabActive) {
 			setMouseGroupOpen(true);
 		}
@@ -240,9 +253,22 @@ function SettingsApp() {
 				ev.payload === "ai" ||
 				ev.payload === "automations" ||
 				ev.payload === "mouse-compass" ||
-				ev.payload === "mouse-converter"
+				ev.payload === "mouse-converter" ||
+				ev.payload === "notch-general" ||
+				ev.payload === "notch-recording" ||
+				ev.payload === "notch-prayer" ||
+				ev.payload === "notch-media" ||
+				ev.payload === "notch-notifications" ||
+				ev.payload === "notch-clipboard"
 			) {
 				setActiveTab(ev.payload);
+			} else if (
+				ev.payload === "notch" ||
+				ev.payload === "notch-calendar" ||
+				ev.payload === "notch-weather" ||
+				ev.payload === "notch-shelf"
+			) {
+				setActiveTab("notch-general");
 			} else if (ev.payload === "mouse") {
 				setActiveTab("mouse-compass");
 			}
@@ -405,6 +431,7 @@ function SettingsApp() {
 										className="sidebar-search-item"
 										onClick={() => {
 											setActiveTab(item.tab);
+											if (item.tab.startsWith("notch-")) setNotchGroupOpen(true);
 											if (item.tab.startsWith("mouse-")) setMouseGroupOpen(true);
 											setSearchQuery("");
 										}}
@@ -416,6 +443,69 @@ function SettingsApp() {
 						</div>
 					) : (
 						SIDEBAR_ENTRIES.map((entry) => {
+						if (entry.kind === "notch-group") {
+							const GroupIcon = entry.icon;
+							const notchItems: Array<{
+								id: Exclude<SettingsTab, "general" | "appearance" | "tasks" | "ai" | "automations" | "dock" | "overlays" | "mouse-compass" | "mouse-converter" | "translator" | "shortcuts" | "about">;
+								label: string;
+								icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+							}> = [
+								{ id: "notch-general", label: t.settingsWindow.tabs.notchGeneral, icon: SlidersHorizontal },
+								{ id: "notch-recording", label: t.settingsWindow.tabs.notchRecording, icon: Video },
+								{ id: "notch-prayer", label: t.settingsWindow.tabs.notchPrayer, icon: Moon },
+								{ id: "notch-media", label: t.settingsWindow.tabs.notchMedia, icon: Music },
+								{ id: "notch-notifications", label: t.settingsWindow.tabs.notchNotifications, icon: Bell },
+								{ id: "notch-clipboard", label: t.settingsWindow.tabs.notchClipboard, icon: Clipboard }
+							];
+							return (
+								<div key="notch-group" className="sidebar-group">
+									<button
+										type="button"
+										className={`sidebar-tab sidebar-group-trigger ${isNotchTabActive ? "has-active" : ""} ${notchGroupOpen ? "open" : ""}`}
+										aria-expanded={notchGroupOpen}
+										onClick={() => {
+											if (!isNotchTabActive) {
+												setNotchGroupOpen(true);
+												setActiveTab("notch-general");
+											} else {
+												setNotchGroupOpen((prev) => !prev);
+											}
+										}}
+									>
+										<div className="sidebar-tab-icon">
+											<GroupIcon size={14} strokeWidth={1.5} />
+										</div>
+										<span className="sidebar-group-label">{t.settingsWindow.tabs.notch}</span>
+										<ChevronDown size={13} strokeWidth={1.75} className="sidebar-group-chevron" />
+									</button>
+									<div
+										className={`sidebar-subgroup ${notchGroupOpen ? "open" : ""}`}
+										aria-hidden={!notchGroupOpen}
+									>
+										<div className="sidebar-subgroup-inner">
+											{notchItems.map((sub) => {
+												const SubIcon = sub.icon;
+												return (
+													<button
+														key={sub.id}
+														type="button"
+														tabIndex={notchGroupOpen ? 0 : -1}
+														className={`sidebar-tab sidebar-subtab ${activeTab === sub.id ? "active" : ""}`}
+														onClick={() => setActiveTab(sub.id)}
+													>
+														<div className="sidebar-tab-icon">
+															<SubIcon size={13} strokeWidth={1.6} />
+														</div>
+														<span>{sub.label}</span>
+													</button>
+												);
+											})}
+										</div>
+									</div>
+								</div>
+							);
+						}
+
 						if (entry.kind === "mouse-group") {
 							const GroupIcon = entry.icon;
 							return (
@@ -510,6 +600,8 @@ function SettingsApp() {
 							onOpenSettingsHotkeyChange={(combo) =>
 								settings.handleTranslatorHotkeyChange("zenith-translator-hotkey-toggle", combo)
 							}
+							appRulesJson={settings.appRulesJson}
+							onAppRulesChange={settings.handleAppRulesChange}
 							restartZenith={settings.restartZenith}
 							resetToDefaults={settings.resetToDefaults}
 							quitZenith={settings.quitZenith}
@@ -535,8 +627,26 @@ function SettingsApp() {
 							handleScaleChange={settings.handleScaleChange}
 						/>
 					)}
-					{activeTab === "notch" && (
+					{activeTab === "notch-recording" && (
+						<NotchRecordingTab
+							screenRecMode={settings.screenRecMode}
+							handleScreenRecModeChange={settings.handleScreenRecModeChange}
+							screenRecFps={settings.screenRecFps}
+							handleScreenRecFpsChange={settings.handleScreenRecFpsChange}
+							screenRecSystemAudio={settings.screenRecSystemAudio}
+							toggleScreenRecSystemAudio={settings.toggleScreenRecSystemAudio}
+							screenRecMic={settings.screenRecMic}
+							toggleScreenRecMic={settings.toggleScreenRecMic}
+							meetingAiDefaultMode={settings.meetingAiDefaultMode}
+							handleMeetingAiDefaultModeChange={settings.handleMeetingAiDefaultModeChange}
+							meetingAiVisionInterval={settings.meetingAiVisionInterval}
+							handleMeetingAiVisionIntervalChange={settings.handleMeetingAiVisionIntervalChange}
+						/>
+					)}
+					{isNotchTabActive && activeTab !== "notch-recording" && (
 						<NotchTab
+							section={activeTab as Exclude<import("./settings/types").NotchSettingsTab, "notch-recording">}
+							onOpenGeneral={() => setActiveTab("notch-general")}
 							notchEnabled={settings.notchEnabled}
 							toggleNotch={settings.toggleNotch}
 							notchFixedWings={settings.notchFixedWings}
@@ -977,6 +1087,7 @@ function SettingsApp() {
 							entries={shortcutEntries}
 							onNavigateTab={(tab) => {
 								setActiveTab(tab);
+								if (tab.startsWith("notch-")) setNotchGroupOpen(true);
 								if (tab.startsWith("mouse-")) setMouseGroupOpen(true);
 							}}
 						/>

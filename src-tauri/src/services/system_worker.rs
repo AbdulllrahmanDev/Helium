@@ -442,6 +442,10 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
             WS_MAXIMIZE,
         };
         let mut last_visible = true;
+        let mut last_notch_hidden = false;
+        let mut last_dock_hidden = false;
+        let mut cached_rules_raw = String::new();
+        let mut cached_rules: Vec<AppSuppressionRule> = Vec::new();
         let mut last_dock_overlap: Option<bool> = None;
         let mut last_notch_overlap: Option<bool> = None;
         let mut notch_overlap_per_window: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
@@ -965,6 +969,35 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                     String::new()
                 };
 
+                let raw_is_fs = current_is_fs;
+                let (suppress_notch, suppress_dock, suppress_overlays, suppress_mouse) =
+                    if !fg_exe_lower.is_empty() {
+                        if let Some(raw) =
+                            crate::utils::get_setting_str(&handle_visibility, "zenith-app-rules")
+                        {
+                            if raw != cached_rules_raw {
+                                cached_rules = parse_app_rules(&raw);
+                                cached_rules_raw = raw;
+                            }
+                            evaluate_parsed_app_rules(&cached_rules, &fg_exe_lower, raw_is_fs)
+                        } else {
+                            (false, false, false, false)
+                        }
+                    } else {
+                        (false, false, false, false)
+                    };
+                crate::state::APP_RULE_SUPPRESS_NOTCH.store(suppress_notch, Ordering::Relaxed);
+                crate::state::APP_RULE_SUPPRESS_DOCK.store(suppress_dock, Ordering::Relaxed);
+                crate::state::APP_RULE_SUPPRESS_OVERLAYS
+                    .store(suppress_overlays, Ordering::Relaxed);
+                crate::state::APP_RULE_SUPPRESS_MOUSE.store(suppress_mouse, Ordering::Relaxed);
+                if suppress_notch {
+                    should_notch_overlap = true;
+                }
+                if suppress_dock {
+                    should_overlap = true;
+                }
+
                 if !fg_exe_lower.is_empty() {
                     if let Some(raw_excluded) =
                         crate::utils::get_setting_str(&handle_visibility, "zenith-excluded-apps")
@@ -1031,6 +1064,18 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 }
                 if periodic_emit {
                     last_emit = Instant::now();
+                }
+
+                // Independent per-feature visibility for Notch & Dock
+                let hide_notch = current_is_fs || suppress_notch;
+                if hide_notch != last_notch_hidden {
+                    let _ = handle_visibility.emit("notch-visibility-change", !hide_notch);
+                    last_notch_hidden = hide_notch;
+                }
+                let hide_dock = current_is_fs || suppress_dock;
+                if hide_dock != last_dock_hidden {
+                    let _ = handle_visibility.emit("dock-visibility-change", !hide_dock);
+                    last_dock_hidden = hide_dock;
                 }
 
                 // Update full-screen visibility (hides TopBar/Corners)
@@ -1394,6 +1439,68 @@ pub fn setup_brightness_worker() {
         }
         CoUninitialize();
     });
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub(super) struct AppSuppressionRule {
+    exe: String,
+    #[serde(default)]
+    when: String,
+    #[serde(default, rename = "disableNotch")]
+    disable_notch: bool,
+    #[serde(default, rename = "disableDock")]
+    disable_dock: bool,
+    #[serde(default, rename = "disableOverlays")]
+    disable_overlays: bool,
+    #[serde(default, rename = "disableMouse")]
+    disable_mouse: bool,
+}
+
+pub(super) fn parse_app_rules(raw: &str) -> Vec<AppSuppressionRule> {
+    if raw.trim().is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str::<Vec<AppSuppressionRule>>(raw).unwrap_or_default()
+}
+
+pub(super) fn evaluate_parsed_app_rules(
+    rules: &[AppSuppressionRule],
+    fg_exe_lower: &str,
+    is_fullscreen: bool,
+) -> (bool, bool, bool, bool) {
+    if fg_exe_lower.is_empty() || rules.is_empty() {
+        return (false, false, false, false);
+    }
+    let fg_stem = fg_exe_lower.strip_suffix(".exe").unwrap_or(fg_exe_lower);
+    let (mut notch, mut dock, mut overlays, mut mouse) = (false, false, false, false);
+    for rule in rules {
+        let norm = rule
+            .exe
+            .trim()
+            .rsplit(['\\', '/'])
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if norm.is_empty() {
+            continue;
+        }
+        let rule_stem = norm.strip_suffix(".exe").unwrap_or(&norm);
+        if norm != fg_exe_lower && rule_stem != fg_stem {
+            continue;
+        }
+        let when_match = if rule.when == "fullscreen" {
+            is_fullscreen
+        } else {
+            true
+        };
+        if when_match {
+            notch |= rule.disable_notch;
+            dock |= rule.disable_dock;
+            overlays |= rule.disable_overlays;
+            mouse |= rule.disable_mouse;
+        }
+    }
+    (notch, dock, overlays, mouse)
 }
 
 pub(super) fn parse_excluded_apps(raw: &str) -> Vec<String> {

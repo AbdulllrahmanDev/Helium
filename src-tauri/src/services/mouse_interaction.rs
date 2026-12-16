@@ -217,7 +217,8 @@ pub fn refresh_main_interaction(app_handle: &AppHandle) {
     if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt) }.is_err() {
         return;
     }
-    let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed);
+    let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed)
+        || crate::state::APP_RULE_SUPPRESS_NOTCH.load(Ordering::Relaxed);
     update_main_interaction(app_handle, pt, now_ms(), fg_fs);
 }
 
@@ -1552,7 +1553,8 @@ fn setup_top_edge_watchdog(app_handle: AppHandle) {
             if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt) }.is_err() {
                 continue;
             }
-            let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed);
+            let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed)
+                || crate::state::APP_RULE_SUPPRESS_NOTCH.load(Ordering::Relaxed);
             let moved = last_pt != Some((pt.x, pt.y));
             let is_ctrl = is_vk_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_CONTROL);
             let ctrl_changed = last_ctrl != is_ctrl;
@@ -1833,7 +1835,8 @@ fn setup_dock_edge_watchdog(app_handle: AppHandle) {
             if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt) }.is_err() {
                 continue;
             }
-            let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed);
+            let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed)
+                || crate::state::APP_RULE_SUPPRESS_DOCK.load(Ordering::Relaxed);
             let moved = last_pt != Some((pt.x, pt.y));
             let is_ctrl = is_vk_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_CONTROL);
             let ctrl_changed = last_ctrl != is_ctrl;
@@ -2093,7 +2096,8 @@ unsafe extern "system" fn mouse_hook_proc(
                 if matches_mouse_trigger(btn, &cfg.trigger_btn) {
                     // Game mode protection
                     let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed);
-                    let blocked = if cfg.game_mode_enabled && fg_fs {
+                    let blocked = crate::state::APP_RULE_SUPPRESS_MOUSE.load(Ordering::Relaxed)
+                        || if cfg.game_mode_enabled && fg_fs {
                         if cfg.game_mode_scope == "all" {
                             true
                         } else {
@@ -2421,12 +2425,15 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
         let mon_h = cached_size.1 as i32;
 
         let fg_fs = CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed);
+        let suppress_notch = crate::state::APP_RULE_SUPPRESS_NOTCH.load(Ordering::Relaxed);
+        let suppress_dock = crate::state::APP_RULE_SUPPRESS_DOCK.load(Ordering::Relaxed);
+        let suppress_overlays = crate::state::APP_RULE_SUPPRESS_OVERLAYS.load(Ordering::Relaxed);
 
         // --- Dock Interaction ---
-        update_dock_interaction(app_handle, cursor, now, fg_fs);
+        update_dock_interaction(app_handle, cursor, now, fg_fs || suppress_dock);
 
         // --- Main (TopBar) Interaction ---
-        update_main_interaction(app_handle, cursor, now, fg_fs);
+        update_main_interaction(app_handle, cursor, now, fg_fs || suppress_notch);
 
         // Expanded per-app volume mixer (if open) — the reported rect covers
         // the notch plus panel, so it keeps the card alive and clickable.
@@ -2445,7 +2452,7 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
         // --- Left Edge (Volume) ---
         let dock_blocks_left =
             crate::utils::dock_enabled() && crate::utils::dock_position(app_handle) == "left";
-        if !fg_fs && !radial_menu_open && !converter_open && !dock_blocks_left {
+        if !fg_fs && !suppress_overlays && !radial_menu_open && !converter_open && !dock_blocks_left {
             let at_left_edge =
                 is_at_monitor_left_edge(cursor.x, cursor.y, mon_x, mon_y, mon_h, 8);
 
@@ -2501,7 +2508,7 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
         // --- Right Edge (Brightness) ---
         let dock_blocks_right =
             crate::utils::dock_enabled() && crate::utils::dock_position(app_handle) == "right";
-        if !fg_fs && !radial_menu_open && !converter_open && !dock_blocks_right {
+        if !fg_fs && !suppress_overlays && !radial_menu_open && !converter_open && !dock_blocks_right {
             let at_right_edge =
                 is_at_monitor_right_edge(cursor.x, cursor.y, mon_x, mon_y, mon_w, mon_h, 8);
 

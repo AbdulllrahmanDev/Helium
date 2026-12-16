@@ -31,7 +31,11 @@ export function MeetingAiPanel({
 	onClose
 }: MeetingAiPanelProps) {
 	const isAr = lang === "ar";
-	const [selectedMode, setSelectedMode] = useState<MeetingAiMode>(status.mode || "audio_vision");
+	const [selectedMode, setSelectedMode] = useState<MeetingAiMode>(() => {
+		if (status.active && status.mode) return status.mode;
+		const saved = localStorage.getItem("zenith-meeting-ai-default-mode");
+		return saved === "vision_only" || saved === "audio_only" ? saved : "audio_vision";
+	});
 	const [monitors, setMonitors] = useState<MonitorSource[]>([]);
 	const [selectedMonitor, setSelectedMonitor] = useState<number>(0);
 	const [localError, setLocalError] = useState<string | null>(null);
@@ -57,9 +61,12 @@ export function MeetingAiPanel({
 		});
 		onStartedBackground();
 		try {
+			const rawInterval = Number(localStorage.getItem("zenith-meeting-ai-vision-interval") || "12");
+			const visionIntervalSecs = Number.isFinite(rawInterval) ? rawInterval : 12;
 			const next = await invoke<MeetingAiStatus>("meeting_ai_start", {
 				mode: selectedMode,
-				monitorIndex: selectedMode === "audio_only" ? null : selectedMonitor
+				monitorIndex: selectedMode === "audio_only" ? null : selectedMonitor,
+				visionIntervalSecs
 			});
 			onStatusChange(next);
 		} catch (e) {

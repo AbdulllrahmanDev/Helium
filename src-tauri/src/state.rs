@@ -65,6 +65,10 @@ pub static START_OPEN_AT_PRESS: AtomicBool = AtomicBool::new(false);
 pub static OVERLAY_IN_SPLASH: AtomicBool = AtomicBool::new(false);
 pub static CURRENT_FOREGROUND_FULLSCREEN: AtomicBool = AtomicBool::new(false);
 pub static CURRENT_FOREGROUND_MAXIMIZED: AtomicBool = AtomicBool::new(false);
+pub static APP_RULE_SUPPRESS_NOTCH: AtomicBool = AtomicBool::new(false);
+pub static APP_RULE_SUPPRESS_DOCK: AtomicBool = AtomicBool::new(false);
+pub static APP_RULE_SUPPRESS_OVERLAYS: AtomicBool = AtomicBool::new(false);
+pub static APP_RULE_SUPPRESS_MOUSE: AtomicBool = AtomicBool::new(false);
 
 pub static SINGLE_INSTANCE_MUTEX_HANDLE: OnceLock<isize> = OnceLock::new();
 pub static SINGLE_INSTANCE_EVENT_HANDLE: OnceLock<isize> = OnceLock::new();

@@ -789,7 +789,7 @@ pub async fn screen_recorder_start(
     }
 
     let ffmpeg_exe = find_ffmpeg_exe(&app).ok_or_else(|| {
-        "FFmpeg غير متوفر. تأكد من تثبيت FFmpeg أو تفعيل محرك FFmpeg في المحوّل.".to_string()
+        "محرك التسجيل (FFmpeg) غير مثبّت بعد. اضغط على تحميل FFmpeg لتثبيته.".to_string()
     })?;
 
     let monitors = enumerate_monitors();

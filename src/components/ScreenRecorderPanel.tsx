@@ -77,13 +77,21 @@ export function ScreenRecorderPanel({
 	const isAr = lang === "ar";
 	const [sources, setSources] = useState<ScreenRecordSources | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [mode, setMode] = useState<"monitor" | "window">("monitor");
+	const [mode, setMode] = useState<"monitor" | "window">(() =>
+		localStorage.getItem("zenith-screen-rec-mode") === "window" ? "window" : "monitor"
+	);
 	const [selectedMonitor, setSelectedMonitor] = useState<number>(0);
 	const [selectedWindow, setSelectedWindow] = useState<string>("");
 	const [selectedWindowHwnd, setSelectedWindowHwnd] = useState<number | null>(null);
-	const [fps, setFps] = useState<number>(60);
-	const [includeSystemAudio, setIncludeSystemAudio] = useState(true);
-	const [includeMic, setIncludeMic] = useState(false);
+	const [fps, setFps] = useState<number>(() =>
+		localStorage.getItem("zenith-screen-rec-fps") === "30" ? 30 : 60
+	);
+	const [includeSystemAudio, setIncludeSystemAudio] = useState(
+		() => localStorage.getItem("zenith-screen-rec-system-audio") !== "false"
+	);
+	const [includeMic, setIncludeMic] = useState(
+		() => localStorage.getItem("zenith-screen-rec-mic") === "true"
+	);
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const [previewError, setPreviewError] = useState<string | null>(null);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);

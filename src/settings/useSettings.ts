@@ -55,6 +55,13 @@ export function useSettings() {
 	const shareCustomHeaders = useSetting("zenith-share-custom-headers");
 	const shareCustomJsonPath = useSetting("zenith-share-custom-json-path");
 	const shareAutoCopy = useSetting("zenith-share-auto-copy");
+	const screenRecMode = useSetting("zenith-screen-rec-mode");
+	const screenRecFps = useSetting("zenith-screen-rec-fps");
+	const screenRecSystemAudio = useSetting("zenith-screen-rec-system-audio");
+	const screenRecMic = useSetting("zenith-screen-rec-mic");
+	const meetingAiDefaultMode = useSetting("zenith-meeting-ai-default-mode");
+	const meetingAiVisionInterval = useSetting("zenith-meeting-ai-vision-interval");
+	const appRulesJson = useSetting("zenith-app-rules");
 	const [prayerEnabled, setPrayerEnabled] = useState(
 		() => localStorage.getItem("zenith-prayer-enabled") !== "false"
 	);
@@ -1504,6 +1511,34 @@ export function useSettings() {
 		saveSetting("zenith-share-auto-copy", String(!shareAutoCopy));
 	};
 
+	const handleScreenRecModeChange = (val: "monitor" | "window") => {
+		saveSetting("zenith-screen-rec-mode", val);
+	};
+
+	const handleScreenRecFpsChange = (val: "30" | "60") => {
+		saveSetting("zenith-screen-rec-fps", val);
+	};
+
+	const toggleScreenRecSystemAudio = () => {
+		saveSetting("zenith-screen-rec-system-audio", String(!screenRecSystemAudio));
+	};
+
+	const toggleScreenRecMic = () => {
+		saveSetting("zenith-screen-rec-mic", String(!screenRecMic));
+	};
+
+	const handleMeetingAiDefaultModeChange = (val: "audio_vision" | "vision_only" | "audio_only") => {
+		saveSetting("zenith-meeting-ai-default-mode", val);
+	};
+
+	const handleMeetingAiVisionIntervalChange = (val: "8" | "12" | "20" | "30") => {
+		saveSetting("zenith-meeting-ai-vision-interval", val);
+	};
+
+	const handleAppRulesChange = (val: string) => {
+		saveSetting("zenith-app-rules", val);
+	};
+
 	const changeNotchDefaultPanel = (panel: "calendar" | "command-center" | "prayer" | "tasks" | "ai-chat") => {
 		setNotchDefaultPanel(panel);
 		saveSetting("zenith-notch-default-panel", panel);
@@ -2796,6 +2831,24 @@ export function useSettings() {
 		handleShareCustomJsonPathChange,
 		shareAutoCopy,
 		toggleShareAutoCopy,
+
+		// Screen Recording & Meeting AI
+		screenRecMode,
+		handleScreenRecModeChange,
+		screenRecFps,
+		handleScreenRecFpsChange,
+		screenRecSystemAudio,
+		toggleScreenRecSystemAudio,
+		screenRecMic,
+		toggleScreenRecMic,
+		meetingAiDefaultMode,
+		handleMeetingAiDefaultModeChange,
+		meetingAiVisionInterval,
+		handleMeetingAiVisionIntervalChange,
+
+		// Per-App Suppression Rules
+		appRulesJson,
+		handleAppRulesChange,
 
 		// Converter
 		converterEnabled,

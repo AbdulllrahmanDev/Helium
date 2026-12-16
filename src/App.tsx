@@ -1114,8 +1114,9 @@ function App() {
 		const preventContext = (e: MouseEvent) => e.preventDefault();
 		document.addEventListener("contextmenu", preventContext);
 
-		const unlistenVisibility = listen<boolean>("visibility-change", (event) => {
+		const unlistenNotchVisibility = listen<boolean>("notch-visibility-change", (event) => {
 			setIsVisible(event.payload);
+			if (!event.payload) setIsEdgeHovered(false);
 		});
 
 		const unlistenNotchOverlap = listen<boolean | { target?: string; overlapped: boolean }>(
@@ -1168,7 +1169,7 @@ function App() {
 		});
 
 		return () => {
-			unlistenVisibility.then((f) => f());
+			unlistenNotchVisibility.then((f) => f());
 			unlistenNotchOverlap.then((f) => f());
 			unlistenNotchEdgeHover.then((f) => f());
 			unlistenNotchPointerLeft.then((f) => f());

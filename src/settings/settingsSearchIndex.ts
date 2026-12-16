@@ -31,6 +31,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
 		keywords: "export import backup diagnostics"
 	},
 	{
+		id: "gen-app-rules",
+		tab: "general",
+		titleEn: "App Exceptions (Disable per App)",
+		titleAr: "استثناءات البرامج (تعطيل خصائص لكل برنامج)",
+		keywords: "autocad acad fullscreen app rules exclude disable notch dock overlays mouse"
+	},
+	{
 		id: "app-theme",
 		tab: "appearance",
 		titleEn: "Theme, Accent & Scale",
@@ -39,31 +46,73 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
 	},
 	{
 		id: "notch-mode",
-		tab: "notch",
-		titleEn: "Notch Mode & Display",
-		titleAr: "وضع النوتش والشاشة",
-		keywords: "notch mode smart work peek fixed display floating wings"
+		tab: "notch-general",
+		titleEn: "Notch Mode, Display & Widgets",
+		titleAr: "إعدادات النوتش العامة والشاشة والويدجتس",
+		keywords: "notch mode smart work peek fixed display floating wings widgets"
 	},
 	{
 		id: "notch-palette",
-		tab: "notch",
+		tab: "notch-general",
 		titleEn: "Command Palette (Alt+Space)",
 		titleAr: "لوحة الأوامر السريعة (Alt+Space)",
 		keywords: "command palette alt+space launcher calculator color picker"
 	},
 	{
+		id: "notch-recording",
+		tab: "notch-recording",
+		titleEn: "Screen Recording & AI Meeting Notes",
+		titleAr: "تسجيل الشاشة وملاحظات الاجتماعات",
+		keywords: "screen recorder video fps audio mic meeting ai vision notes"
+	},
+	{
+		id: "notch-prayer",
+		tab: "notch-prayer",
+		titleEn: "Prayer Times & Athan",
+		titleAr: "مواقيت الصلاة والأذان",
+		keywords: "prayer athan qibla location method fajr asr maghrib"
+	},
+	{
 		id: "notch-timer",
-		tab: "notch",
+		tab: "notch-general",
 		titleEn: "Calendar, Timer & Auto DND",
 		titleAr: "التقويم والمؤقت وعدم الإزعاج التلقائي",
 		keywords: "calendar timer pomodoro focus dnd silent sound"
 	},
 	{
-		id: "notch-features",
-		tab: "notch",
-		titleEn: "Shelf, Clipboard, Weather & Prayer",
-		titleAr: "الرف والحافظة والطقس ومواقيت الصلاة",
-		keywords: "shelf clipboard weather prayer athan media visualizer"
+		id: "notch-media",
+		tab: "notch-media",
+		titleEn: "Media & Music Mode",
+		titleAr: "الوسائط والموسيقى",
+		keywords: "media music visualizer compact glow ambience"
+	},
+	{
+		id: "notch-notifications",
+		tab: "notch-notifications",
+		titleEn: "Notch Notifications",
+		titleAr: "إشعارات النوتش",
+		keywords: "notifications silent banner test toast"
+	},
+	{
+		id: "notch-weather",
+		tab: "notch-general",
+		titleEn: "Weather & City",
+		titleAr: "الطقس والمدينة",
+		keywords: "weather temperature celsius fahrenheit city"
+	},
+	{
+		id: "notch-clipboard",
+		tab: "notch-clipboard",
+		titleEn: "Clipboard History",
+		titleAr: "سجل الحافظة",
+		keywords: "clipboard history images passwords clear"
+	},
+	{
+		id: "notch-shelf",
+		tab: "notch-general",
+		titleEn: "Shelf & Online Share",
+		titleAr: "الرف والمشاركة السريعة",
+		keywords: "shelf persist online share tunnel temp custom"
 	},
 	{
 		id: "dock-mode",

@@ -2181,7 +2181,10 @@ impl windows::Win32::System::Ole::IDropTarget_Impl for ConverterDropTarget_Impl 
         let has_any = !payload.paths.is_empty()
             || !payload.virtual_names.is_empty()
             || !payload.urls.is_empty();
-        if !has_any || (payload.is_browser_drag && payload.paths.is_empty() && !browser_allowed) {
+        if crate::state::APP_RULE_SUPPRESS_MOUSE.load(Ordering::Relaxed)
+            || !has_any
+            || (payload.is_browser_drag && payload.paths.is_empty() && !browser_allowed)
+        {
             unsafe {
                 *self.enter_valid.get() = false;
                 *self.cursor_effect.get() = DROPEFFECT_NONE;

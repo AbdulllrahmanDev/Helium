@@ -189,7 +189,18 @@ export const SETTINGS_SCHEMA = {
 
 	// Automations & Local AI Model
 	"zenith-automations-enabled": boolSetting(true),
-	"zenith-translator-local-model-id": strSetting("qwen2.5-1.5b-instruct-q4_k_m")
+	"zenith-translator-local-model-id": strSetting("qwen2.5-1.5b-instruct-q4_k_m"),
+
+	// Screen Recording & Meeting AI
+	"zenith-screen-rec-mode": enumSetting(["monitor", "window"] as const, "monitor"),
+	"zenith-screen-rec-fps": enumSetting(["30", "60"] as const, "60"),
+	"zenith-screen-rec-system-audio": boolSetting(true),
+	"zenith-screen-rec-mic": boolSetting(false),
+	"zenith-meeting-ai-default-mode": enumSetting(["audio_vision", "vision_only", "audio_only"] as const, "audio_vision"),
+	"zenith-meeting-ai-vision-interval": enumSetting(["8", "12", "20", "30"] as const, "12"),
+
+	// Per-App Suppression Rules
+	"zenith-app-rules": strSetting("[]")
 } as const satisfies Record<string, SettingDef<any>>;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMA;

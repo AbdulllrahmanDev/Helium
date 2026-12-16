@@ -4,6 +4,7 @@ import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
 import { ZenithSelect } from "../components/ZenithSelect";
 import { HotkeyRecorder } from "./HotkeyRecorder";
+import { AppRulesSection } from "./AppRulesSection";
 import { useI18n, type AppLanguage } from "../i18n";
 
 interface GeneralTabProps {
@@ -17,6 +18,8 @@ interface GeneralTabProps {
 	handleThresholdChange: (val: number) => void;
 	openSettingsHotkey: string;
 	onOpenSettingsHotkeyChange: (combo: string) => void;
+	appRulesJson: string;
+	onAppRulesChange: (val: string) => void;
 	restartZenith: () => void;
 	resetToDefaults: () => void;
 	quitZenith: () => void;
@@ -33,6 +36,8 @@ export function GeneralTab({
 	handleThresholdChange,
 	openSettingsHotkey,
 	onOpenSettingsHotkeyChange,
+	appRulesJson,
+	onAppRulesChange,
 	restartZenith,
 	resetToDefaults,
 	quitZenith
@@ -123,6 +128,8 @@ export function GeneralTab({
 					/>
 				</SettingRow>
 			</div>
+
+			<AppRulesSection appRulesJson={appRulesJson} onChange={onAppRulesChange} />
 
 			<div className="setting-group-label">{g.appGroup}</div>
 			<div className="setting-group">

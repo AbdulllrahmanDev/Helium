@@ -232,11 +232,13 @@ async fn install_inner(app: &AppHandle) -> Result<(), String> {
             crate::converter::shutdown_converter();
             crate::translator::shutdown();
             crate::voice::shutdown();
+            crate::screen_recorder::shutdown();
             crate::lan_drop::shutdown();
             // Child processes (cloudflared, local n8n) must not outlive this
             // process while the installer replaces files.
             crate::online_share::shutdown();
             crate::automations::shutdown_local_n8n();
+            crate::clipboard::shutdown(&hook_handle);
             crate::side_huds::restore_screen_warmth();
             crate::commands::set_keep_awake_native(false);
             crate::commands::release_appbars(&hook_handle);

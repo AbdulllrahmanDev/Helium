@@ -57,10 +57,12 @@ fn ensure_settings_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     Some(win)
 }
 
-#[tauri::command]
-pub fn open_settings_window(app: AppHandle) {
-    sync_language_from_cache(&app);
-    if let Some(win) = ensure_settings_window(&app) {
+static SETTINGS_WINDOW_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn open_settings_window_worker(app: &AppHandle) {
+    let _guard = crate::utils::lock_recover(&SETTINGS_WINDOW_LOCK);
+    sync_language_from_cache(app);
+    if let Some(win) = ensure_settings_window(app) {
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
             let mut pt = windows::Win32::Foundation::POINT::default();
@@ -84,8 +86,11 @@ pub fn open_settings_window(app: AppHandle) {
                 }
             }
         }
+        let was_minimized = win.is_minimized().unwrap_or(false);
         let _ = win.show();
-        let _ = win.unminimize();
+        if was_minimized {
+            let _ = win.unminimize();
+        }
         let _ = win.set_focus();
         if let Ok(hwnd) = win.hwnd() {
             unsafe {
@@ -93,22 +98,37 @@ pub fn open_settings_window(app: AppHandle) {
                     SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
                 };
                 let _ = ShowWindow(hwnd, SW_SHOW);
-                let _ = ShowWindow(hwnd, SW_RESTORE);
+                if was_minimized {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                }
                 let _ = SetForegroundWindow(hwnd);
             }
         }
     }
 }
 
+#[tauri::command]
+pub fn open_settings_window(app: AppHandle) {
+    std::thread::spawn(move || {
+        open_settings_window_worker(&app);
+    });
+}
+
 pub fn toggle_settings_window(app: AppHandle) {
-    if let Some(win) = app.get_webview_window("settings") {
-        let is_open = win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
-        if is_open {
-            let _ = win.hide();
-            return;
+    std::thread::spawn(move || {
+        {
+            let _guard = crate::utils::lock_recover(&SETTINGS_WINDOW_LOCK);
+            if let Some(win) = app.get_webview_window("settings") {
+                let is_open =
+                    win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
+                if is_open {
+                    let _ = win.hide();
+                    return;
+                }
+            }
         }
-    }
-    open_settings_window(app);
+        open_settings_window_worker(&app);
+    });
 }
 
 #[tauri::command]
