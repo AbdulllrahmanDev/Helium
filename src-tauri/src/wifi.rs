@@ -179,6 +179,22 @@ fn visible_networks(
                             existing.signal = existing.signal.max(network.signal);
                             existing.connected |= network.connected;
                             existing.saved |= network.saved;
+                            let rank = |s: &str| -> u8 {
+                                match s {
+                                    "wpa3" => 6,
+                                    "wpa2" => 5,
+                                    "enterprise" => 4,
+                                    "wpa" => 3,
+                                    "owe" => 2,
+                                    "wep" => 1,
+                                    _ => 0,
+                                }
+                            };
+                            if rank(&network.security) > rank(&existing.security) {
+                                existing.security = network.security;
+                                existing_candidate.security = candidate.security;
+                                existing_candidate.tkip = candidate.tkip;
+                            }
                             if existing_candidate.profile.is_none() {
                                 existing_candidate.profile = candidate.profile;
                             }
@@ -253,8 +269,9 @@ fn profile_xml(name: &str, ssid: &[u8], security: &str, tkip: bool, key: Option<
         ),
         None => String::new(),
     };
+    let conn_mode = if auth == "open" { "manual" } else { "auto" };
     format!(
-        r#"<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>{name}</name><SSIDConfig><SSID><hex>{hex}</hex><name>{name}</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>auto</connectionMode><MSM><security><authEncryption><authentication>{auth}</authentication><encryption>{encryption}</encryption><useOneX>false</useOneX>{transition}</authEncryption>{shared_key}</security></MSM></WLANProfile>"#,
+        r#"<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>{name}</name><SSIDConfig><SSID><hex>{hex}</hex><name>{name}</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>{conn_mode}</connectionMode><MSM><security><authEncryption><authentication>{auth}</authentication><encryption>{encryption}</encryption><useOneX>false</useOneX>{transition}</authEncryption>{shared_key}</security></MSM></WLANProfile>"#,
         name = escape_xml(name),
     )
 }

@@ -1,11 +1,10 @@
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
@@ -61,7 +60,6 @@ struct ActiveSession {
 }
 
 static ACTIVE_SESSION: OnceLock<Mutex<Option<ActiveSession>>> = OnceLock::new();
-static TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn session_mutex() -> &'static Mutex<Option<ActiveSession>> {
     ACTIVE_SESSION.get_or_init(|| Mutex::new(None))
@@ -103,20 +101,7 @@ fn detect_lan_ipv4() -> Result<Ipv4Addr, String> {
 }
 
 fn generate_token() -> String {
-    let mut hasher = Sha256::new();
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let seq = TOKEN_COUNTER.fetch_add(1, Ordering::Relaxed);
-    hasher.update(now.to_le_bytes());
-    hasher.update(std::process::id().to_le_bytes());
-    hasher.update(seq.to_le_bytes());
-    let digest = hasher.finalize();
-    digest[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>()
+    crate::dpapi::random_hex(16)
 }
 
 fn build_entries(items: Vec<LanDropFileInput>) -> Vec<SharedEntry> {
@@ -198,7 +183,7 @@ pub fn sanitize_upload_filename(raw: &str) -> String {
         })
         .collect();
     let trimmed = cleaned.trim().trim_matches('.');
-    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+    let result = if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         "phone-upload.bin".to_string()
     } else if trimmed.chars().count() > 140 {
         let mut s: String = trimmed.chars().take(140).collect();
@@ -208,6 +193,37 @@ pub fn sanitize_upload_filename(raw: &str) -> String {
         s
     } else {
         trimmed.to_string()
+    };
+    let stem = result.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let is_reserved = matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    );
+    if is_reserved {
+        format!("_{result}")
+    } else {
+        result
     }
 }
 
@@ -893,7 +909,21 @@ fn handle_client(
     let mut reader = BufReader::new(cloned);
 
     let mut request_line = String::new();
-    if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
+    if (&mut reader)
+        .take((MAX_HEADER_BYTES + 1) as u64)
+        .read_line(&mut request_line)
+        .unwrap_or(0)
+        == 0
+    {
+        return;
+    }
+    if request_line.len() > MAX_HEADER_BYTES {
+        let _ = write_http_response(
+            &mut stream,
+            "431 Request Header Fields Too Large",
+            "text/plain",
+            b"Headers too large",
+        );
         return;
     }
     let mut parts = request_line.split_whitespace();
@@ -905,7 +935,11 @@ fn handle_client(
     let mut header_bytes = request_line.len();
     loop {
         let mut line = String::new();
-        let n = reader.read_line(&mut line).unwrap_or(0);
+        let remaining = MAX_HEADER_BYTES.saturating_sub(header_bytes) + 1;
+        let n = (&mut reader)
+            .take(remaining as u64)
+            .read_line(&mut line)
+            .unwrap_or(0);
         if n == 0 {
             break;
         }
@@ -928,11 +962,12 @@ fn handle_client(
         }
     }
 
-    let prefix = format!("/{token}");
-    if target != prefix && !target.starts_with(&format!("{prefix}/")) {
+    let req_token = target.strip_prefix('/').and_then(|rest| rest.split('/').next()).unwrap_or("");
+    if !crate::dpapi::constant_time_eq(req_token.as_bytes(), token.as_bytes()) {
         let _ = write_http_response(&mut stream, "404 Not Found", "text/plain", b"Not Found");
         return;
     }
+    let prefix = format!("/{token}");
 
     if let Some(flag) = connected {
         if !flag.swap(true, Ordering::AcqRel) {
@@ -1245,7 +1280,7 @@ pub fn lan_drop_start(
     items: Vec<LanDropFileInput>,
     lang: Option<String>,
 ) -> Result<LanDropSessionInfo, String> {
-    start_session(app, items, lang, false)
+    start_session(app, items, lang, false, "0.0.0.0:0")
 }
 
 pub(crate) fn start_for_tunnel(
@@ -1253,7 +1288,7 @@ pub(crate) fn start_for_tunnel(
     items: Vec<LanDropFileInput>,
     lang: Option<String>,
 ) -> Result<LanDropSessionInfo, String> {
-    start_session(app, items, lang, true)
+    start_session(app, items, lang, true, "127.0.0.1:0")
 }
 
 fn start_session(
@@ -1261,6 +1296,7 @@ fn start_session(
     items: Vec<LanDropFileInput>,
     lang: Option<String>,
     allow_localhost_fallback: bool,
+    bind_addr: &str,
 ) -> Result<LanDropSessionInfo, String> {
     stop_inner();
 
@@ -1274,7 +1310,7 @@ fn start_session(
             }
         }
     };
-    let listener = TcpListener::bind("0.0.0.0:0")
+    let listener = TcpListener::bind(bind_addr)
         .map_err(|e| format!("Failed to bind LAN Drop server: {e}"))?;
     listener
         .set_nonblocking(true)
@@ -1302,6 +1338,8 @@ fn start_session(
     let stop = Arc::new(AtomicBool::new(false));
     let connected = Arc::new(AtomicBool::new(false));
     let expires_at = Instant::now() + Duration::from_secs(SESSION_TTL_SECS);
+    let hard_expires_at = Instant::now() + Duration::from_secs(1800);
+    let active_conns = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let stop_thread = stop.clone();
     let connected_thread = connected.clone();
     let token_thread = token.clone();
@@ -1311,21 +1349,37 @@ fn start_session(
     let join_handle = std::thread::Builder::new()
         .name("zenith-lan-drop".to_string())
         .spawn(move || {
+            struct ConnGuard(Arc<std::sync::atomic::AtomicUsize>);
+            impl Drop for ConnGuard {
+                fn drop(&mut self) {
+                    self.0.fetch_sub(1, Ordering::Relaxed);
+                }
+            }
             loop {
                 if stop_thread.load(Ordering::Acquire) {
                     break;
                 }
-                if !connected_thread.load(Ordering::Acquire) && Instant::now() >= expires_at {
+                let now = Instant::now();
+                if now >= hard_expires_at
+                    || (!connected_thread.load(Ordering::Acquire) && now >= expires_at)
+                {
                     break;
                 }
                 match listener.accept() {
                     Ok((stream, _addr)) => {
+                        if active_conns.load(Ordering::Relaxed) >= 16 {
+                            drop(stream);
+                            continue;
+                        }
+                        active_conns.fetch_add(1, Ordering::Relaxed);
+                        let guard = ConnGuard(Arc::clone(&active_conns));
                         let t = token_thread.clone();
                         let e = entries_thread.clone();
                         let l = lang.clone();
                         let a = app_thread.clone();
                         let c = connected_thread.clone();
                         std::thread::spawn(move || {
+                            let _guard = guard;
                             handle_client(stream, &t, &e, &l, Some(&a), Some(&c));
                         });
                     }

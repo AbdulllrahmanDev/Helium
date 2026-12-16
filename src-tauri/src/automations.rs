@@ -1,546 +1,154 @@
-use reqwest::Client;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use std::io::{Read, Write};
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::translator::config::TranslatorConfig;
-use crate::translator::engine::{run_chat_completion, ChatTurnMessage};
-
-const MAX_RUNS: usize = 50;
-
-static STORE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-static WORKER_STARTED: AtomicBool = AtomicBool::new(false);
-static CALLBACK_RUNNING: AtomicBool = AtomicBool::new(false);
-static LOCAL_N8N_PROC: OnceLock<Mutex<Option<std::process::Child>>> = OnceLock::new();
-
-fn store_mutex() -> &'static Mutex<()> {
-    STORE_LOCK.get_or_init(|| Mutex::new(()))
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AutomationTrigger {
+    Manual,
+    AppFocused { exe: String },
+    AppClosed { exe: String },
+    Daily {
+        time_hhmm: String,
+        #[serde(default)]
+        weekdays: Vec<u8>,
+    },
+    Startup,
+    Interval { every_minutes: u32 },
+    PowerPlugged,
+    PowerUnplugged,
+    Idle { minutes: u32 },
+    PomodoroStart,
+    PomodoroComplete,
+    LowBattery,
+    PrayerTime,
 }
 
-pub fn now_ms() -> i64 {
+impl AutomationTrigger {
+    pub fn kind_label(&self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::AppFocused { .. } => "app_focused",
+            Self::AppClosed { .. } => "app_closed",
+            Self::Daily { .. } => "daily",
+            Self::Startup => "startup",
+            Self::Interval { .. } => "interval",
+            Self::PowerPlugged => "power_plugged",
+            Self::PowerUnplugged => "power_unplugged",
+            Self::Idle { .. } => "idle",
+            Self::PomodoroStart => "pomodoro_start",
+            Self::PomodoroComplete => "pomodoro_complete",
+            Self::LowBattery => "low_battery",
+            Self::PrayerTime => "prayer_time",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AutomationAction {
+    SetVolume { percent: u32 },
+    SetBrightness { percent: u32 },
+    SetNightLight { percent: u32 },
+    SetKeepAwake { enabled: bool },
+    SetDnd { enabled: bool },
+    NotifyNotch { title: String, message: String },
+    OpenUrl { url: String },
+    WebhookPost { url: String },
+    LaunchApp {
+        path: String,
+        #[serde(default)]
+        name: String,
+    },
+    OpenFolder { path: String },
+    MediaPlayPause,
+    ClearClipboard,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalAutomationRule {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    #[serde(default = "default_cooldown")]
+    pub cooldown_secs: u64,
+    pub trigger: AutomationTrigger,
+    pub actions: Vec<AutomationAction>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub last_run_at: Option<i64>,
+    pub last_run_status: Option<String>,
+    pub last_run_summary: Option<String>,
+}
+
+fn default_cooldown() -> u64 {
+    30
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutomationRunLog {
+    pub id: String,
+    pub rule_id: String,
+    pub rule_name: String,
+    pub trigger: String,
+    pub status: String,
+    pub summary: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AutomationsStore {
+    #[serde(default)]
+    pub rules: Vec<LocalAutomationRule>,
+    #[serde(default)]
+    pub runs: Vec<AutomationRunLog>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AutomationsSnapshot {
+    pub rules: Vec<LocalAutomationRule>,
+    pub runs: Vec<AutomationRunLog>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpsertRuleInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub enabled: Option<bool>,
+    pub cooldown_secs: Option<u64>,
+    pub trigger: AutomationTrigger,
+    pub actions: Vec<AutomationAction>,
+}
+
+static STORE_MUTEX: OnceLock<Mutex<()>> = OnceLock::new();
+static WORKER_STARTED: AtomicBool = AtomicBool::new(false);
+static ID_COUNTER: AtomicU64 = AtomicU64::new(1);
+static LAST_FG_EXE: OnceLock<Mutex<String>> = OnceLock::new();
+
+fn store_mutex() -> &'static Mutex<()> {
+    STORE_MUTEX.get_or_init(|| Mutex::new(()))
+}
+
+fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
 
+fn local_hhmm_and_weekday() -> (String, u8) {
+    let st = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    (format!("{:02}:{:02}", st.wHour, st.wMinute), st.wDayOfWeek as u8)
+}
+
 fn next_id(prefix: &str) -> String {
-    static SEQ: AtomicU64 = AtomicU64::new(1);
-    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let n = ID_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("{prefix}_{}_{n}", now_ms())
-}
-
-fn generate_random_hex(seed: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(seed.as_bytes());
-    hasher.update(now_ms().to_le_bytes());
-    let pid = std::process::id();
-    hasher.update(pid.to_le_bytes());
-    let digest = hasher.finalize();
-    digest.iter().take(16).map(|b| format!("{b:02x}")).collect()
-}
-
-fn generate_pairing_code() -> String {
-    let hex = generate_random_hex("pair");
-    let chars: String = hex.chars().take(6).collect::<String>().to_uppercase();
-    format!("ZN-{chars}")
-}
-
-fn http_client(timeout_secs: u64) -> Result<Client, String> {
-    Client::builder()
-        .timeout(Duration::from_secs(timeout_secs))
-        .user_agent("Zenith/1.5")
-        .build()
-        .map_err(|e| format!("Failed to build HTTP client: {e}"))
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct N8nConnectionConfig {
-    #[serde(default)]
-    pub base_url: String,
-    #[serde(default)]
-    pub api_key: String,
-    #[serde(default)]
-    pub default_webhook_url: String,
-    #[serde(default)]
-    pub webhook_auth_header: String,
-    #[serde(default)]
-    pub webhook_auth_value: String,
-    #[serde(default = "default_true")]
-    pub callback_enabled: bool,
-    #[serde(default = "default_callback_port")]
-    pub callback_port: u16,
-    #[serde(default)]
-    pub callback_secret: String,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-fn default_callback_port() -> u16 {
-    18456
-}
-
-impl Default for N8nConnectionConfig {
-    fn default() -> Self {
-        Self {
-            base_url: "http://127.0.0.1:5678".to_string(),
-            api_key: String::new(),
-            default_webhook_url: String::new(),
-            webhook_auth_header: String::new(),
-            webhook_auth_value: String::new(),
-            callback_enabled: true,
-            callback_port: 18456,
-            callback_secret: String::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TelegramConfig {
-    #[serde(default)]
-    pub enabled: bool,
-    /// "relay" | "custom"
-    #[serde(default = "default_tg_mode")]
-    pub mode: String,
-    #[serde(default)]
-    pub relay_url: String,
-    #[serde(default)]
-    pub relay_bot_username: String,
-    #[serde(default)]
-    pub bot_token: String,
-    #[serde(default = "default_inherit")]
-    pub ai_provider: String,
-    #[serde(default)]
-    pub system_prompt: String,
-    #[serde(default = "default_true")]
-    pub send_approvals: bool,
-    #[serde(default)]
-    pub device_id: String,
-    #[serde(default)]
-    pub device_secret: String,
-    #[serde(default)]
-    pub linked_chat_id: Option<i64>,
-    #[serde(default)]
-    pub linked_username: Option<String>,
-    #[serde(default)]
-    pub pairing_code: Option<String>,
-    #[serde(default)]
-    pub pairing_expires_at: Option<i64>,
-    #[serde(default)]
-    pub last_update_id: i64,
-}
-
-fn default_tg_mode() -> String {
-    "custom".to_string()
-}
-
-fn default_inherit() -> String {
-    "inherit".to_string()
-}
-
-impl Default for TelegramConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            mode: "custom".to_string(),
-            relay_url: String::new(),
-            relay_bot_username: String::new(),
-            bot_token: String::new(),
-            ai_provider: "inherit".to_string(),
-            system_prompt: String::new(),
-            send_approvals: true,
-            device_id: String::new(),
-            device_secret: String::new(),
-            linked_chat_id: None,
-            linked_username: None,
-            pairing_code: None,
-            pairing_expires_at: None,
-            last_update_id: 0,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationSchedule {
-    /// "manual" | "interval" | "daily" | "weekly" | "once"
-    #[serde(default = "default_manual")]
-    pub kind: String,
-    #[serde(default = "default_interval")]
-    pub interval_minutes: u32,
-    #[serde(default = "default_time_hhmm")]
-    pub time_hhmm: String,
-    #[serde(default)]
-    pub weekdays: Vec<u8>,
-    #[serde(default)]
-    pub once_date: Option<String>,
-}
-
-fn default_manual() -> String {
-    "manual".to_string()
-}
-fn default_interval() -> u32 {
-    60
-}
-fn default_time_hhmm() -> String {
-    "09:00".to_string()
-}
-
-impl Default for AutomationSchedule {
-    fn default() -> Self {
-        Self {
-            kind: "manual".to_string(),
-            interval_minutes: 60,
-            time_hhmm: "09:00".to_string(),
-            weekdays: vec![1, 2, 3, 4, 5],
-            once_date: None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationTask {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default = "default_true")]
-    pub enabled: bool,
-    pub prompt: String,
-    #[serde(default)]
-    pub system_prompt: String,
-    #[serde(default = "default_inherit")]
-    pub ai_provider: String,
-    /// "text" | "email_json" | "json"
-    #[serde(default = "default_text_fmt")]
-    pub output_format: String,
-    #[serde(default)]
-    pub webhook_url: String,
-    #[serde(default = "default_post")]
-    pub webhook_method: String,
-    #[serde(default)]
-    pub default_recipient: String,
-    #[serde(default)]
-    pub extra_payload_json: String,
-    #[serde(default)]
-    pub schedule: AutomationSchedule,
-    /// "auto" | "approve"
-    #[serde(default = "default_approve")]
-    pub approval_mode: String,
-    #[serde(default = "default_true")]
-    pub notify_in_notch: bool,
-    pub created_at: i64,
-    pub updated_at: i64,
-    #[serde(default)]
-    pub last_run_at: Option<i64>,
-    #[serde(default)]
-    pub last_run_status: Option<String>,
-    #[serde(default)]
-    pub last_run_summary: Option<String>,
-    #[serde(default)]
-    pub last_fired_minute_key: Option<String>,
-}
-
-fn default_text_fmt() -> String {
-    "text".to_string()
-}
-fn default_post() -> String {
-    "POST".to_string()
-}
-fn default_approve() -> String {
-    "approve".to_string()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationRun {
-    pub id: String,
-    pub task_id: String,
-    pub task_name: String,
-    /// "schedule" | "manual" | "ai_chat" | "telegram" | "n8n_callback"
-    pub trigger: String,
-    /// "running" | "pending_approval" | "success" | "error" | "rejected"
-    pub status: String,
-    pub created_at: i64,
-    #[serde(default)]
-    pub finished_at: Option<i64>,
-    #[serde(default)]
-    pub ai_output: String,
-    #[serde(default)]
-    pub email_to: Option<String>,
-    #[serde(default)]
-    pub email_subject: Option<String>,
-    #[serde(default)]
-    pub email_body: Option<String>,
-    #[serde(default)]
-    pub webhook_url: Option<String>,
-    #[serde(default)]
-    pub webhook_status: Option<u16>,
-    #[serde(default)]
-    pub webhook_response: Option<String>,
-    #[serde(default)]
-    pub error: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct AutomationsStore {
-    #[serde(default)]
-    pub n8n: N8nConnectionConfig,
-    #[serde(default)]
-    pub telegram: TelegramConfig,
-    #[serde(default)]
-    pub tasks: Vec<AutomationTask>,
-    #[serde(default)]
-    pub runs: Vec<AutomationRun>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationsSnapshot {
-    pub n8n: N8nConnectionConfig,
-    pub telegram: TelegramConfig,
-    pub tasks: Vec<AutomationTask>,
-    pub runs: Vec<AutomationRun>,
-    pub callback_running: bool,
-    pub callback_url: String,
-    pub telegram_connected: bool,
-    pub telegram_last_error: Option<String>,
-    pub pending_approvals_count: usize,
-    pub local_n8n_running: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AutomationNotchAlert {
-    pub run_id: String,
-    pub task_name: String,
-    pub status: String,
-    pub summary: String,
-    pub requires_approval: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LocalWallTime {
-    pub year: u16,
-    pub month: u16,
-    pub day: u16,
-    /// 0 = Sunday .. 6 = Saturday (matches Win32 SYSTEMTIME::wDayOfWeek)
-    pub weekday: u8,
-    pub hour: u8,
-    pub minute: u8,
-}
-
-impl LocalWallTime {
-    pub fn now() -> Self {
-        use windows::Win32::System::SystemInformation::GetLocalTime;
-        let st = unsafe { GetLocalTime() };
-        Self {
-            year: st.wYear,
-            month: st.wMonth,
-            day: st.wDay,
-            weekday: st.wDayOfWeek as u8,
-            hour: st.wHour as u8,
-            minute: st.wMinute as u8,
-        }
-    }
-
-    pub fn minute_key(&self) -> String {
-        format!(
-            "{:04}-{:02}-{:02} {:02}:{:02}",
-            self.year, self.month, self.day, self.hour, self.minute
-        )
-    }
-
-    pub fn date_key(&self) -> String {
-        format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
-    }
-}
-
-fn parse_hhmm(s: &str) -> Option<(u8, u8)> {
-    let mut parts = s.trim().split(':');
-    let h = parts.next()?.parse::<u8>().ok()?;
-    let m = parts.next()?.parse::<u8>().ok()?;
-    if h < 24 && m < 60 {
-        Some((h, m))
-    } else {
-        None
-    }
-}
-
-pub fn is_task_due(task: &AutomationTask, now: LocalWallTime, now_ms_val: i64) -> bool {
-    if !task.enabled {
-        return false;
-    }
-    let mkey = now.minute_key();
-    if task.last_fired_minute_key.as_deref() == Some(mkey.as_str()) {
-        return false;
-    }
-    match task.schedule.kind.as_str() {
-        "manual" => false,
-        "interval" => {
-            let mins = task.schedule.interval_minutes.max(1) as i64;
-            match task.last_run_at {
-                None => true,
-                Some(last) => now_ms_val.saturating_sub(last) >= mins * 60_000,
-            }
-        }
-        "daily" => {
-            if let Some((h, m)) = parse_hhmm(&task.schedule.time_hhmm) {
-                now.hour == h && now.minute == m
-            } else {
-                false
-            }
-        }
-        "weekly" => {
-            if !task.schedule.weekdays.contains(&now.weekday) {
-                return false;
-            }
-            if let Some((h, m)) = parse_hhmm(&task.schedule.time_hhmm) {
-                now.hour == h && now.minute == m
-            } else {
-                false
-            }
-        }
-        "once" => {
-            let Some(ref target_date) = task.schedule.once_date else {
-                return false;
-            };
-            if target_date.trim() != now.date_key() {
-                return false;
-            }
-            if let Some((h, m)) = parse_hhmm(&task.schedule.time_hhmm) {
-                now.hour == h && now.minute == m
-            } else {
-                false
-            }
-        }
-        _ => false,
-    }
-}
-
-pub fn extract_email_fields(
-    raw: &str,
-    default_recipient: &str,
-) -> (Option<String>, Option<String>, Option<String>) {
-    let trimmed = raw.trim();
-    let candidate = if trimmed.starts_with("```") {
-        trimmed
-            .lines()
-            .skip(1)
-            .take_while(|l| !l.trim_start().starts_with("```"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    } else if let (Some(start), Some(end)) = (trimmed.find('{'), trimmed.rfind('}')) {
-        if end > start {
-            trimmed[start..=end].to_string()
-        } else {
-            trimmed.to_string()
-        }
-    } else {
-        trimmed.to_string()
-    };
-
-    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&candidate) {
-        let to = val
-            .get("to")
-            .and_then(|v| v.as_str())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                let d = default_recipient.trim();
-                if d.is_empty() { None } else { Some(d.to_string()) }
-            });
-        let subject = val
-            .get("subject")
-            .and_then(|v| v.as_str())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        let body = val
-            .get("body")
-            .and_then(|v| v.as_str())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        if subject.is_some() || body.is_some() {
-            return (to, subject, body);
-        }
-    }
-
-    let to = {
-        let d = default_recipient.trim();
-        if d.is_empty() { None } else { Some(d.to_string()) }
-    };
-    (to, None, Some(trimmed.to_string()))
-}
-
-pub fn build_n8n_starter_template(callback_url: &str, callback_secret: &str) -> String {
-    let tpl = serde_json::json!({
-        "name": "Zenith AI -> Email & Callback Starter",
-        "nodes": [
-            {
-                "parameters": {
-                    "httpMethod": "POST",
-                    "path": "zenith-automation",
-                    "responseMode": "onReceived",
-                    "options": {}
-                },
-                "id": "zenith-webhook-trigger",
-                "name": "Zenith Webhook",
-                "type": "n8n-nodes-base.webhook",
-                "typeVersion": 2,
-                "position": [240, 300]
-            },
-            {
-                "parameters": {
-                    "fromEmail": "me@example.com",
-                    "toEmail": "={{ $json.body.email.to }}",
-                    "subject": "={{ $json.body.email.subject || $json.body.task_name }}",
-                    "text": "={{ $json.body.email.body || $json.body.ai_output }}"
-                },
-                "id": "zenith-send-email",
-                "name": "Send Email (Configure SMTP/Gmail)",
-                "type": "n8n-nodes-base.emailSend",
-                "typeVersion": 2.1,
-                "position": [500, 300]
-            },
-            {
-                "parameters": {
-                    "method": "POST",
-                    "url": callback_url,
-                    "sendHeaders": true,
-                    "headerParameters": {
-                        "parameters": [
-                            {
-                                "name": "X-Zenith-Token",
-                                "value": callback_secret
-                            }
-                        ]
-                    },
-                    "sendBody": true,
-                    "specifyBody": "json",
-                    "jsonBody": "={{ { \"title\": \"n8n Completed\", \"message\": \"Workflow finished for \" + ($('Zenith Webhook').item.json.body.task_name || 'task'), \"status\": \"success\" } }}"
-                },
-                "id": "zenith-callback",
-                "name": "Notify Zenith Notch",
-                "type": "n8n-nodes-base.httpRequest",
-                "typeVersion": 4.2,
-                "position": [760, 300]
-            }
-        ],
-        "connections": {
-            "Zenith Webhook": {
-                "main": [[{ "node": "Send Email (Configure SMTP/Gmail)", "type": "main", "index": 0 }]]
-            },
-            "Send Email (Configure SMTP/Gmail)": {
-                "main": [[{ "node": "Notify Zenith Notch", "type": "main", "index": 0 }]]
-            }
-        },
-        "active": false
-    });
-    serde_json::to_string_pretty(&tpl).unwrap_or_else(|_| "{}".to_string())
 }
 
 fn store_path(app: &AppHandle) -> PathBuf {
@@ -548,34 +156,16 @@ fn store_path(app: &AppHandle) -> PathBuf {
         .path()
         .app_config_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("zenith"));
-    dir.join("automations.json")
+    dir.join("local_automations.json")
 }
 
 pub fn load_store(app: &AppHandle) -> AutomationsStore {
     let _g = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
     let path = store_path(app);
-    let mut store: AutomationsStore = std::fs::read_to_string(&path)
+    std::fs::read_to_string(&path)
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
-
-    let mut changed = false;
-    if store.n8n.callback_secret.trim().is_empty() {
-        store.n8n.callback_secret = generate_random_hex("cb");
-        changed = true;
-    }
-    if store.telegram.device_id.trim().is_empty() {
-        store.telegram.device_id = format!("dev_{}", generate_random_hex("dev"));
-        changed = true;
-    }
-    if store.telegram.device_secret.trim().is_empty() {
-        store.telegram.device_secret = generate_random_hex("sec");
-        changed = true;
-    }
-    if changed {
-        let _ = write_store_unlocked(&path, &store);
-    }
-    store
+        .unwrap_or_default()
 }
 
 fn write_store_unlocked(path: &PathBuf, store: &AutomationsStore) -> Result<(), String> {
@@ -584,7 +174,9 @@ fn write_store_unlocked(path: &PathBuf, store: &AutomationsStore) -> Result<(), 
     }
     let json = serde_json::to_string_pretty(store)
         .map_err(|e| format!("Failed to serialize automations store: {e}"))?;
-    std::fs::write(path, json).map_err(|e| format!("Failed to write automations store: {e}"))
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(|e| format!("Failed to write temp automations store: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("Failed to replace automations store: {e}"))
 }
 
 pub fn mutate_store<R>(
@@ -597,599 +189,525 @@ pub fn mutate_store<R>(
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
         .unwrap_or_default();
-    if store.n8n.callback_secret.trim().is_empty() {
-        store.n8n.callback_secret = generate_random_hex("cb");
-    }
-    if store.telegram.device_id.trim().is_empty() {
-        store.telegram.device_id = format!("dev_{}", generate_random_hex("dev"));
-    }
-    if store.telegram.device_secret.trim().is_empty() {
-        store.telegram.device_secret = generate_random_hex("sec");
-    }
     let res = f(&mut store);
-    if store.runs.len() > MAX_RUNS {
-        store.runs.truncate(MAX_RUNS);
+    if store.runs.len() > 40 {
+        store.runs.truncate(40);
     }
     write_store_unlocked(&path, &store)?;
     Ok((res, store))
 }
 
-pub fn build_snapshot(store: &AutomationsStore) -> AutomationsSnapshot {
-    let callback_url = format!(
-        "http://127.0.0.1:{}/webhook/zenith",
-        store.n8n.callback_port
-    );
-    let pending_approvals_count = store
-        .runs
-        .iter()
-        .filter(|r| r.status == "pending_approval")
-        .count();
-    let (telegram_connected, telegram_last_error) = crate::telegram_bot::status_snapshot();
+fn build_snapshot(store: &AutomationsStore) -> AutomationsSnapshot {
     AutomationsSnapshot {
-        n8n: store.n8n.clone(),
-        telegram: store.telegram.clone(),
-        tasks: store.tasks.clone(),
+        rules: store.rules.clone(),
         runs: store.runs.clone(),
-        callback_running: CALLBACK_RUNNING.load(Ordering::Relaxed),
-        callback_url,
-        telegram_connected,
-        telegram_last_error,
-        pending_approvals_count,
-        local_n8n_running: is_local_n8n_running(),
     }
 }
 
-pub fn is_local_n8n_running() -> bool {
-    let lock = LOCAL_N8N_PROC.get_or_init(|| Mutex::new(None));
-    if let Ok(mut guard) = lock.lock() {
-        if let Some(child) = guard.as_mut() {
-            if child.try_wait().ok().flatten().is_none() {
-                return true;
-            }
-            *guard = None;
-        }
-    }
-    if let Ok(addr) = "127.0.0.1:5678".parse() {
-        return std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok();
-    }
-    false
+fn emit_snapshot(app: &AppHandle, store: &AutomationsStore) {
+    let _ = app.emit("automations-updated", build_snapshot(store));
 }
 
-pub fn shutdown_local_n8n() {
-    use std::os::windows::process::CommandExt;
-    let lock = LOCAL_N8N_PROC.get_or_init(|| Mutex::new(None));
-    if let Ok(mut guard) = lock.lock() {
-        if let Some(mut child) = guard.take() {
-            let pid = child.id();
-            let _ = std::process::Command::new("taskkill")
-                .args(["/PID", &pid.to_string(), "/T", "/F"])
-                .creation_flags(crate::utils::CREATE_NO_WINDOW)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-            let _ = child.kill();
-        }
+pub fn is_valid_open_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.starts_with("https://") && trimmed.len() > 8
+}
+
+pub fn is_valid_webhook_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.starts_with("https://")
+        || trimmed.starts_with("http://127.0.0.1")
+        || trimmed.starts_with("http://localhost")
+}
+
+pub fn is_valid_launch_app_syntax(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c == '\0' || c == '\r' || c == '\n') {
+        return false;
+    }
+    if trimmed.starts_with("\\\\") || trimmed.starts_with("//") {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("shell:appsfolder\\") {
+        return !rest.trim().is_empty();
+    }
+    lower.ends_with(".exe") || lower.ends_with(".lnk") || lower.ends_with(".appref-ms")
+}
+
+pub fn is_valid_launch_app_path(raw: &str) -> bool {
+    if !is_valid_launch_app_syntax(raw) {
+        return false;
+    }
+    let trimmed = raw.trim();
+    if trimmed.to_ascii_lowercase().starts_with("shell:appsfolder\\") {
+        return true;
+    }
+    std::path::Path::new(trimmed).is_file()
+}
+
+pub fn is_valid_folder_path(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c == '\0' || c == '\r' || c == '\n') {
+        return false;
+    }
+    if trimmed.starts_with("\\\\") || trimmed.starts_with("//") {
+        return false;
+    }
+    std::path::Path::new(trimmed).is_dir()
+}
+
+pub fn is_interval_due(every_minutes: u32, last_run_at: Option<i64>, started_at: i64, now: i64) -> bool {
+    let clamped = every_minutes.clamp(5, 480);
+    let period_ms = (clamped as i64) * 60_000;
+    let ref_ms = last_run_at.unwrap_or(started_at);
+    now.saturating_sub(ref_ms) >= period_ms
+}
+
+pub fn is_idle_due(idle_secs: u64, threshold_minutes: u32, already_fired: bool) -> bool {
+    let clamped = threshold_minutes.clamp(1, 240);
+    !already_fired && idle_secs >= (clamped as u64) * 60
+}
+
+pub fn power_transition_event(prev_ac: Option<u8>, curr_ac: u8) -> Option<&'static str> {
+    match (prev_ac, curr_ac) {
+        (Some(0), 1) => Some("power_plugged"),
+        (Some(1), 0) => Some("power_unplugged"),
+        _ => None,
     }
 }
 
-pub fn emit_snapshot(app: &AppHandle, store: &AutomationsStore) {
-    let snap = build_snapshot(store);
-    let _ = app.emit("automations-updated", snap);
-}
-
-fn emit_notch_alert(app: &AppHandle, run: &AutomationRun) {
-    let summary = run
-        .email_subject
-        .as_deref()
-        .or_else(|| {
-            let s = run.ai_output.trim();
-            if s.is_empty() { None } else { Some(s) }
-        })
-        .or(run.error.as_deref())
-        .unwrap_or("Automation completed")
-        .chars()
-        .take(160)
-        .collect::<String>();
-    let _ = app.emit(
-        "automation-notch-alert",
-        AutomationNotchAlert {
-            run_id: run.id.clone(),
-            task_name: run.task_name.clone(),
-            status: run.status.clone(),
-            summary,
-            requires_approval: run.status == "pending_approval",
-        },
-    );
-}
-
-async fn dispatch_webhook(
-    n8n: &N8nConnectionConfig,
-    url: &str,
-    method: &str,
-    payload: serde_json::Value,
-) -> Result<(u16, String), String> {
-    let target = url.trim();
-    if target.is_empty() {
-        return Err("Webhook URL is empty".to_string());
-    }
-    let client = http_client(30)?;
-    let mut req = match method.trim().to_uppercase().as_str() {
-        "GET" => client.get(target),
-        "PUT" => client.put(target).json(&payload),
-        _ => client.post(target).json(&payload),
-    };
-    if !n8n.webhook_auth_header.trim().is_empty() && !n8n.webhook_auth_value.trim().is_empty() {
-        req = req.header(n8n.webhook_auth_header.trim(), n8n.webhook_auth_value.trim());
-    }
-    let resp = req
-        .send()
-        .await
-        .map_err(|e| format!("Webhook request failed: {e}"))?;
-    let status = resp.status().as_u16();
-    let body = resp.text().await.unwrap_or_default();
-    let clipped: String = body.chars().take(600).collect();
-    if status >= 400 {
-        Err(format!("HTTP {status}: {clipped}"))
+fn read_power_status() -> Option<(u8, u8)> {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut status).is_ok() } {
+        Some((status.ACLineStatus, status.BatteryLifePercent))
     } else {
-        Ok((status, clipped))
-    }
-}
-
-pub async fn execute_task(app: AppHandle, task_id: String, trigger: String) -> Result<AutomationRun, String> {
-    let store = load_store(&app);
-    let task = store
-        .tasks
-        .iter()
-        .find(|t| t.id == task_id)
-        .cloned()
-        .ok_or_else(|| "Automation task not found".to_string())?;
-
-    let run_id = next_id("run");
-    let created_at = now_ms();
-    let effective_webhook = if !task.webhook_url.trim().is_empty() {
-        task.webhook_url.trim().to_string()
-    } else {
-        store.n8n.default_webhook_url.trim().to_string()
-    };
-
-    let initial_run = AutomationRun {
-        id: run_id.clone(),
-        task_id: task.id.clone(),
-        task_name: task.name.clone(),
-        trigger: trigger.clone(),
-        status: "running".to_string(),
-        created_at,
-        finished_at: None,
-        ai_output: String::new(),
-        email_to: None,
-        email_subject: None,
-        email_body: None,
-        webhook_url: if effective_webhook.is_empty() {
-            None
-        } else {
-            Some(effective_webhook.clone())
-        },
-        webhook_status: None,
-        webhook_response: None,
-        error: None,
-    };
-
-    if let Ok((_, s)) = mutate_store(&app, |s| {
-        s.runs.insert(0, initial_run.clone());
-    }) {
-        emit_snapshot(&app, &s);
-    }
-
-    let base_cfg = TranslatorConfig::from_app(&app);
-    let provider_override = if task.ai_provider == "inherit" || task.ai_provider.trim().is_empty() {
         None
-    } else {
-        Some(task.ai_provider.as_str())
-    };
-
-    let mut sys_prompt = if !task.system_prompt.trim().is_empty() {
-        task.system_prompt.trim().to_string()
-    } else {
-        "You are Zenith's background AI automation assistant. Be concise, accurate, and follow the requested output format strictly.".to_string()
-    };
-    if task.output_format == "email_json" {
-        sys_prompt.push_str(
-            "\nReturn ONLY valid JSON with keys: \"to\" (string), \"subject\" (string), \"body\" (string). Do not wrap in markdown.",
-        );
     }
+}
 
-    let turns = vec![ChatTurnMessage {
-        role: "user".to_string(),
-        text: task.prompt.clone(),
-        images: Vec::new(),
-    }];
+fn read_idle_secs() -> u64 {
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut lii = LASTINPUTINFO {
+        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    if unsafe { GetLastInputInfo(&mut lii).as_bool() } {
+        let elapsed_ms = unsafe { GetTickCount() }.wrapping_sub(lii.dwTime);
+        (elapsed_ms / 1000) as u64
+    } else {
+        0
+    }
+}
 
-    let ai_res = run_chat_completion(&app, &base_cfg, provider_override, &sys_prompt, &turns, 1536).await;
+pub fn matches_app_exe(rule_exe: &str, fg_exe_lower: &str) -> bool {
+    if fg_exe_lower.is_empty() {
+        return false;
+    }
+    let norm = rule_exe
+        .trim()
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if norm.is_empty() {
+        return false;
+    }
+    let fg_stem = fg_exe_lower.strip_suffix(".exe").unwrap_or(fg_exe_lower);
+    let rule_stem = norm.strip_suffix(".exe").unwrap_or(&norm);
+    norm == fg_exe_lower || rule_stem == fg_stem
+}
 
-    let mut final_run = initial_run;
-    match ai_res {
-        Err(err) => {
-            final_run.status = "error".to_string();
-            final_run.finished_at = Some(now_ms());
-            final_run.error = Some(err.clone());
+pub fn is_cooldown_elapsed(last_run_at: Option<i64>, cooldown_secs: u64, now: i64) -> bool {
+    match last_run_at {
+        None => true,
+        Some(prev) => now.saturating_sub(prev) >= (cooldown_secs as i64) * 1000,
+    }
+}
+
+pub fn is_daily_due(
+    time_hhmm: &str,
+    weekdays: &[u8],
+    last_run_at: Option<i64>,
+    now_hhmm: &str,
+    now_weekday: u8,
+    now: i64,
+) -> bool {
+    if time_hhmm.trim() != now_hhmm {
+        return false;
+    }
+    if !weekdays.is_empty() && !weekdays.contains(&now_weekday) {
+        return false;
+    }
+    is_cooldown_elapsed(last_run_at, 65, now)
+}
+
+async fn execute_action(app: &AppHandle, rule: &LocalAutomationRule, trigger: &str, action: &AutomationAction) -> Result<String, String> {
+    match action {
+        AutomationAction::SetVolume { percent } => {
+            let clamped = (*percent).min(100);
+            crate::commands::set_volume((clamped as f32) / 100.0);
+            Ok(format!("Volume {clamped}%"))
         }
-        Ok((ai_text, _provider_used)) => {
-            final_run.ai_output = ai_text.clone();
-            if task.output_format == "email_json" {
-                let (to, subject, body) = extract_email_fields(&ai_text, &task.default_recipient);
-                final_run.email_to = to;
-                final_run.email_subject = subject;
-                final_run.email_body = body;
+        AutomationAction::SetBrightness { percent } => {
+            let clamped = (*percent).clamp(5, 100);
+            crate::commands::set_brightness(app.clone(), clamped);
+            Ok(format!("Brightness {clamped}%"))
+        }
+        AutomationAction::SetNightLight { percent } => {
+            let clamped = (*percent).min(100);
+            crate::side_huds::set_screen_warmth(app.clone(), clamped).await?;
+            Ok(format!("Night Light {clamped}%"))
+        }
+        AutomationAction::SetKeepAwake { enabled } => {
+            crate::commands::set_keep_awake_state(*enabled);
+            Ok(if *enabled { "Keep Awake On" } else { "Keep Awake Off" }.to_string())
+        }
+        AutomationAction::SetDnd { enabled } => {
+            let _ = crate::commands::save_setting(
+                app.clone(),
+                "zenith-notifications-silent".to_string(),
+                serde_json::Value::String(enabled.to_string()),
+            );
+            Ok(if *enabled { "DND On" } else { "DND Off" }.to_string())
+        }
+        AutomationAction::NotifyNotch { title, message } => {
+            let _ = app.emit(
+                "automations-notch-alert",
+                serde_json::json!({
+                    "id": next_id("alert"),
+                    "task_name": title.chars().take(120).collect::<String>(),
+                    "status": "info",
+                    "summary": message.chars().take(400).collect::<String>(),
+                }),
+            );
+            Ok("Notch Alert".to_string())
+        }
+        AutomationAction::OpenUrl { url } => {
+            if !is_valid_open_url(url) {
+                return Err("URL must start with https://".to_string());
             }
-
-            if task.approval_mode == "approve" {
-                final_run.status = "pending_approval".to_string();
-            } else if !effective_webhook.is_empty() {
-                let payload = build_webhook_payload(&task, &final_run);
-                match dispatch_webhook(&store.n8n, &effective_webhook, &task.webhook_method, payload).await {
-                    Ok((code, body)) => {
-                        final_run.status = "success".to_string();
-                        final_run.webhook_status = Some(code);
-                        final_run.webhook_response = Some(body);
-                    }
-                    Err(err) => {
-                        final_run.status = "error".to_string();
-                        final_run.error = Some(err);
-                    }
-                }
-                final_run.finished_at = Some(now_ms());
+            tauri_plugin_opener::open_url(url.trim(), None::<&str>)
+                .map_err(|e| format!("Failed to open URL: {e}"))?;
+            Ok("Opened URL".to_string())
+        }
+        AutomationAction::WebhookPost { url } => {
+            if !is_valid_webhook_url(url) {
+                return Err("Webhook URL must use HTTPS".to_string());
+            }
+            let client = Client::builder()
+                .timeout(Duration::from_secs(15))
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|e| format!("HTTP client error: {e}"))?;
+            let resp = client
+                .post(url.trim())
+                .json(&serde_json::json!({
+                    "rule_id": rule.id,
+                    "rule_name": rule.name,
+                    "trigger": trigger,
+                    "timestamp": now_ms(),
+                }))
+                .send()
+                .await
+                .map_err(|e| format!("Webhook failed: {e}"))?;
+            let code = resp.status().as_u16();
+            if code >= 400 {
+                Err(format!("Webhook HTTP {code}"))
             } else {
-                final_run.status = "success".to_string();
-                final_run.finished_at = Some(now_ms());
+                Ok(format!("Webhook {code}"))
             }
         }
-    }
-
-    let summary_text = final_run
-        .email_subject
-        .clone()
-        .or_else(|| final_run.error.clone())
-        .unwrap_or_else(|| final_run.ai_output.chars().take(100).collect());
-
-    let (_, updated_store) = mutate_store(&app, |s| {
-        if let Some(r) = s.runs.iter_mut().find(|r| r.id == run_id) {
-            *r = final_run.clone();
+        AutomationAction::LaunchApp { path, name } => {
+            if !is_valid_launch_app_path(path) {
+                return Err("Invalid or missing app path".to_string());
+            }
+            let trimmed_path = path.trim().to_string();
+            let trimmed_name = name.trim();
+            let opt_name = (!trimmed_name.is_empty()).then(|| trimmed_name.to_string());
+            crate::commands::launch_new_instance(app.clone(), trimmed_path.clone(), opt_name).await;
+            let label = if !trimmed_name.is_empty() {
+                trimmed_name
+            } else {
+                trimmed_path.as_str()
+            };
+            Ok(format!("Launched {label}"))
         }
-        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task.id) {
-            t.last_run_at = Some(created_at);
-            t.last_run_status = Some(final_run.status.clone());
-            t.last_run_summary = Some(summary_text);
+        AutomationAction::OpenFolder { path } => {
+            if !is_valid_folder_path(path) {
+                return Err("Folder not found".to_string());
+            }
+            tauri_plugin_opener::open_path(path.trim(), None::<&str>)
+                .map_err(|e| format!("Failed to open folder: {e}"))?;
+            Ok("Opened folder".to_string())
         }
-    })?;
-
-    emit_snapshot(&app, &updated_store);
-    if task.notify_in_notch || final_run.status == "pending_approval" {
-        emit_notch_alert(&app, &final_run);
+        AutomationAction::MediaPlayPause => {
+            crate::commands::media_play_pause();
+            Ok("Media Play/Pause".to_string())
+        }
+        AutomationAction::ClearClipboard => {
+            let _ = crate::clipboard::clipboard_clear_history(app.clone());
+            Ok("Clipboard Cleared".to_string())
+        }
     }
-
-    if final_run.status == "pending_approval" && updated_store.telegram.send_approvals {
-        let app_tg = app.clone();
-        let run_tg = final_run.clone();
-        tauri::async_runtime::spawn(async move {
-            crate::telegram_bot::send_approval_to_telegram(&app_tg, &run_tg).await;
-        });
-    }
-
-    Ok(final_run)
 }
 
-fn build_webhook_payload(task: &AutomationTask, run: &AutomationRun) -> serde_json::Value {
-    let extra = serde_json::from_str::<serde_json::Value>(&task.extra_payload_json)
-        .unwrap_or_else(|_| serde_json::json!({}));
-    serde_json::json!({
-        "source": "zenith",
-        "task_id": task.id,
-        "task_name": task.name,
-        "run_id": run.id,
-        "trigger": run.trigger,
-        "ai_output": run.ai_output,
-        "email": {
-            "to": run.email_to,
-            "subject": run.email_subject,
-            "body": run.email_body,
-        },
-        "extra": extra
-    })
-}
-
-pub async fn approve_run_internal(
-    app: AppHandle,
-    run_id: String,
-    edited_to: Option<String>,
-    edited_subject: Option<String>,
-    edited_body: Option<String>,
-) -> Result<AutomationRun, String> {
+pub async fn execute_rule(app: AppHandle, rule_id: String, trigger: String) -> Result<AutomationRunLog, String> {
     let store = load_store(&app);
-    let mut run = store
-        .runs
-        .iter()
-        .find(|r| r.id == run_id)
-        .cloned()
-        .ok_or_else(|| "Run not found".to_string())?;
-    if run.status != "pending_approval" {
-        return Err("Run is not pending approval".to_string());
-    }
-    if let Some(v) = edited_to {
-        run.email_to = Some(v);
-    }
-    if let Some(v) = edited_subject {
-        run.email_subject = Some(v);
-    }
-    if let Some(v) = edited_body {
-        run.email_body = Some(v.clone());
-        if run.ai_output.is_empty() {
-            run.ai_output = v;
+    let rule = store
+        .rules
+        .into_iter()
+        .find(|r| r.id == rule_id)
+        .ok_or_else(|| "Rule not found".to_string())?;
+
+    let mut summaries = Vec::new();
+    let mut errors = Vec::new();
+    for action in &rule.actions {
+        match execute_action(&app, &rule, &trigger, action).await {
+            Ok(s) => summaries.push(s),
+            Err(e) => errors.push(e),
         }
     }
 
-    let task = store.tasks.iter().find(|t| t.id == run.task_id).cloned();
-    let webhook_url = run
-        .webhook_url
-        .clone()
-        .or_else(|| {
-            let d = store.n8n.default_webhook_url.trim();
-            if d.is_empty() { None } else { Some(d.to_string()) }
-        })
-        .unwrap_or_default();
-
-    if !webhook_url.is_empty() {
-        let dummy_task = task.unwrap_or_else(|| AutomationTask {
-            id: run.task_id.clone(),
-            name: run.task_name.clone(),
-            description: String::new(),
-            enabled: true,
-            prompt: String::new(),
-            system_prompt: String::new(),
-            ai_provider: "inherit".to_string(),
-            output_format: "email_json".to_string(),
-            webhook_url: webhook_url.clone(),
-            webhook_method: "POST".to_string(),
-            default_recipient: String::new(),
-            extra_payload_json: String::new(),
-            schedule: AutomationSchedule::default(),
-            approval_mode: "approve".to_string(),
-            notify_in_notch: true,
-            created_at: run.created_at,
-            updated_at: run.created_at,
-            last_run_at: None,
-            last_run_status: None,
-            last_run_summary: None,
-            last_fired_minute_key: None,
-        });
-        let payload = build_webhook_payload(&dummy_task, &run);
-        match dispatch_webhook(&store.n8n, &webhook_url, &dummy_task.webhook_method, payload).await {
-            Ok((code, body)) => {
-                run.status = "success".to_string();
-                run.webhook_status = Some(code);
-                run.webhook_response = Some(body);
-            }
-            Err(err) => {
-                run.status = "error".to_string();
-                run.error = Some(err);
-            }
+    let status = if errors.is_empty() { "success" } else { "error" }.to_string();
+    let summary = if errors.is_empty() {
+        if summaries.is_empty() {
+            "Done".to_string()
+        } else {
+            summaries.join(", ")
         }
     } else {
-        run.status = "success".to_string();
-    }
-    run.finished_at = Some(now_ms());
+        errors.join("; ")
+    };
 
-    let (_, updated_store) = mutate_store(&app, |s| {
-        if let Some(r) = s.runs.iter_mut().find(|r| r.id == run_id) {
-            *r = run.clone();
+    let now = now_ms();
+    let log = AutomationRunLog {
+        id: next_id("run"),
+        rule_id: rule.id.clone(),
+        rule_name: rule.name.clone(),
+        trigger,
+        status: status.clone(),
+        summary: summary.clone(),
+        created_at: now,
+    };
+
+    if let Ok((_, updated)) = mutate_store(&app, |s| {
+        if let Some(r) = s.rules.iter_mut().find(|r| r.id == rule_id) {
+            r.last_run_at = Some(now);
+            r.last_run_status = Some(status.clone());
+            r.last_run_summary = Some(summary.clone());
         }
-        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == run.task_id) {
-            t.last_run_status = Some(run.status.clone());
-        }
-    })?;
-    emit_snapshot(&app, &updated_store);
-    Ok(run)
+        s.runs.insert(0, log.clone());
+    }) {
+        emit_snapshot(&app, &updated);
+    }
+
+    Ok(log)
 }
 
-pub fn reject_run_internal(app: &AppHandle, run_id: &str) -> Result<AutomationRun, String> {
-    let (res, updated_store) = mutate_store(app, |s| {
-        let Some(r) = s.runs.iter_mut().find(|r| r.id == run_id) else {
-            return Err("Run not found".to_string());
-        };
-        r.status = "rejected".to_string();
-        r.finished_at = Some(now_ms());
-        let cloned = r.clone();
-        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == cloned.task_id) {
-            t.last_run_status = Some("rejected".to_string());
+pub fn on_foreground_app_changed(app: &AppHandle, fg_exe_lower: &str) {
+    let prev_fg = {
+        let cell = LAST_FG_EXE.get_or_init(|| Mutex::new(String::new()));
+        let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
+        let prev = guard.clone();
+        if prev == fg_exe_lower {
+            return;
         }
-        Ok(cloned)
-    })?;
-    let run = res?;
-    emit_snapshot(app, &updated_store);
-    Ok(run)
+        *guard = fg_exe_lower.to_string();
+        prev
+    };
+    if crate::utils::get_setting_str(app, "zenith-automations-enabled").as_deref() == Some("false") {
+        return;
+    }
+    let store = load_store(app);
+    let now = now_ms();
+    for rule in store.rules {
+        if !rule.enabled {
+            continue;
+        }
+        match rule.trigger {
+            AutomationTrigger::AppFocused { ref exe } => {
+                if !fg_exe_lower.is_empty()
+                    && matches_app_exe(exe, fg_exe_lower)
+                    && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+                {
+                    let app_clone = app.clone();
+                    let id = rule.id.clone();
+                    let trig = format!("app_focused:{fg_exe_lower}");
+                    tauri::async_runtime::spawn(async move {
+                        let _ = execute_rule(app_clone, id, trig).await;
+                    });
+                }
+            }
+            AutomationTrigger::AppClosed { ref exe } => {
+                if !prev_fg.is_empty()
+                    && matches_app_exe(exe, &prev_fg)
+                    && !matches_app_exe(exe, fg_exe_lower)
+                    && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+                {
+                    let app_clone = app.clone();
+                    let id = rule.id.clone();
+                    let trig = format!("app_closed:{prev_fg}");
+                    tauri::async_runtime::spawn(async move {
+                        let _ = execute_rule(app_clone, id, trig).await;
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 pub fn start_automations_worker(app: AppHandle) {
-    if WORKER_STARTED
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
+    if WORKER_STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
+    std::thread::Builder::new()
+        .name("zenith-local-automations".to_string())
+        .spawn(move || {
+            let worker_started_at = now_ms();
+            let mut last_ac_status: Option<u8> =
+                read_power_status().map(|(ac, _)| ac).filter(|&ac| ac <= 1);
+            let mut idle_fired_rules: std::collections::HashSet<String> =
+                std::collections::HashSet::new();
 
-    // 1. Scheduler loop
-    let app_sched = app.clone();
-    tauri::async_runtime::spawn(async move {
-        loop {
-            tokio::time::sleep(Duration::from_secs(20)).await;
-            if crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
-                break;
+            std::thread::sleep(Duration::from_secs(6));
+            if !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed)
+                && crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref()
+                    != Some("false")
+            {
+                let store = load_store(&app);
+                for rule in store.rules {
+                    if rule.enabled && matches!(rule.trigger, AutomationTrigger::Startup) {
+                        let app_clone = app.clone();
+                        let id = rule.id.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = execute_rule(app_clone, id, "startup".to_string()).await;
+                        });
+                    }
+                }
             }
-            let now = LocalWallTime::now();
-            let now_ms_val = now_ms();
-            let store = load_store(&app_sched);
-            let due_ids: Vec<String> = store
-                .tasks
-                .iter()
-                .filter(|t| is_task_due(t, now, now_ms_val))
-                .map(|t| t.id.clone())
-                .collect();
-            if due_ids.is_empty() {
-                continue;
-            }
-            let mkey = now.minute_key();
-            if let Ok((_, s)) = mutate_store(&app_sched, |s| {
-                for t in s.tasks.iter_mut() {
-                    if due_ids.contains(&t.id) {
-                        t.last_fired_minute_key = Some(mkey.clone());
-                        if t.schedule.kind == "once" {
-                            t.enabled = false;
+
+            while !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_secs(30));
+                if crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
+                    break;
+                }
+                if crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref()
+                    == Some("false")
+                {
+                    continue;
+                }
+                let (now_hhmm, now_wd) = local_hhmm_and_weekday();
+                let now = now_ms();
+                let power = read_power_status();
+                let idle_secs = read_idle_secs();
+                if idle_secs < 45 {
+                    idle_fired_rules.clear();
+                }
+
+                let mut power_event: Option<&'static str> = None;
+                let mut is_low_batt = false;
+                if let Some((ac, pct)) = power {
+                    if ac <= 1 {
+                        power_event = power_transition_event(last_ac_status, ac);
+                        last_ac_status = Some(ac);
+                        is_low_batt = ac == 0 && pct <= 20;
+                    }
+                }
+
+                let store = load_store(&app);
+                for rule in store.rules {
+                    if !rule.enabled {
+                        continue;
+                    }
+                    match rule.trigger {
+                        AutomationTrigger::Daily {
+                            ref time_hhmm,
+                            ref weekdays,
+                        } => {
+                            if is_daily_due(
+                                time_hhmm,
+                                weekdays,
+                                rule.last_run_at,
+                                &now_hhmm,
+                                now_wd,
+                                now,
+                            ) {
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "daily".to_string()).await;
+                                });
+                            }
                         }
+                        AutomationTrigger::Interval { every_minutes } => {
+                            if is_interval_due(every_minutes, rule.last_run_at, worker_started_at, now) {
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "interval".to_string()).await;
+                                });
+                            }
+                        }
+                        AutomationTrigger::PowerPlugged => {
+                            if power_event == Some("power_plugged")
+                                && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+                            {
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "power_plugged".to_string()).await;
+                                });
+                            }
+                        }
+                        AutomationTrigger::PowerUnplugged => {
+                            if power_event == Some("power_unplugged")
+                                && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+                            {
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "power_unplugged".to_string()).await;
+                                });
+                            }
+                        }
+                        AutomationTrigger::LowBattery => {
+                            if is_low_batt
+                                && is_cooldown_elapsed(
+                                    rule.last_run_at,
+                                    rule.cooldown_secs.max(600),
+                                    now,
+                                )
+                            {
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "low_battery".to_string()).await;
+                                });
+                            }
+                        }
+                        AutomationTrigger::Idle { minutes } => {
+                            if is_idle_due(idle_secs, minutes, idle_fired_rules.contains(&rule.id))
+                                && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+                            {
+                                idle_fired_rules.insert(rule.id.clone());
+                                let app_clone = app.clone();
+                                let id = rule.id.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    let _ = execute_rule(app_clone, id, "idle".to_string()).await;
+                                });
+                            }
+                        }
+                        _ => {}
                     }
                 }
-            }) {
-                emit_snapshot(&app_sched, &s);
             }
-            for id in due_ids {
-                let ah = app_sched.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = execute_task(ah, id, "schedule".to_string()).await;
-                });
-            }
-        }
-    });
-
-    // 2. Local callback HTTP listener for n8n -> Zenith
-    std::thread::spawn(move || {
-        let store = load_store(&app);
-        if !store.n8n.callback_enabled {
-            return;
-        }
-        let addr = format!("127.0.0.1:{}", store.n8n.callback_port);
-        let Ok(listener) = TcpListener::bind(&addr) else {
-            return;
-        };
-        let _ = listener.set_nonblocking(true);
-        CALLBACK_RUNNING.store(true, Ordering::Relaxed);
-
-        while !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
-            match listener.accept() {
-                Ok((mut stream, _)) => {
-                    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-                    let mut buf = [0u8; 16384];
-                    let n = stream.read(&mut buf).unwrap_or(0);
-                    if n > 0 {
-                        let req_str = String::from_utf8_lossy(&buf[..n]);
-                        let (status_line, resp_body) = handle_callback_http(&app, &req_str);
-                        let resp = format!(
-                            "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                            resp_body.len(),
-                            resp_body
-                        );
-                        let _ = stream.write_all(resp.as_bytes());
-                    }
-                }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(120));
-                }
-                Err(_) => {
-                    std::thread::sleep(Duration::from_millis(250));
-                }
-            }
-        }
-        CALLBACK_RUNNING.store(false, Ordering::Relaxed);
-    });
-}
-
-fn handle_callback_http(app: &AppHandle, req: &str) -> (&'static str, String) {
-    let mut lines = req.lines();
-    let first_line = lines.next().unwrap_or("");
-    let mut parts = first_line.split_whitespace();
-    let method = parts.next().unwrap_or("");
-    let path = parts.next().unwrap_or("");
-    if !path.starts_with("/webhook/zenith") {
-        return ("404 Not Found", r#"{"ok":false,"error":"not_found"}"#.to_string());
-    }
-    if method == "GET" {
-        return (
-            "200 OK",
-            r#"{"ok":true,"service":"zenith-webhook","status":"listening","hint":"Send POST with X-Zenith-Token header and JSON body"}"#.to_string(),
-        );
-    }
-    if method != "POST" {
-        return ("405 Method Not Allowed", r#"{"ok":false,"error":"method_not_allowed"}"#.to_string());
-    }
-
-    let store = load_store(app);
-    let mut header_token = String::new();
-    for line in req.lines().skip(1) {
-        if line.trim().is_empty() {
-            break;
-        }
-        if let Some((k, v)) = line.split_once(':') {
-            if k.trim().eq_ignore_ascii_case("x-zenith-token") {
-                header_token = v.trim().to_string();
-            }
-        }
-    }
-    let query_token = path
-        .split_once('?')
-        .and_then(|(_, q)| {
-            q.split('&')
-                .find_map(|kv| kv.strip_prefix("token="))
         })
-        .unwrap_or("");
-
-    if header_token != store.n8n.callback_secret && query_token != store.n8n.callback_secret {
-        return ("401 Unauthorized", r#"{"ok":false,"error":"unauthorized"}"#.to_string());
-    }
-
-    let body_str = req.split("\r\n\r\n").nth(1).or_else(|| req.split("\n\n").nth(1)).unwrap_or("{}");
-    let json_val = serde_json::from_str::<serde_json::Value>(body_str)
-        .unwrap_or_else(|_| serde_json::json!({ "message": body_str }));
-
-    let title = json_val
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("n8n Callback")
-        .to_string();
-    let message = json_val
-        .get("message")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Received callback from n8n")
-        .to_string();
-    let status = json_val
-        .get("status")
-        .and_then(|v| v.as_str())
-        .unwrap_or("success")
-        .to_string();
-
-    let run = AutomationRun {
-        id: next_id("run"),
-        task_id: "n8n_callback".to_string(),
-        task_name: title,
-        trigger: "n8n_callback".to_string(),
-        status,
-        created_at: now_ms(),
-        finished_at: Some(now_ms()),
-        ai_output: message,
-        email_to: None,
-        email_subject: None,
-        email_body: None,
-        webhook_url: None,
-        webhook_status: Some(200),
-        webhook_response: None,
-        error: None,
-    };
-    if let Ok((_, s)) = mutate_store(app, |s| {
-        s.runs.insert(0, run.clone());
-    }) {
-        emit_snapshot(app, &s);
-        emit_notch_alert(app, &run);
-    }
-    ("200 OK", r#"{"ok":true}"#.to_string())
+        .ok();
 }
-
-// ── Tauri Commands ────────────────────────────────────────────────────────────
 
 #[tauri::command]
 pub fn automations_get_snapshot(app: AppHandle) -> AutomationsSnapshot {
@@ -1198,139 +716,43 @@ pub fn automations_get_snapshot(app: AppHandle) -> AutomationsSnapshot {
 }
 
 #[tauri::command]
-pub fn automations_save_n8n_config(
+pub fn automations_upsert_rule(
     app: AppHandle,
-    config: N8nConnectionConfig,
+    input: UpsertRuleInput,
 ) -> Result<AutomationsSnapshot, String> {
-    let (_, store) = mutate_store(&app, |s| {
-        let existing_secret = s.n8n.callback_secret.clone();
-        s.n8n = config;
-        if s.n8n.callback_secret.trim().is_empty() {
-            s.n8n.callback_secret = existing_secret;
-        }
-    })?;
-    emit_snapshot(&app, &store);
-    Ok(build_snapshot(&store))
-}
-
-#[tauri::command]
-pub fn automations_save_telegram_config(
-    app: AppHandle,
-    config: TelegramConfig,
-) -> Result<AutomationsSnapshot, String> {
-    let (_, store) = mutate_store(&app, |s| {
-        let dev_id = s.telegram.device_id.clone();
-        let dev_sec = s.telegram.device_secret.clone();
-        let linked_chat = s.telegram.linked_chat_id;
-        let linked_user = s.telegram.linked_username.clone();
-        let last_uid = s.telegram.last_update_id;
-        s.telegram = config;
-        if s.telegram.device_id.trim().is_empty() {
-            s.telegram.device_id = dev_id;
-        }
-        if s.telegram.device_secret.trim().is_empty() {
-            s.telegram.device_secret = dev_sec;
-        }
-        if s.telegram.linked_chat_id.is_none() {
-            s.telegram.linked_chat_id = linked_chat;
-        }
-        if s.telegram.linked_username.is_none() {
-            s.telegram.linked_username = linked_user;
-        }
-        if s.telegram.last_update_id == 0 {
-            s.telegram.last_update_id = last_uid;
-        }
-    })?;
-    emit_snapshot(&app, &store);
-    Ok(build_snapshot(&store))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpsertAutomationTaskInput {
-    pub id: Option<String>,
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default = "default_true")]
-    pub enabled: bool,
-    pub prompt: String,
-    #[serde(default)]
-    pub system_prompt: String,
-    #[serde(default = "default_inherit")]
-    pub ai_provider: String,
-    #[serde(default = "default_text_fmt")]
-    pub output_format: String,
-    #[serde(default)]
-    pub webhook_url: String,
-    #[serde(default = "default_post")]
-    pub webhook_method: String,
-    #[serde(default)]
-    pub default_recipient: String,
-    #[serde(default)]
-    pub extra_payload_json: String,
-    #[serde(default)]
-    pub schedule: AutomationSchedule,
-    #[serde(default = "default_approve")]
-    pub approval_mode: String,
-    #[serde(default = "default_true")]
-    pub notify_in_notch: bool,
-}
-
-#[tauri::command]
-pub fn automations_upsert_task(
-    app: AppHandle,
-    input: UpsertAutomationTaskInput,
-) -> Result<AutomationsSnapshot, String> {
-    if input.name.trim().is_empty() {
-        return Err("Task name is required".to_string());
-    }
-    if input.prompt.trim().is_empty() {
-        return Err("AI prompt is required".to_string());
+    let name = input.name.trim().to_string();
+    if name.is_empty() {
+        return Err("Rule name is required".to_string());
     }
     let now = now_ms();
     let (_, store) = mutate_store(&app, |s| {
-        if let Some(ref id) = input.id {
-            if let Some(existing) = s.tasks.iter_mut().find(|t| &t.id == id) {
-                existing.name = input.name.trim().to_string();
-                existing.description = input.description;
-                existing.enabled = input.enabled;
-                existing.prompt = input.prompt;
-                existing.system_prompt = input.system_prompt;
-                existing.ai_provider = input.ai_provider;
-                existing.output_format = input.output_format;
-                existing.webhook_url = input.webhook_url;
-                existing.webhook_method = input.webhook_method;
-                existing.default_recipient = input.default_recipient;
-                existing.extra_payload_json = input.extra_payload_json;
-                existing.schedule = input.schedule;
-                existing.approval_mode = input.approval_mode;
-                existing.notify_in_notch = input.notify_in_notch;
-                existing.updated_at = now;
+        if let Some(ref existing_id) = input.id {
+            if let Some(rule) = s.rules.iter_mut().find(|r| &r.id == existing_id) {
+                rule.name = name;
+                if let Some(en) = input.enabled {
+                    rule.enabled = en;
+                }
+                if let Some(cd) = input.cooldown_secs {
+                    rule.cooldown_secs = cd.clamp(5, 3600);
+                }
+                rule.trigger = input.trigger;
+                rule.actions = input.actions;
+                rule.updated_at = now;
                 return;
             }
         }
-        s.tasks.push(AutomationTask {
-            id: next_id("task"),
-            name: input.name.trim().to_string(),
-            description: input.description,
-            enabled: input.enabled,
-            prompt: input.prompt,
-            system_prompt: input.system_prompt,
-            ai_provider: input.ai_provider,
-            output_format: input.output_format,
-            webhook_url: input.webhook_url,
-            webhook_method: input.webhook_method,
-            default_recipient: input.default_recipient,
-            extra_payload_json: input.extra_payload_json,
-            schedule: input.schedule,
-            approval_mode: input.approval_mode,
-            notify_in_notch: input.notify_in_notch,
+        s.rules.push(LocalAutomationRule {
+            id: next_id("rule"),
+            name,
+            enabled: input.enabled.unwrap_or(true),
+            cooldown_secs: input.cooldown_secs.unwrap_or(30).clamp(5, 3600),
+            trigger: input.trigger,
+            actions: input.actions,
             created_at: now,
             updated_at: now,
             last_run_at: None,
             last_run_status: None,
             last_run_summary: None,
-            last_fired_minute_key: None,
         });
     })?;
     emit_snapshot(&app, &store);
@@ -1338,24 +760,25 @@ pub fn automations_upsert_task(
 }
 
 #[tauri::command]
-pub fn automations_delete_task(app: AppHandle, task_id: String) -> Result<AutomationsSnapshot, String> {
+pub fn automations_delete_rule(app: AppHandle, rule_id: String) -> Result<AutomationsSnapshot, String> {
     let (_, store) = mutate_store(&app, |s| {
-        s.tasks.retain(|t| t.id != task_id);
+        s.rules.retain(|r| r.id != rule_id);
     })?;
     emit_snapshot(&app, &store);
     Ok(build_snapshot(&store))
 }
 
 #[tauri::command]
-pub fn automations_toggle_task(
+pub fn automations_toggle_rule(
     app: AppHandle,
-    task_id: String,
+    rule_id: String,
     enabled: bool,
 ) -> Result<AutomationsSnapshot, String> {
+    let now = now_ms();
     let (_, store) = mutate_store(&app, |s| {
-        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task_id) {
-            t.enabled = enabled;
-            t.updated_at = now_ms();
+        if let Some(r) = s.rules.iter_mut().find(|r| r.id == rule_id) {
+            r.enabled = enabled;
+            r.updated_at = now;
         }
     })?;
     emit_snapshot(&app, &store);
@@ -1363,105 +786,41 @@ pub fn automations_toggle_task(
 }
 
 #[tauri::command]
-pub async fn automations_run_now(app: AppHandle, task_id: String) -> Result<AutomationRun, String> {
-    execute_task(app, task_id, "manual".to_string()).await
+pub async fn automations_run_now(app: AppHandle, rule_id: String) -> Result<AutomationRunLog, String> {
+    execute_rule(app, rule_id, "manual".to_string()).await
 }
 
 #[tauri::command]
-pub async fn automations_approve_run(
-    app: AppHandle,
-    run_id: String,
-    edited_to: Option<String>,
-    edited_subject: Option<String>,
-    edited_body: Option<String>,
-) -> Result<AutomationRun, String> {
-    approve_run_internal(app, run_id, edited_to, edited_subject, edited_body).await
-}
-
-#[tauri::command]
-pub fn automations_reject_run(app: AppHandle, run_id: String) -> Result<AutomationRun, String> {
-    reject_run_internal(&app, &run_id)
+pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Result<usize, String> {
+    if crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref() == Some("false") {
+        return Ok(0);
+    }
+    let store = load_store(&app);
+    let now = now_ms();
+    let mut fired = 0usize;
+    for rule in store.rules {
+        if !rule.enabled {
+            continue;
+        }
+        if rule.trigger.kind_label() == event_kind
+            && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+        {
+            let app_clone = app.clone();
+            let id = rule.id.clone();
+            let trig = event_kind.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = execute_rule(app_clone, id, trig).await;
+            });
+            fired += 1;
+        }
+    }
+    Ok(fired)
 }
 
 #[tauri::command]
 pub fn automations_clear_runs(app: AppHandle) -> Result<AutomationsSnapshot, String> {
     let (_, store) = mutate_store(&app, |s| {
-        s.runs.retain(|r| r.status == "pending_approval");
-    })?;
-    emit_snapshot(&app, &store);
-    Ok(build_snapshot(&store))
-}
-
-#[tauri::command]
-pub async fn automations_test_n8n(app: AppHandle) -> Result<String, String> {
-    let store = load_store(&app);
-    let base = store.n8n.base_url.trim().trim_end_matches('/');
-    if base.is_empty() {
-        return Err("n8n Base URL is empty".to_string());
-    }
-    let client = http_client(12)?;
-    if !store.n8n.api_key.trim().is_empty() {
-        let url = format!("{base}/api/v1/workflows?limit=20");
-        let resp = client
-            .get(&url)
-            .header("X-N8N-API-KEY", store.n8n.api_key.trim())
-            .send()
-            .await
-            .map_err(|e| format!("Failed to reach n8n: {e}"))?;
-        let status = resp.status();
-        let body: serde_json::Value = resp.json().await.unwrap_or_default();
-        if !status.is_success() {
-            return Err(format!("n8n API returned HTTP {}", status.as_u16()));
-        }
-        let count = body
-            .get("data")
-            .and_then(|d| d.as_array())
-            .map(|a| a.len())
-            .unwrap_or(0);
-        Ok(format!("Connected to n8n API ({count} workflows found)"))
-    } else {
-        let url = format!("{base}/healthz");
-        let resp = client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| format!("Failed to reach n8n: {e}"))?;
-        if resp.status().is_success() {
-            Ok("n8n instance is reachable (/healthz OK)".to_string())
-        } else {
-            Err(format!("n8n returned HTTP {}", resp.status().as_u16()))
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn automations_test_webhook(app: AppHandle, webhook_url: String) -> Result<String, String> {
-    let store = load_store(&app);
-    let target = if webhook_url.trim().is_empty() {
-        store.n8n.default_webhook_url.clone()
-    } else {
-        webhook_url
-    };
-    let payload = serde_json::json!({
-        "source": "zenith",
-        "test": true,
-        "message": "Zenith webhook connection test"
-    });
-    let (status, _) = dispatch_webhook(&store.n8n, &target, "POST", payload).await?;
-    Ok(format!("Webhook responded with HTTP {status}"))
-}
-
-#[tauri::command]
-pub fn automations_get_n8n_template(app: AppHandle) -> String {
-    let store = load_store(&app);
-    let cb_url = format!("http://127.0.0.1:{}/webhook/zenith", store.n8n.callback_port);
-    build_n8n_starter_template(&cb_url, &store.n8n.callback_secret)
-}
-
-#[tauri::command]
-pub fn automations_regenerate_callback_secret(app: AppHandle) -> Result<AutomationsSnapshot, String> {
-    let (_, store) = mutate_store(&app, |s| {
-        s.n8n.callback_secret = generate_random_hex("cb_regen");
+        s.runs.clear();
     })?;
     emit_snapshot(&app, &store);
     Ok(build_snapshot(&store))
@@ -1473,255 +832,80 @@ pub fn automations_open_settings(app: AppHandle) {
     let _ = app.emit_to("settings", "open-settings-tab", "automations");
 }
 
-#[tauri::command]
-pub fn automations_start_local_n8n(app: AppHandle) -> Result<String, String> {
-    use std::os::windows::process::CommandExt;
-    if is_local_n8n_running() {
-        return Ok("n8n is already running on http://127.0.0.1:5678".to_string());
-    }
-    let child = std::process::Command::new("cmd")
-        .args([
-            "/C",
-            "if exist \"%APPDATA%\\npm\\n8n.cmd\" (n8n start) else (npx -y n8n)",
-        ])
-        .creation_flags(crate::utils::CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|e| format!("Failed to start local n8n: {e}"))?;
-
-    let lock = LOCAL_N8N_PROC.get_or_init(|| Mutex::new(None));
-    if let Ok(mut guard) = lock.lock() {
-        *guard = Some(child);
-    }
-    let store = load_store(&app);
-    emit_snapshot(&app, &store);
-    Ok("Starting local n8n on http://127.0.0.1:5678 (first run may take ~20s)...".to_string())
-}
-
-#[tauri::command]
-pub fn automations_stop_local_n8n(app: AppHandle) -> Result<String, String> {
-    shutdown_local_n8n();
-    let store = load_store(&app);
-    emit_snapshot(&app, &store);
-    Ok("Local n8n stopped".to_string())
-}
-
-#[derive(Debug, Serialize)]
-pub struct TelegramPairingInfo {
-    pub code: String,
-    pub bot_url: Option<String>,
-    pub expires_at: i64,
-}
-
-#[tauri::command]
-pub async fn telegram_start_pairing(app: AppHandle) -> Result<TelegramPairingInfo, String> {
-    let code = generate_pairing_code();
-    let expires_at = now_ms() + 10 * 60 * 1000;
-    let store = load_store(&app);
-
-    let bot_url = if store.telegram.mode == "relay" {
-        let relay = store.telegram.relay_url.trim().trim_end_matches('/');
-        if relay.is_empty() {
-            return Err("Relay URL is required in Official Zenith Bot mode".to_string());
-        }
-        let client = http_client(12)?;
-        let resp = client
-            .post(format!("{relay}/pair/start"))
-            .json(&serde_json::json!({
-                "code": code,
-                "device_id": store.telegram.device_id,
-                "device_secret": store.telegram.device_secret,
-            }))
-            .send()
-            .await
-            .map_err(|e| format!("Failed to reach Telegram relay: {e}"))?;
-        if !resp.status().is_success() {
-            return Err(format!("Relay returned HTTP {}", resp.status().as_u16()));
-        }
-        let uname = store.telegram.relay_bot_username.trim().trim_start_matches('@');
-        if uname.is_empty() {
-            None
-        } else {
-            Some(format!("https://t.me/{uname}?start={code}"))
-        }
-    } else {
-        let token = store.telegram.bot_token.trim();
-        if token.is_empty() {
-            return Err("Bot Token is required in Custom Bot mode".to_string());
-        }
-        let client = http_client(10)?;
-        let resp = client
-            .get(format!("https://api.telegram.org/bot{token}/getMe"))
-            .send()
-            .await
-            .map_err(|e| format!("Failed to reach Telegram API: {e}"))?;
-        let val: serde_json::Value = resp.json().await.unwrap_or_default();
-        let uname = val
-            .get("result")
-            .and_then(|r| r.get("username"))
-            .and_then(|u| u.as_str())
-            .unwrap_or("");
-        if uname.is_empty() {
-            None
-        } else {
-            Some(format!("https://t.me/{uname}?start={code}"))
-        }
-    };
-
-    let (_, updated) = mutate_store(&app, |s| {
-        s.telegram.pairing_code = Some(code.clone());
-        s.telegram.pairing_expires_at = Some(expires_at);
-    })?;
-    emit_snapshot(&app, &updated);
-
-    Ok(TelegramPairingInfo {
-        code,
-        bot_url,
-        expires_at,
-    })
-}
-
-#[tauri::command]
-pub fn telegram_unlink(app: AppHandle) -> Result<AutomationsSnapshot, String> {
-    let (_, store) = mutate_store(&app, |s| {
-        s.telegram.linked_chat_id = None;
-        s.telegram.linked_username = None;
-        s.telegram.pairing_code = None;
-        s.telegram.pairing_expires_at = None;
-    })?;
-    emit_snapshot(&app, &store);
-    Ok(build_snapshot(&store))
-}
-
-#[tauri::command]
-pub async fn telegram_send_test(app: AppHandle) -> Result<String, String> {
-    crate::telegram_bot::send_plain_message(
-        &app,
-        "✅ Zenith Desktop is connected and ready!",
-    )
-    .await?;
-    Ok("Test message sent to Telegram".to_string())
-}
-
-pub fn matching_event_task_ids(tasks: &[AutomationTask], event_kind: &str) -> Vec<String> {
-    tasks
-        .iter()
-        .filter(|task| task.enabled && task.schedule.kind == event_kind)
-        .map(|task| task.id.clone())
-        .collect()
-}
-
-pub fn fire_event_triggers(app: &AppHandle, event_kind: &str) -> usize {
-    let store = load_store(app);
-    let ids = matching_event_task_ids(&store.tasks, event_kind);
-    let count = ids.len();
-    let trigger = format!("event:{event_kind}");
-    for id in ids {
-        let app_clone = app.clone();
-        let trigger_clone = trigger.clone();
-        tauri::async_runtime::spawn(async move {
-            let _ = execute_task(app_clone, id, trigger_clone).await;
-        });
-    }
-    count
-}
-
-#[tauri::command]
-pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Result<usize, String> {
-    match event_kind.as_str() {
-        "on_pomodoro_complete" | "on_low_battery" => Ok(fire_event_triggers(&app, &event_kind)),
-        _ => Err(format!("Unsupported automation event kind: {event_kind}")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn sample_task(kind: &str) -> AutomationTask {
-        AutomationTask {
-            id: "t1".into(),
-            name: "Test".into(),
-            description: String::new(),
-            enabled: true,
-            prompt: "hi".into(),
-            system_prompt: String::new(),
-            ai_provider: "inherit".into(),
-            output_format: "text".into(),
-            webhook_url: String::new(),
-            webhook_method: "POST".into(),
-            default_recipient: String::new(),
-            extra_payload_json: String::new(),
-            schedule: AutomationSchedule {
-                kind: kind.into(),
-                interval_minutes: 30,
-                time_hhmm: "09:15".into(),
-                weekdays: vec![1, 3],
-                once_date: Some("2026-12-06".into()),
-            },
-            approval_mode: "auto".into(),
-            notify_in_notch: true,
-            created_at: 0,
-            updated_at: 0,
-            last_run_at: None,
-            last_run_status: None,
-            last_run_summary: None,
-            last_fired_minute_key: None,
-        }
+    #[test]
+    fn matches_app_exe_handles_case_and_extension() {
+        assert!(matches_app_exe("acad.exe", "acad.exe"));
+        assert!(matches_app_exe("ACAD", "acad.exe"));
+        assert!(matches_app_exe(r"C:\Program Files\App\Code.exe", "code.exe"));
+        assert!(!matches_app_exe("notepad.exe", "acad.exe"));
+        assert!(!matches_app_exe("", "acad.exe"));
     }
 
     #[test]
-    fn daily_and_weekly_due_checks_work() {
-        let now = LocalWallTime {
-            year: 2026,
-            month: 12,
-            day: 6,
-            weekday: 1,
-            hour: 9,
-            minute: 15,
-        };
-        let mut daily = sample_task("daily");
-        assert!(is_task_due(&daily, now, 100_000));
-        daily.last_fired_minute_key = Some(now.minute_key());
-        assert!(!is_task_due(&daily, now, 100_000));
-
-        let mut weekly = sample_task("weekly");
-        assert!(is_task_due(&weekly, now, 100_000));
-        weekly.schedule.weekdays = vec![2, 4];
-        assert!(!is_task_due(&weekly, now, 100_000));
+    fn cooldown_blocks_rapid_retrigger() {
+        let now = 1_000_000;
+        assert!(is_cooldown_elapsed(None, 30, now));
+        assert!(!is_cooldown_elapsed(Some(now - 10_000), 30, now));
+        assert!(is_cooldown_elapsed(Some(now - 30_000), 30, now));
     }
 
     #[test]
-    fn extracts_email_json_with_code_fences() {
-        let raw = "```json\n{\"to\":\"a@b.com\",\"subject\":\"Report\",\"body\":\"Hello\"}\n```";
-        let (to, subj, body) = extract_email_fields(raw, "fallback@b.com");
-        assert_eq!(to.as_deref(), Some("a@b.com"));
-        assert_eq!(subj.as_deref(), Some("Report"));
-        assert_eq!(body.as_deref(), Some("Hello"));
+    fn daily_due_respects_time_weekdays_and_cooldown() {
+        let now = 2_000_000;
+        assert!(is_daily_due("22:00", &[1, 3, 5], None, "22:00", 3, now));
+        assert!(!is_daily_due("22:00", &[1, 3, 5], None, "22:01", 3, now));
+        assert!(!is_daily_due("22:00", &[1, 3, 5], None, "22:00", 2, now));
+        assert!(!is_daily_due("22:00", &[], Some(now - 20_000), "22:00", 2, now));
     }
 
     #[test]
-    fn builds_valid_n8n_template_json() {
-        let tpl = build_n8n_starter_template("http://127.0.0.1:18456/webhook/zenith", "sec123");
-        let parsed: serde_json::Value = serde_json::from_str(&tpl).unwrap();
-        assert_eq!(parsed["nodes"].as_array().unwrap().len(), 3);
+    fn url_validation_blocks_dangerous_schemes() {
+        assert!(is_valid_open_url("https://example.com"));
+        assert!(!is_valid_open_url("http://example.com"));
+        assert!(!is_valid_open_url("file:///C:/Windows/System32/cmd.exe"));
+        assert!(!is_valid_open_url("javascript:alert(1)"));
+
+        assert!(is_valid_webhook_url("https://hooks.example.com/123"));
+        assert!(is_valid_webhook_url("http://127.0.0.1:8080/hook"));
+        assert!(!is_valid_webhook_url("http://evil.com/hook"));
     }
 
     #[test]
-    fn matching_event_task_ids_filters_enabled_matching_tasks() {
-        let mut t1 = sample_task("on_pomodoro_complete");
-        t1.id = "t1".into();
-        let mut t2 = sample_task("on_pomodoro_complete");
-        t2.id = "t2".into();
-        t2.enabled = false;
-        let mut t3 = sample_task("daily");
-        t3.id = "t3".into();
+    fn launch_app_syntax_blocks_unc_and_scripts() {
+        assert!(is_valid_launch_app_syntax(r"C:\Program Files\App\app.exe"));
+        assert!(is_valid_launch_app_syntax(r"C:\Users\me\Desktop\App.lnk"));
+        assert!(is_valid_launch_app_syntax(r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        assert!(!is_valid_launch_app_syntax(""));
+        assert!(!is_valid_launch_app_syntax(r"\\server\share\app.exe"));
+        assert!(!is_valid_launch_app_syntax(r"C:\temp\evil.bat"));
+        assert!(!is_valid_launch_app_syntax(r"C:\temp\evil.ps1"));
+    }
 
-        assert_eq!(
-            matching_event_task_ids(&[t1, t2, t3], "on_pomodoro_complete"),
-            vec!["t1".to_string()]
-        );
+    #[test]
+    fn interval_due_respects_period_and_clamp() {
+        let start = 1_000_000;
+        assert!(!is_interval_due(30, None, start, start + 29 * 60_000));
+        assert!(is_interval_due(30, None, start, start + 30 * 60_000));
+        assert!(!is_interval_due(1, Some(start), start, start + 4 * 60_000));
+        assert!(is_interval_due(1, Some(start), start, start + 5 * 60_000));
+    }
+
+    #[test]
+    fn idle_due_fires_once_per_stretch() {
+        assert!(!is_idle_due(299, 5, false));
+        assert!(is_idle_due(300, 5, false));
+        assert!(!is_idle_due(600, 5, true));
+    }
+
+    #[test]
+    fn power_transition_detects_edges_only() {
+        assert_eq!(power_transition_event(Some(0), 1), Some("power_plugged"));
+        assert_eq!(power_transition_event(Some(1), 0), Some("power_unplugged"));
+        assert_eq!(power_transition_event(Some(1), 1), None);
+        assert_eq!(power_transition_event(None, 1), None);
     }
 }

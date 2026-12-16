@@ -265,16 +265,30 @@ fn load_tokens(app: &AppHandle) -> GoogleTokensFile {
     let Ok(path) = tokens_path(app) else {
         return GoogleTokensFile::default();
     };
-    std::fs::read_to_string(&path)
+    let mut tokens: GoogleTokensFile = std::fs::read_to_string(&path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if let Ok(plain) = crate::dpapi::unprotect_secret(&tokens.access_token) {
+        tokens.access_token = plain;
+    }
+    if let Ok(plain) = crate::dpapi::unprotect_secret(&tokens.refresh_token) {
+        tokens.refresh_token = plain;
+    }
+    tokens
 }
 
 fn save_tokens(app: &AppHandle, tokens: &GoogleTokensFile) -> Result<(), String> {
     let _guard = tokens_mutex().lock().unwrap_or_else(|e| e.into_inner());
     let path = tokens_path(app)?;
-    write_json_atomic(&path, tokens)
+    let mut protected = tokens.clone();
+    if !protected.access_token.is_empty() {
+        protected.access_token = crate::dpapi::protect_secret(&protected.access_token)?;
+    }
+    if !protected.refresh_token.is_empty() {
+        protected.refresh_token = crate::dpapi::protect_secret(&protected.refresh_token)?;
+    }
+    write_json_atomic(&path, &protected)
 }
 
 fn build_snapshot(app: &AppHandle, store: &TasksStoreData) -> TasksSnapshot {
@@ -1109,7 +1123,7 @@ pub async fn google_start_auth(
         .map_err(|e| format!("Failed to read callback port: {}", e))?
         .port();
     let redirect_uri = format!("http://127.0.0.1:{}/callback", port);
-    let state_nonce = format!("zenith_{}", now_ms());
+    let state_nonce = format!("zenith_{}", crate::dpapi::random_hex(16));
 
     let auth_url = format!(
         "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent&state={}",

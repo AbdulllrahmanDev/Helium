@@ -59,9 +59,11 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	transition:
-		opacity 0.15s ease,
-		transform 0.15s ease;
+	transition: opacity 0.15s ease;
+}
+
+.notch-nav-btn svg {
+	transition: stroke-width 0.15s ease;
 }
 
 .notch-nav-btn:hover {
@@ -69,7 +71,21 @@
 	border: none;
 	box-shadow: none;
 	opacity: 0.85;
-	transform: scale(1.06);
+	transform: none;
+}
+
+.notch-nav-btn:active {
+	transform: none;
+}
+
+.notch-nav-btn:hover svg,
+.notch-nav-btn.active svg {
+	stroke-width: 2.3;
+}
+
+.notch-nav-btn:hover .notch-nav-ai-mark,
+.notch-nav-btn.active .notch-nav-ai-mark {
+	text-shadow: 0 0 0.45px currentColor;
 }
 
 .notch-nav-btn.active {

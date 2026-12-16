@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { isSensitiveSettingKey } from "./settingsMirror";
 
 function convertSettingValue(value: unknown): unknown {
 	if (value === "true") return true;
@@ -56,7 +57,7 @@ export function useSettingsSync(
 			(event) => {
 				const { key, value } = event.payload;
 
-				if (key === "zenith-weather-lat" || key === "zenith-weather-lon") {
+				if (key === "zenith-weather-lat" || key === "zenith-weather-lon" || isSensitiveSettingKey(key)) {
 					localStorage.removeItem(key);
 				} else if (value !== null) {
 					localStorage.setItem(key, String(value));

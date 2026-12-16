@@ -45,9 +45,26 @@ function getAlternateKey(key: string): string | null {
  * and the window reloads once, so it starts from the defaults. Resolves to
  * true when a reload was triggered.
  */
+export function isSensitiveSettingKey(key: string): boolean {
+	return (
+		key.endsWith("-api-key") ||
+		key.endsWith("-bot-token") ||
+		key.endsWith("-secret") ||
+		key.endsWith("-token")
+	);
+}
+
 export async function reloadIfMirrorWasStale(settings: Record<string, unknown> | null | undefined) {
 	if (settings) {
 		for (const [k, v] of Object.entries(settings)) {
+			if (isSensitiveSettingKey(k)) {
+				try {
+					localStorage.removeItem(k);
+					const alt = getAlternateKey(k);
+					if (alt) localStorage.removeItem(alt);
+				} catch {}
+				continue;
+			}
 			if (!LOCAL_ONLY_KEYS.has(k) && v !== null && v !== undefined) {
 				try {
 					localStorage.setItem(k, String(v));

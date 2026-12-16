@@ -37,16 +37,24 @@ pub fn persist_setting_and_emit(
         }
     }
 
-    // Broadcast so all windows sync (using the new value for both keys to avoid stale overrides)
-    let _ = app.emit(
-        "settings-changed",
-        serde_json::json!({ "key": &key, "value": &value }),
-    );
-    if let Some(ref alt) = alt_key {
+    // Sensitive keys are only emitted to the settings window (never broadcast to all windows)
+    if crate::dpapi::is_sensitive_setting_key(&key) {
+        let _ = app.emit_to(
+            "settings",
+            "settings-changed",
+            serde_json::json!({ "key": &key, "value": &value }),
+        );
+    } else {
         let _ = app.emit(
             "settings-changed",
-            serde_json::json!({ "key": alt, "value": &value }),
+            serde_json::json!({ "key": &key, "value": &value }),
         );
+        if let Some(ref alt) = alt_key {
+            let _ = app.emit(
+                "settings-changed",
+                serde_json::json!({ "key": alt, "value": &value }),
+            );
+        }
     }
 
     Ok(settings)
@@ -1098,10 +1106,18 @@ pub fn setup_settings_watcher(app: AppHandle) {
                         ) {
                             appbar_changed = true;
                         }
-                        let _ = app.emit(
-                            "settings-external-changed",
-                            serde_json::json!({ "key": key, "value": value }),
-                        );
+                        if crate::dpapi::is_sensitive_setting_key(&key) {
+                            let _ = app.emit_to(
+                                "settings",
+                                "settings-external-changed",
+                                serde_json::json!({ "key": key, "value": value }),
+                            );
+                        } else {
+                            let _ = app.emit(
+                                "settings-external-changed",
+                                serde_json::json!({ "key": key, "value": value }),
+                            );
+                        }
                     }
                     for key in removed {
                         if key == "zenith-language" || key == "bloom-language" {

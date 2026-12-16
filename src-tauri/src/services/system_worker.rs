@@ -446,6 +446,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
         let mut last_dock_hidden = false;
         let mut cached_rules_raw = String::new();
         let mut cached_rules: Vec<AppSuppressionRule> = Vec::new();
+        let mut last_fg_exe_for_auto = String::new();
         let mut last_dock_overlap: Option<bool> = None;
         let mut last_notch_overlap: Option<bool> = None;
         let mut notch_overlap_per_window: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
@@ -996,6 +997,11 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 }
                 if suppress_dock {
                     should_overlap = true;
+                }
+
+                if fg_exe_lower != last_fg_exe_for_auto {
+                    last_fg_exe_for_auto = fg_exe_lower.clone();
+                    crate::automations::on_foreground_app_changed(&handle_visibility, &fg_exe_lower);
                 }
 
                 if !fg_exe_lower.is_empty() {

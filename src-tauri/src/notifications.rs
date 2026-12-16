@@ -522,16 +522,11 @@ pub fn is_uri_scheme(value: &str) -> bool {
     let Some(colon) = trimmed.find(':') else {
         return false;
     };
-    if colon < 2 {
-        return false;
-    }
-    let scheme = &trimmed[..colon];
-    let mut chars = scheme.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    first.is_ascii_alphabetic()
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+    let scheme = trimmed[..colon].to_ascii_lowercase();
+    matches!(
+        scheme.as_str(),
+        "http" | "https" | "mailto" | "ms-settings"
+    )
 }
 
 // --- Dynamic winsqlite3.dll loader ---
@@ -1741,7 +1736,8 @@ mod tests {
     fn detects_uri_schemes_without_matching_windows_drive_paths() {
         assert!(is_uri_scheme("https://example.com"));
         assert!(is_uri_scheme("ms-settings:notifications"));
-        assert!(is_uri_scheme("tg://resolve?domain=zenith"));
+        assert!(is_uri_scheme("mailto:user@example.com"));
+        assert!(!is_uri_scheme("tg://resolve?domain=zenith"));
         assert!(!is_uri_scheme(r"C:\Program Files\App\app.exe"));
         assert!(!is_uri_scheme("plain-argument"));
     }

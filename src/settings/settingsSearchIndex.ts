@@ -152,9 +152,9 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
 	{
 		id: "auto-workflows",
 		tab: "automations",
-		titleEn: "Automations, n8n & Telegram",
-		titleAr: "الأتمتة و n8n وتيليجرام",
-		keywords: "automations n8n telegram webhook pomodoro low battery event trigger"
+		titleEn: "Local Automations & Rules",
+		titleAr: "الأتمتة المحلية والقواعد",
+		keywords: "automations rules presets pomodoro low battery night light schedule volume brightness dnd"
 	},
 	{
 		id: "ov-huds",

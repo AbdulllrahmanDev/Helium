@@ -966,13 +966,13 @@ pub async fn send_message(
 
     let auto_store = crate::automations::load_store(&app);
     let task_list_summary: Vec<String> = auto_store
-        .tasks
+        .rules
         .iter()
         .take(15)
-        .map(|t| format!("- id=\"{}\" name=\"{}\" schedule=\"{}\" enabled={}", t.id, t.name, t.schedule.kind, t.enabled))
+        .map(|r| format!("- id=\"{}\" name=\"{}\" trigger=\"{}\" enabled={}", r.id, r.name, r.trigger.kind_label(), r.enabled))
         .collect();
     system_prompt.push_str(&format!(
-        "\n\n[Zenith Automations]\nExisting tasks:\n{}\nIf the user asks to create a scheduled/recurring task or run an automation, include a fenced ```zenith-action block with valid JSON: either {{\"action\":\"create_automation\",\"name\":\"...\",\"prompt\":\"...\",\"output_format\":\"text|email_json\",\"default_recipient\":\"\",\"approval_mode\":\"approve|auto\",\"schedule\":{{\"kind\":\"daily|weekly|interval|manual\",\"time_hhmm\":\"09:00\",\"interval_minutes\":60,\"weekdays\":[1,2,3,4,5]}}}} or {{\"action\":\"run_automation\",\"task_id\":\"...\",\"task_name\":\"...\"}}.",
+        "\n\n[Zenith Automations]\nExisting rules:\n{}\nIf the user asks to run an automation rule, include a fenced ```zenith-action block with valid JSON: {{\"action\":\"run_automation\",\"rule_id\":\"...\",\"task_name\":\"...\"}}.",
         if task_list_summary.is_empty() { "(none)".to_string() } else { task_list_summary.join("\n") }
     ));
 

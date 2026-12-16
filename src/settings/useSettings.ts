@@ -4,7 +4,7 @@ import { listen, emit } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import type { UpdateCheckResult } from "../updater";
 import { useSettingsSync } from "../hooks/useSettingsSync";
-import { reloadIfMirrorWasStale } from "../hooks/settingsMirror";
+import { reloadIfMirrorWasStale, isSensitiveSettingKey } from "../hooks/settingsMirror";
 import {
 	settingsStore,
 	subscribeTauriSettingsSync,
@@ -396,21 +396,13 @@ export function useSettings() {
 		const p = localStorage.getItem("zenith-translator-provider");
 		return p === "groq" || p === "openai" || p === "custom" ? p : "gemini";
 	});
-	const [translatorApiKey, setTranslatorApiKey] = useState(
-		() => localStorage.getItem("zenith-translator-api-key") || ""
-	);
-	const [translatorGroqApiKey, setTranslatorGroqApiKey] = useState(
-		() => localStorage.getItem("zenith-translator-groq-api-key") || ""
-	);
-	const [translatorOpenaiApiKey, setTranslatorOpenaiApiKey] = useState(
-		() => localStorage.getItem("zenith-translator-openai-api-key") || ""
-	);
+	const [translatorApiKey, setTranslatorApiKey] = useState("");
+	const [translatorGroqApiKey, setTranslatorGroqApiKey] = useState("");
+	const [translatorOpenaiApiKey, setTranslatorOpenaiApiKey] = useState("");
 	const [translatorCustomApiUrl, setTranslatorCustomApiUrl] = useState(
 		() => localStorage.getItem("zenith-translator-custom-api-url") || ""
 	);
-	const [translatorCustomApiKey, setTranslatorCustomApiKey] = useState(
-		() => localStorage.getItem("zenith-translator-custom-api-key") || ""
-	);
+	const [translatorCustomApiKey, setTranslatorCustomApiKey] = useState("");
 	const [translatorCustomModel, setTranslatorCustomModel] = useState(
 		() => localStorage.getItem("zenith-translator-custom-model") || ""
 	);
@@ -570,9 +562,7 @@ export function useSettings() {
 	const [tasksSyncIntervalSec, setTasksSyncIntervalSec] = useState(
 		() => parseInt(localStorage.getItem("zenith-tasks-sync-interval") || "120", 10) || 120
 	);
-	const [tasksNotionToken, setTasksNotionToken] = useState(
-		() => localStorage.getItem("zenith-tasks-notion-token") || ""
-	);
+	const [tasksNotionToken, setTasksNotionToken] = useState("");
 	const [tasksNotionTasksDb, setTasksNotionTasksDb] = useState(
 		() => localStorage.getItem("zenith-tasks-notion-tasks-db") || ""
 	);
@@ -582,9 +572,7 @@ export function useSettings() {
 	const [tasksGoogleClientId, setTasksGoogleClientId] = useState(
 		() => localStorage.getItem("zenith-tasks-google-client-id") || ""
 	);
-	const [tasksGoogleClientSecret, setTasksGoogleClientSecret] = useState(
-		() => localStorage.getItem("zenith-tasks-google-client-secret") || ""
-	);
+	const [tasksGoogleClientSecret, setTasksGoogleClientSecret] = useState("");
 	const [tasksGoogleListId, setTasksGoogleListId] = useState(
 		() => localStorage.getItem("zenith-tasks-google-list-id") || "@default"
 	);
@@ -889,7 +877,7 @@ export function useSettings() {
 				return false;
 			}
 			try {
-				if (value === null) localStorage.removeItem(key);
+				if (value === null || isSensitiveSettingKey(key)) localStorage.removeItem(key);
 				else localStorage.setItem(key, value);
 				sessionStorage.removeItem("zenith-settings-save-error");
 			} catch (error) {
@@ -906,7 +894,7 @@ export function useSettings() {
 		pendingLocalWrites.current[key] = { value, until: Date.now() + Math.max(1200, delayMs + 900) };
 		settingsStore.setLocal(key, value, { persist: false });
 		try {
-			if (value === null) localStorage.removeItem(key);
+			if (value === null || isSensitiveSettingKey(key)) localStorage.removeItem(key);
 			else localStorage.setItem(key, value);
 		} catch {}
 		const existing = debouncedSaveTimers.current[key];

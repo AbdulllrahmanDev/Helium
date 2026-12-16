@@ -1,32 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import {
-	Bell,
-	Bot,
-	Check,
-	Copy,
-	ExternalLink,
-	Play,
-	Plus,
-	RefreshCw,
-	Send,
-	Trash2,
-	Workflow,
-	X
-} from "lucide-react";
+import { AppWindow, Pencil, Play, Plus, Search, Trash2, Workflow, X } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { ZenithSelect } from "../components/ZenithSelect";
 import { useI18n } from "../i18n";
 import type {
-	AutomationSchedule,
-	AutomationTask,
+	AutomationAction,
+	AutomationTrigger,
 	AutomationsSnapshot,
-	N8nConnectionConfig,
-	TelegramConfig,
-	TelegramPairingInfo
+	LocalAutomationRule
 } from "../types/automations";
 import "./AutomationsTab.css";
 
@@ -35,726 +18,1032 @@ interface AutomationsTabProps {
 	toggleAutomationsEnabled: () => void;
 }
 
-const DEFAULT_SCHEDULE: AutomationSchedule = {
-	kind: "daily",
-	interval_minutes: 60,
-	time_hhmm: "09:00",
-	weekdays: [1, 2, 3, 4, 5],
-	once_date: null
-};
+type TriggerKind = AutomationTrigger["kind"];
+type ActionKind = AutomationAction["kind"];
+
+interface InstalledAppItem {
+	name: string;
+	path: string;
+	executable?: string | null;
+}
+
+type AppPickerTarget = null | { kind: "trigger" } | { kind: "action"; index: number };
+
+function exeFromPath(path: string): string {
+	const base = path.trim().split(/[/\\]/).pop() ?? "";
+	return base.toLowerCase();
+}
+
+function defaultTrigger(kind: TriggerKind): AutomationTrigger {
+	switch (kind) {
+		case "app_focused":
+			return { kind: "app_focused", exe: "acad.exe" };
+		case "app_closed":
+			return { kind: "app_closed", exe: "acad.exe" };
+		case "daily":
+			return { kind: "daily", time_hhmm: "22:00", weekdays: [] };
+		case "startup":
+			return { kind: "startup" };
+		case "interval":
+			return { kind: "interval", every_minutes: 30 };
+		case "power_plugged":
+			return { kind: "power_plugged" };
+		case "power_unplugged":
+			return { kind: "power_unplugged" };
+		case "idle":
+			return { kind: "idle", minutes: 10 };
+		case "pomodoro_start":
+			return { kind: "pomodoro_start" };
+		case "pomodoro_complete":
+			return { kind: "pomodoro_complete" };
+		case "low_battery":
+			return { kind: "low_battery" };
+		case "prayer_time":
+			return { kind: "prayer_time" };
+		default:
+			return { kind: "manual" };
+	}
+}
+
+function defaultAction(kind: ActionKind): AutomationAction {
+	switch (kind) {
+		case "set_volume":
+			return { kind: "set_volume", percent: 25 };
+		case "set_brightness":
+			return { kind: "set_brightness", percent: 40 };
+		case "set_night_light":
+			return { kind: "set_night_light", percent: 60 };
+		case "set_keep_awake":
+			return { kind: "set_keep_awake", enabled: true };
+		case "set_dnd":
+			return { kind: "set_dnd", enabled: true };
+		case "notify_notch":
+			return { kind: "notify_notch", title: "Zenith", message: "Automation ran" };
+		case "open_url":
+			return { kind: "open_url", url: "https://" };
+		case "webhook_post":
+			return { kind: "webhook_post", url: "https://" };
+		case "launch_app":
+			return { kind: "launch_app", path: "", name: "" };
+		case "open_folder":
+			return { kind: "open_folder", path: "" };
+		case "media_play_pause":
+			return { kind: "media_play_pause" };
+		case "clear_clipboard":
+			return { kind: "clear_clipboard" };
+	}
+}
 
 export function AutomationsTab({
 	automationsEnabled,
 	toggleAutomationsEnabled
 }: AutomationsTabProps) {
-	const { t, lang } = useI18n();
-	const at = t.automationsTab;
+	const { lang } = useI18n();
 	const isAr = lang === "ar";
-
-	const [snapshot, setSnapshot] = useState<AutomationsSnapshot | null>(null);
-	const [n8n, setN8n] = useState<N8nConnectionConfig | null>(null);
-	const [tg, setTg] = useState<TelegramConfig | null>(null);
-	const [statusMsg, setStatusMsg] = useState<string | null>(null);
-	const [pairing, setPairing] = useState<TelegramPairingInfo | null>(null);
-
-	const n8nTimerRef = useRef<number | null>(null);
-	const tgTimerRef = useRef<number | null>(null);
-
-	// Task editor state
+	const [snapshot, setSnapshot] = useState<AutomationsSnapshot>({ rules: [], runs: [] });
+	const [editorOpen, setEditorOpen] = useState(false);
 	const [editingId, setEditingId] = useState<string | null>(null);
-	const [showEditor, setShowEditor] = useState(false);
-	const [taskName, setTaskName] = useState("");
-	const [taskPrompt, setTaskPrompt] = useState("");
-	const [taskProvider, setTaskProvider] = useState("inherit");
-	const [taskFormat, setTaskFormat] = useState<"text" | "email_json" | "json">("email_json");
-	const [taskRecipient, setTaskRecipient] = useState("");
-	const [taskWebhook, setTaskWebhook] = useState("");
-	const [taskApproval, setTaskApproval] = useState<"auto" | "approve">("approve");
-	const [taskScheduleKind, setTaskScheduleKind] = useState<AutomationSchedule["kind"]>("daily");
-	const [taskTime, setTaskTime] = useState("09:00");
-	const [taskInterval, setTaskInterval] = useState(60);
+	const [name, setName] = useState("");
+	const [trigger, setTrigger] = useState<AutomationTrigger>({ kind: "manual" });
+	const [actions, setActions] = useState<AutomationAction[]>([
+		{ kind: "set_dnd", enabled: true }
+	]);
+	const [errorMsg, setErrorMsg] = useState<string | null>(null);
+	const [appPickerTarget, setAppPickerTarget] = useState<AppPickerTarget>(null);
+	const [installedApps, setInstalledApps] = useState<InstalledAppItem[]>([]);
+	const [loadingApps, setLoadingApps] = useState(false);
+	const [appSearch, setAppSearch] = useState("");
+	const [appIcons, setAppIcons] = useState<Record<string, string>>({});
+	const attemptedIconsRef = useRef<Set<string>>(new Set());
+
+	useEffect(() => {
+		if (!appPickerTarget || installedApps.length > 0) return;
+		let cancelled = false;
+		setLoadingApps(true);
+		Promise.all([
+			invoke<InstalledAppItem[]>("get_active_windows").catch(() => [] as InstalledAppItem[]),
+			invoke<InstalledAppItem[]>("get_installed_apps").catch(() => [] as InstalledAppItem[])
+		])
+			.then(([activeApps, installed]) => {
+				if (cancelled) return;
+				const seen = new Set<string>();
+				const merged: InstalledAppItem[] = [];
+				for (const app of [...activeApps, ...installed]) {
+					const exe = exeFromPath(app.executable || app.path);
+					if (!exe || exe === "zenith.exe" || seen.has(exe)) continue;
+					seen.add(exe);
+					merged.push({ name: app.name || exe, path: app.path, executable: exe });
+				}
+				merged.sort((a, b) => a.name.localeCompare(b.name));
+				setInstalledApps(merged);
+			})
+			.finally(() => {
+				if (!cancelled) setLoadingApps(false);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [appPickerTarget, installedApps.length]);
+
+	const filteredApps = useMemo(() => {
+		const q = appSearch.trim().toLowerCase();
+		if (!q) return installedApps.slice(0, 60);
+		return installedApps
+			.filter(
+				(a) =>
+					a.name.toLowerCase().includes(q) ||
+					(a.executable ?? "").toLowerCase().includes(q) ||
+					a.path.toLowerCase().includes(q)
+			)
+			.slice(0, 60);
+	}, [installedApps, appSearch]);
+
+	useEffect(() => {
+		if (!appPickerTarget) return;
+		for (const app of filteredApps.slice(0, 24)) {
+			if (!app.path || attemptedIconsRef.current.has(app.path)) continue;
+			attemptedIconsRef.current.add(app.path);
+			invoke<string | null>("get_app_icon", { path: app.path })
+				.then((icon) => {
+					if (icon) {
+						setAppIcons((prev) => ({ ...prev, [app.path]: icon }));
+					}
+				})
+				.catch(() => {});
+		}
+	}, [appPickerTarget, filteredApps]);
 
 	useEffect(() => {
 		invoke<AutomationsSnapshot>("automations_get_snapshot")
-			.then((s) => {
-				setSnapshot(s);
-				setN8n(s.n8n);
-				setTg(s.telegram);
-			})
+			.then(setSnapshot)
 			.catch(() => {});
-
 		let unlisten: (() => void) | undefined;
 		listen<AutomationsSnapshot>("automations-updated", (ev) => {
-			setSnapshot(ev.payload);
-			setN8n((prev) => prev ?? ev.payload.n8n);
-			setTg(ev.payload.telegram);
+			if (ev.payload) setSnapshot(ev.payload);
 		})
 			.then((fn) => {
 				unlisten = fn;
 			})
 			.catch(() => {});
-
 		return () => {
 			unlisten?.();
-			if (n8nTimerRef.current) window.clearTimeout(n8nTimerRef.current);
-			if (tgTimerRef.current) window.clearTimeout(tgTimerRef.current);
 		};
 	}, []);
 
-	const saveN8n = (next: N8nConnectionConfig, immediate = false) => {
-		setN8n(next);
-		if (n8nTimerRef.current) window.clearTimeout(n8nTimerRef.current);
-		if (immediate) {
-			invoke("automations_save_n8n_config", { config: next }).catch(() => {});
-		} else {
-			n8nTimerRef.current = window.setTimeout(() => {
-				invoke("automations_save_n8n_config", { config: next }).catch(() => {});
-			}, 350);
-		}
-	};
-
-	const saveTg = (next: TelegramConfig, immediate = false) => {
-		setTg(next);
-		if (tgTimerRef.current) window.clearTimeout(tgTimerRef.current);
-		if (immediate) {
-			invoke("automations_save_telegram_config", { config: next }).catch(() => {});
-		} else {
-			tgTimerRef.current = window.setTimeout(() => {
-				invoke("automations_save_telegram_config", { config: next }).catch(() => {});
-			}, 350);
-		}
-	};
-
-	const handleTestN8n = async () => {
-		setStatusMsg(isAr ? "جارٍ اختبار n8n..." : "Testing n8n...");
-		try {
-			const res = await invoke<string>("automations_test_n8n");
-			setStatusMsg(res);
-		} catch (e) {
-			setStatusMsg(String(e));
-		}
-	};
-
-	const handleTestWebhook = async (url: string) => {
-		setStatusMsg(isAr ? "جارٍ اختبار الـ Webhook..." : "Testing webhook...");
-		try {
-			const res = await invoke<string>("automations_test_webhook", { webhookUrl: url });
-			setStatusMsg(res);
-		} catch (e) {
-			setStatusMsg(String(e));
-		}
-	};
-
-	const handleCopyTemplate = async () => {
-		try {
-			const tpl = await invoke<string>("automations_get_n8n_template");
-			await writeText(tpl);
-			setStatusMsg(at.templateCopied);
-		} catch (e) {
-			setStatusMsg(String(e));
-		}
-	};
-
-	const handleStartPairing = async () => {
-		try {
-			const info = await invoke<TelegramPairingInfo>("telegram_start_pairing");
-			setPairing(info);
-		} catch (e) {
-			setStatusMsg(String(e));
-		}
-	};
-
-	const openNewTask = (preset?: "email" | "briefing") => {
+	const openNew = () => {
 		setEditingId(null);
-		if (preset === "email") {
-			setTaskName(isAr ? "مسودة إيميل يومية" : "Daily AI Email Draft");
-			setTaskPrompt(
-				isAr
-					? "اكتب إيميل متابعة يومي احترافي ومختصر يلخص أهم أولويات اليوم."
-					: "Draft a concise, professional daily follow-up email summarizing today's top priorities."
-			);
-			setTaskFormat("email_json");
-			setTaskApproval("approve");
-			setTaskScheduleKind("daily");
-			setTaskTime("09:00");
-		} else {
-			setTaskName(preset === "briefing" ? (isAr ? "ملخص صباحي" : "Morning AI Briefing") : "");
-			setTaskPrompt(
-				preset === "briefing"
-					? "Give me a crisp 5-bullet morning briefing and focus plan."
-					: ""
-			);
-			setTaskFormat("text");
-			setTaskApproval("auto");
-			setTaskScheduleKind("daily");
-			setTaskTime("08:30");
+		setName("");
+		setTrigger({ kind: "manual" });
+		setActions([{ kind: "set_dnd", enabled: true }]);
+		setErrorMsg(null);
+		setEditorOpen(true);
+	};
+
+	const openEdit = (rule: LocalAutomationRule) => {
+		setEditingId(rule.id);
+		setName(rule.name);
+		setTrigger(rule.trigger);
+		setActions(rule.actions.length > 0 ? rule.actions : [{ kind: "set_dnd", enabled: true }]);
+		setErrorMsg(null);
+		setEditorOpen(true);
+	};
+
+	const handleSave = async () => {
+		if (!name.trim()) {
+			setErrorMsg(isAr ? "اكتب اسم القاعدة" : "Rule name is required");
+			return;
 		}
-		setTaskProvider("inherit");
-		setTaskRecipient("");
-		setTaskWebhook("");
-		setTaskInterval(60);
-		setShowEditor(true);
-	};
-
-	const openEditTask = (tItem: AutomationTask) => {
-		setEditingId(tItem.id);
-		setTaskName(tItem.name);
-		setTaskPrompt(tItem.prompt);
-		setTaskProvider(tItem.ai_provider || "inherit");
-		setTaskFormat(tItem.output_format);
-		setTaskRecipient(tItem.default_recipient);
-		setTaskWebhook(tItem.webhook_url);
-		setTaskApproval(tItem.approval_mode);
-		setTaskScheduleKind(tItem.schedule.kind);
-		setTaskTime(tItem.schedule.time_hhmm || "09:00");
-		setTaskInterval(tItem.schedule.interval_minutes || 60);
-		setShowEditor(true);
-	};
-
-	const handleSaveTask = async () => {
+		setErrorMsg(null);
 		try {
-			await invoke("automations_upsert_task", {
+			const next = await invoke<AutomationsSnapshot>("automations_upsert_rule", {
 				input: {
 					id: editingId,
-					name: taskName,
-					prompt: taskPrompt,
-					ai_provider: taskProvider,
-					output_format: taskFormat,
-					default_recipient: taskRecipient,
-					webhook_url: taskWebhook,
-					approval_mode: taskApproval,
-					schedule: {
-						...DEFAULT_SCHEDULE,
-						kind: taskScheduleKind,
-						time_hhmm: taskTime,
-						interval_minutes: taskInterval
-					}
+					name: name.trim(),
+					enabled: true,
+					cooldown_secs: 30,
+					trigger,
+					actions
 				}
 			});
-			setShowEditor(false);
+			setSnapshot(next);
+			setEditorOpen(false);
 		} catch (e) {
-			setStatusMsg(String(e));
+			setErrorMsg(String(e));
 		}
 	};
 
-	if (!snapshot || !n8n || !tg) {
-		return <div className="settings-section-loading">{isAr ? "جارٍ التحميل..." : "Loading..."}</div>;
-	}
+	const addPreset = async (
+		presetName: string,
+		presetTrigger: AutomationTrigger,
+		presetActions: AutomationAction[]
+	) => {
+		try {
+			const next = await invoke<AutomationsSnapshot>("automations_upsert_rule", {
+				input: {
+					id: null,
+					name: presetName,
+					enabled: true,
+					cooldown_secs: 30,
+					trigger: presetTrigger,
+					actions: presetActions
+				}
+			});
+			setSnapshot(next);
+		} catch {}
+	};
+
+	const triggerLabel = (tr: AutomationTrigger) => {
+		switch (tr.kind) {
+			case "manual":
+				return isAr ? "تشغيل يدوي" : "Manual";
+			case "app_focused":
+				return isAr ? `عند فتح ${tr.exe}` : `When ${tr.exe} focused`;
+			case "app_closed":
+				return isAr ? `عند إغلاق ${tr.exe}` : `When ${tr.exe} closed`;
+			case "daily":
+				return isAr ? `يومياً ${tr.time_hhmm}` : `Daily ${tr.time_hhmm}`;
+			case "startup":
+				return isAr ? "عند بدء التشغيل" : "On Startup";
+			case "interval":
+				return isAr ? `كل ${tr.every_minutes} دقيقة` : `Every ${tr.every_minutes}m`;
+			case "power_plugged":
+				return isAr ? "توصيل الشاحن" : "Charger Plugged";
+			case "power_unplugged":
+				return isAr ? "فصل الشاحن" : "On Battery";
+			case "idle":
+				return isAr ? `خمول ${tr.minutes} دقيقة` : `Idle ${tr.minutes}m`;
+			case "pomodoro_start":
+				return isAr ? "بدء التركيز" : "Focus Start";
+			case "pomodoro_complete":
+				return isAr ? "انتهاء التركيز" : "Focus End";
+			case "low_battery":
+				return isAr ? "انخفاض البطارية" : "Low Battery";
+			case "prayer_time":
+				return isAr ? "وقت الصلاة" : "Prayer Time";
+		}
+	};
+
+	const actionLabel = (a: AutomationAction) => {
+		switch (a.kind) {
+			case "set_volume":
+				return isAr ? `الصوت ${a.percent}%` : `Volume ${a.percent}%`;
+			case "set_brightness":
+				return isAr ? `السطوع ${a.percent}%` : `Brightness ${a.percent}%`;
+			case "set_night_light":
+				return isAr ? `الوضع الليلي ${a.percent}%` : `Night Light ${a.percent}%`;
+			case "set_keep_awake":
+				return isAr
+					? `منع السكون: ${a.enabled ? "تشغيل" : "إيقاف"}`
+					: `Keep Awake: ${a.enabled ? "On" : "Off"}`;
+			case "set_dnd":
+				return isAr
+					? `عدم الإزعاج: ${a.enabled ? "تشغيل" : "إيقاف"}`
+					: `DND: ${a.enabled ? "On" : "Off"}`;
+			case "notify_notch":
+				return isAr ? "تنبيه النوتش" : "Notch Alert";
+			case "open_url":
+				return isAr ? "فتح رابط" : "Open URL";
+			case "webhook_post":
+				return "Webhook";
+			case "launch_app":
+				return isAr
+					? `تشغيل ${a.name || exeFromPath(a.path) || "برنامج"}`
+					: `Launch ${a.name || exeFromPath(a.path) || "App"}`;
+			case "open_folder":
+				return isAr ? "فتح مجلد" : "Open Folder";
+			case "media_play_pause":
+				return isAr ? "إيقاف/تشغيل الوسائط" : "Media Play/Pause";
+			case "clear_clipboard":
+				return isAr ? "مسح الحافظة" : "Clear Clipboard";
+		}
+	};
+
+	const handlePickApp = (app: InstalledAppItem) => {
+		const exe = exeFromPath(app.executable || app.path);
+		if (appPickerTarget?.kind === "trigger") {
+			if (trigger.kind === "app_focused" || trigger.kind === "app_closed") {
+				setTrigger({ kind: trigger.kind, exe: exe || app.name });
+			}
+		} else if (appPickerTarget?.kind === "action") {
+			const next = [...actions];
+			next[appPickerTarget.index] = {
+				kind: "launch_app",
+				path: app.path,
+				name: app.name
+			};
+			setActions(next);
+		}
+		setAppPickerTarget(null);
+		setAppSearch("");
+	};
 
 	return (
-		<div className="automations-tab">
+		<>
+			<div className="setting-group-label">{isAr ? "الأتمتة المحلية" : "Local Automations"}</div>
 			<div className="setting-group">
-				<SettingRow icon={Workflow} label={at.enableNotch} desc={at.enableNotchDesc}>
+				<SettingRow
+					icon={Workflow}
+					label={isAr ? "تفعيل الأتمتة المحلية" : "Enable Local Automations"}
+					desc={
+						isAr
+							? "تشغيل القواعد تلقائياً داخل Zenith بدون خوادم خارجية"
+							: "Run local rules automatically inside Zenith with no external servers"
+					}
+					divider={automationsEnabled}
+				>
 					<label className="toggle-switch">
-						<input type="checkbox" checked={automationsEnabled} onChange={toggleAutomationsEnabled} />
-						<span className="slider" />
+						<input
+							type="checkbox"
+							checked={automationsEnabled}
+							onChange={toggleAutomationsEnabled}
+						/>
+						<span className="slider"></span>
 					</label>
 				</SettingRow>
-			</div>
 
-			{statusMsg && (
-				<div className="auto-status-banner">
-					<span>{statusMsg}</span>
-					<button type="button" className="auto-banner-close" onClick={() => setStatusMsg(null)}>
-						<X size={14} />
-					</button>
-				</div>
-			)}
-
-			{/* n8n Connection */}
-			<div className="setting-group-label setting-group-label--spaced">{at.n8nGroup}</div>
-			<div className="setting-group auto-group-pad">
-				<div className="auto-grid">
-					<label className="auto-field">
-						<span>{at.n8nBaseUrl}</span>
-						<input
-							dir="ltr"
-							className="settings-text-input"
-							value={n8n.base_url}
-							onChange={(e) => saveN8n({ ...n8n, base_url: e.target.value })}
-							placeholder="http://127.0.0.1:5678"
-						/>
-					</label>
-					<label className="auto-field">
-						<span>{at.n8nApiKey}</span>
-						<input
-							dir="ltr"
-							type="password"
-							className="settings-text-input"
-							value={n8n.api_key}
-							onChange={(e) => saveN8n({ ...n8n, api_key: e.target.value })}
-							placeholder="n8n_api_..."
-						/>
-					</label>
-					<label className="auto-field auto-field-full">
-						<span>{at.defaultWebhook}</span>
-						<input
-							dir="ltr"
-							className="settings-text-input"
-							value={n8n.default_webhook_url}
-							onChange={(e) => saveN8n({ ...n8n, default_webhook_url: e.target.value })}
-							placeholder="http://127.0.0.1:5678/webhook/zenith-automation"
-						/>
-					</label>
-				</div>
-
-				<div className="auto-actions-row">
-					{!snapshot.local_n8n_running ? (
+				{automationsEnabled && (
+					<div className="local-auto-presets">
 						<button
 							type="button"
-							className="settings-btn tr-accent-btn"
+							className="local-auto-chip"
 							onClick={() =>
-								invoke<string>("automations_start_local_n8n")
-									.then((m) => setStatusMsg(m))
-									.catch((e) => setStatusMsg(String(e)))
+								void addPreset(
+									isAr ? "وضع التركيز" : "Focus Mode",
+									{ kind: "pomodoro_start" },
+									[
+										{ kind: "set_dnd", enabled: true },
+										{ kind: "set_keep_awake", enabled: true },
+										{ kind: "set_volume", percent: 20 }
+									]
+								)
 							}
 						>
-							<Play size={14} />
-							{isAr ? "تشغيل n8n المحلي" : "Start Local n8n"}
+							<Plus size={12} />
+							<span>{isAr ? "وضع التركيز" : "Focus Mode"}</span>
 						</button>
-					) : (
-						<>
-							<button
-								type="button"
-								className="settings-btn tr-accent-btn"
-								onClick={() => openUrl(n8n.base_url || "http://127.0.0.1:5678")}
-							>
-								<ExternalLink size={14} />
-								{isAr ? "فتح n8n" : "Open n8n"}
-							</button>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() =>
-									invoke<string>("automations_stop_local_n8n")
-										.then((m) => setStatusMsg(m))
-										.catch((e) => setStatusMsg(String(e)))
-								}
-							>
-								{isAr ? "إيقاف n8n" : "Stop n8n"}
-							</button>
-						</>
-					)}
-					<button type="button" className="settings-btn" onClick={handleTestN8n}>
-						<Workflow size={14} />
-						{at.testN8n}
-					</button>
-					<button type="button" className="settings-btn" onClick={handleCopyTemplate}>
-						<Copy size={14} />
-						{at.copyTemplate}
-					</button>
-				</div>
-
-				<div className="auto-callback-box">
-					<div className="auto-callback-head">
-						<span>{at.callbackEnabled}</span>
-						<span className={`auto-pill ${snapshot.callback_running ? "ok" : ""}`}>
-							{snapshot.callback_running ? (isAr ? "متصل" : "Listening") : (isAr ? "متوقف" : "Off")}
-						</span>
-					</div>
-					<div className="auto-callback-meta">
-						<code dir="ltr">{snapshot.callback_url}</code>
-						<div style={{ display: "flex", gap: 6 }}>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => writeText(snapshot.callback_url)}
-								title={at.callbackUrl}
-							>
-								<Copy size={12} />
-							</button>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => invoke("automations_regenerate_callback_secret")}
-								title={at.regenSecret}
-							>
-								<RefreshCw size={12} />
-							</button>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			{/* Telegram Remote AI */}
-			<div className="setting-group-label setting-group-label--spaced">{at.telegramGroup}</div>
-			<div className="setting-group auto-group-pad">
-				<SettingRow icon={Bot} label={at.telegramEnabled}>
-					<label className="toggle-switch">
-						<input
-							type="checkbox"
-							checked={tg.enabled}
-							onChange={() => saveTg({ ...tg, enabled: !tg.enabled }, true)}
-						/>
-						<span className="slider" />
-					</label>
-				</SettingRow>
-
-				<SettingRow icon={Bell} label={at.tgSendApprovals} divider>
-					<label className="toggle-switch">
-						<input
-							type="checkbox"
-							checked={tg.send_approvals}
-							onChange={() => saveTg({ ...tg, send_approvals: !tg.send_approvals }, true)}
-						/>
-						<span className="slider" />
-					</label>
-				</SettingRow>
-
-				<div className="auto-grid" style={{ paddingTop: 8 }}>
-					<label className="auto-field">
-						<span>{at.telegramMode}</span>
-						<ZenithSelect
-							value={tg.mode}
-							onChange={(e) => saveTg({ ...tg, mode: e.target.value as "relay" | "custom" }, true)}
-						>
-							<option value="custom">{at.telegramModeCustom}</option>
-							<option value="relay">{at.telegramModeRelay}</option>
-						</ZenithSelect>
-					</label>
-					<label className="auto-field">
-						<span>{at.tgAiProvider}</span>
-						<ZenithSelect
-							value={tg.ai_provider}
-							onChange={(e) =>
-								saveTg({ ...tg, ai_provider: e.target.value as TelegramConfig["ai_provider"] }, true)
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "وضع السهر" : "Night Mode",
+									{ kind: "daily", time_hhmm: "22:00", weekdays: [] },
+									[
+										{ kind: "set_night_light", percent: 60 },
+										{ kind: "set_brightness", percent: 40 }
+									]
+								)
 							}
 						>
-							<option value="inherit">{isAr ? "افتراضي البرنامج" : "Inherit"}</option>
-							<option value="local">{isAr ? "ذكاء اصطناعي محلي" : "Local AI"}</option>
-							<option value="gemini">Gemini</option>
-							<option value="groq">Groq</option>
-							<option value="openai">OpenAI</option>
-							<option value="custom">{isAr ? "مخصص" : "Custom"}</option>
-						</ZenithSelect>
-					</label>
-
-					{tg.mode === "custom" ? (
-						<label className="auto-field auto-field-full">
-							<span>{at.botToken}</span>
-							<input
-								dir="ltr"
-								type="password"
-								className="settings-text-input"
-								value={tg.bot_token}
-								onChange={(e) => saveTg({ ...tg, bot_token: e.target.value })}
-								placeholder="123456789:AAH..."
-							/>
-						</label>
-					) : (
-						<>
-							<label className="auto-field">
-								<span>{at.relayUrl}</span>
-								<input
-									dir="ltr"
-									className="settings-text-input"
-									value={tg.relay_url}
-									onChange={(e) => saveTg({ ...tg, relay_url: e.target.value })}
-									placeholder="https://zenith-tg-relay.workers.dev"
-								/>
-							</label>
-							<label className="auto-field">
-								<span>{at.relayBotUser}</span>
-								<input
-									dir="ltr"
-									className="settings-text-input"
-									value={tg.relay_bot_username}
-									onChange={(e) => saveTg({ ...tg, relay_bot_username: e.target.value })}
-									placeholder="@ZenithDesktopBot"
-								/>
-							</label>
-						</>
-					)}
-				</div>
-
-				<div className="auto-actions-row">
-					{tg.linked_chat_id ? (
-						<>
-							<span className="auto-pill ok">
-								{at.linkedAs}: {tg.linked_username || tg.linked_chat_id}
-							</span>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() =>
-									invoke("telegram_send_test")
-										.then((m) => setStatusMsg(String(m)))
-										.catch((e) => setStatusMsg(String(e)))
-								}
-							>
-								<Send size={13} />
-								{at.sendTestTg}
-							</button>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => invoke("telegram_unlink")}
-							>
-								{at.unlinkTelegram}
-							</button>
-						</>
-					) : (
-						<button type="button" className="settings-btn tr-accent-btn" onClick={handleStartPairing}>
-							<Bot size={14} />
-							{at.linkTelegram}
+							<Plus size={12} />
+							<span>{isAr ? "وضع السهر" : "Night Mode"}</span>
 						</button>
-					)}
-				</div>
-
-				{pairing && !tg.linked_chat_id && (
-					<div className="auto-pairing-box">
-						<span>
-							{isAr ? "كود الربط:" : "Code:"} <strong dir="ltr">{pairing.code}</strong>
-						</span>
-						{pairing.bot_url && (
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => openUrl(pairing.bot_url!)}
-							>
-								<ExternalLink size={13} />
-								{at.openTelegramBot}
-							</button>
-						)}
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "توفير البطارية" : "Battery Saver",
+									{ kind: "low_battery" },
+									[
+										{ kind: "set_brightness", percent: 30 },
+										{ kind: "set_keep_awake", enabled: false }
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "توفير البطارية" : "Battery Saver"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "وقت الصلاة" : "Prayer Mute",
+									{ kind: "prayer_time" },
+									[
+										{ kind: "set_volume", percent: 0 },
+										{ kind: "media_play_pause" },
+										{
+											kind: "notify_notch",
+											title: isAr ? "وقت الصلاة" : "Prayer Time",
+											message: isAr ? "تم كتم الصوت مؤقتاً" : "Audio muted"
+										}
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "وقت الصلاة" : "Prayer Mute"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "روتين الصباح" : "Morning Workspace",
+									{ kind: "startup" },
+									[
+										{ kind: "set_brightness", percent: 80 },
+										{ kind: "set_night_light", percent: 0 },
+										{
+											kind: "notify_notch",
+											title: isAr ? "صباح الخير" : "Good Morning",
+											message: isAr ? "تم تجهيز بيئة العمل" : "Workspace ready"
+										}
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "روتين الصباح" : "Morning Workspace"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "راحة العين (20-20-20)" : "Eye Break 20-20-20",
+									{ kind: "interval", every_minutes: 30 },
+									[
+										{
+											kind: "notify_notch",
+											title: isAr ? "راحة العين" : "Eye Break",
+											message: isAr
+												? "انظر لمسافة 6 أمتار لمدة 20 ثانية"
+												: "Look 20ft away for 20 seconds"
+										}
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "راحة العين" : "Eye Break"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "تذكير شرب الماء" : "Hydration Reminder",
+									{ kind: "interval", every_minutes: 60 },
+									[
+										{
+											kind: "notify_notch",
+											title: isAr ? "تذكير صحي" : "Hydration",
+											message: isAr ? "حان وقت شرب الماء وتحريك الجسم" : "Time to drink water & stretch"
+										}
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "شرب الماء" : "Hydration"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "أداء الشاحن" : "Plugged Performance",
+									{ kind: "power_plugged" },
+									[
+										{ kind: "set_brightness", percent: 85 },
+										{ kind: "set_keep_awake", enabled: true }
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "أداء الشاحن" : "Plugged In"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "وضع البطارية" : "Unplugged Saver",
+									{ kind: "power_unplugged" },
+									[
+										{ kind: "set_brightness", percent: 40 },
+										{ kind: "set_keep_awake", enabled: false }
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "وضع البطارية" : "On Battery"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "خصوصية الخمول" : "Away Privacy",
+									{ kind: "idle", minutes: 10 },
+									[
+										{ kind: "set_brightness", percent: 15 },
+										{ kind: "clear_clipboard" }
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "خصوصية الخمول" : "Away Privacy"}</span>
+						</button>
+						<button
+							type="button"
+							className="local-auto-chip"
+							onClick={() =>
+								void addPreset(
+									isAr ? "نهاية الدوام" : "End of Day",
+									{ kind: "daily", time_hhmm: "18:00", weekdays: [1, 2, 3, 4, 5] },
+									[
+										{ kind: "set_dnd", enabled: false },
+										{ kind: "clear_clipboard" },
+										{
+											kind: "notify_notch",
+											title: isAr ? "نهاية العمل" : "End of Day",
+											message: isAr ? "تم إنهاء وضع العمل ومسح الحافظة" : "Work mode ended"
+										}
+									]
+								)
+							}
+						>
+							<Plus size={12} />
+							<span>{isAr ? "نهاية الدوام" : "End of Day"}</span>
+						</button>
 					</div>
 				)}
 			</div>
 
-			{/* Scheduled Tasks */}
-			<div className="auto-section-header">
-				<span className="setting-group-label">{at.tasksGroup}</span>
-				<div style={{ display: "flex", gap: 6 }}>
-					<button type="button" className="settings-btn" onClick={() => openNewTask("email")}>
-						+ {isAr ? "إيميل" : "Email"}
-					</button>
-					<button type="button" className="settings-btn tr-accent-btn" onClick={() => openNewTask()}>
-						<Plus size={13} />
-						{at.newTask}
-					</button>
-				</div>
-			</div>
-
-			{showEditor && (
-				<div className="setting-group auto-group-pad">
-					<div className="auto-grid">
-						<label className="auto-field">
-							<span>{isAr ? "اسم المهمة" : "Name"}</span>
-							<input
-								className="settings-text-input"
-								value={taskName}
-								onChange={(e) => setTaskName(e.target.value)}
-							/>
-						</label>
-						<label className="auto-field">
-							<span>{isAr ? "مزوّد الذكاء الاصطناعي" : "AI Provider"}</span>
-							<ZenithSelect value={taskProvider} onChange={(e) => setTaskProvider(e.target.value)}>
-								<option value="inherit">{isAr ? "افتراضي" : "Inherit"}</option>
-								<option value="local">{isAr ? "محلي" : "Local AI"}</option>
-								<option value="gemini">Gemini</option>
-								<option value="groq">Groq</option>
-								<option value="openai">OpenAI</option>
-							</ZenithSelect>
-						</label>
-						<label className="auto-field auto-field-full">
-							<span>{isAr ? "التعليمات (Prompt)" : "Prompt"}</span>
-							<textarea
-								className="settings-text-input"
-								rows={3}
-								value={taskPrompt}
-								onChange={(e) => setTaskPrompt(e.target.value)}
-							/>
-						</label>
-						<label className="auto-field">
-							<span>{isAr ? "صيغة الإخراج" : "Output Format"}</span>
-							<ZenithSelect
-								value={taskFormat}
-								onChange={(e) => setTaskFormat(e.target.value as "text" | "email_json" | "json")}
-							>
-								<option value="email_json">{isAr ? "إيميل (إلى/موضوع/نص)" : "Email (to/subject/body)"}</option>
-								<option value="text">{isAr ? "نص عادي" : "Text"}</option>
-								<option value="json">JSON</option>
-							</ZenithSelect>
-						</label>
-						<label className="auto-field">
-							<span>{isAr ? "الموافقة" : "Approval"}</span>
-							<ZenithSelect
-								value={taskApproval}
-								onChange={(e) => setTaskApproval(e.target.value as "auto" | "approve")}
-							>
-								<option value="approve">{isAr ? "طلب موافقة قبل الإرسال" : "Require Approval"}</option>
-								<option value="auto">{isAr ? "إرسال تلقائي" : "Auto Send"}</option>
-							</ZenithSelect>
-						</label>
-						{taskFormat === "email_json" && (
-							<label className="auto-field">
-								<span>{isAr ? "المستلم الافتراضي" : "Default Recipient"}</span>
-								<input
-									dir="ltr"
-									className="settings-text-input"
-									value={taskRecipient}
-									onChange={(e) => setTaskRecipient(e.target.value)}
-									placeholder="team@company.com"
-								/>
-							</label>
-						)}
-						<label className="auto-field">
-							<span>{isAr ? "رابط Webhook (اختياري)" : "n8n Webhook URL (optional)"}</span>
-							<input
-								dir="ltr"
-								className="settings-text-input"
-								value={taskWebhook}
-								onChange={(e) => setTaskWebhook(e.target.value)}
-								placeholder={isAr ? "يستخدم الافتراضي إذا تُرك فارغاً" : "Uses default if empty"}
-							/>
-						</label>
-						<label className="auto-field">
-							<span>{isAr ? "الجدولة" : "Schedule"}</span>
-							<ZenithSelect
-								value={taskScheduleKind}
-								onChange={(e) => setTaskScheduleKind(e.target.value as AutomationSchedule["kind"])}
-							>
-								<option value="daily">{isAr ? "يومي" : "Daily"}</option>
-								<option value="interval">{isAr ? "كل X دقيقة" : "Every X min"}</option>
-								<option value="weekly">{isAr ? "أسبوعي" : "Weekly"}</option>
-								<option value="on_pomodoro_complete">
-									{isAr ? "عند انتهاء البومودورو" : "On Pomodoro Complete"}
-								</option>
-								<option value="on_low_battery">
-									{isAr ? "عند انخفاض البطارية" : "On Low Battery"}
-								</option>
-								<option value="manual">{isAr ? "يدوي" : "Manual"}</option>
-							</ZenithSelect>
-						</label>
-						{taskScheduleKind === "interval" ? (
-							<label className="auto-field">
-								<span>{isAr ? "عدد الدقائق" : "Minutes"}</span>
-								<input
-									type="number"
-									className="settings-text-input"
-									value={taskInterval}
-									onChange={(e) => setTaskInterval(Number(e.target.value) || 60)}
-								/>
-							</label>
-						) : taskScheduleKind !== "manual" &&
-						  taskScheduleKind !== "on_pomodoro_complete" &&
-						  taskScheduleKind !== "on_low_battery" ? (
-							<label className="auto-field">
-								<span>{isAr ? "الوقت (HH:MM)" : "Time (HH:MM)"}</span>
-								<input
-									dir="ltr"
-									className="settings-text-input"
-									value={taskTime}
-									onChange={(e) => setTaskTime(e.target.value)}
-								/>
-							</label>
-						) : null}
-					</div>
-					<div className="auto-actions-row">
-						<button type="button" className="settings-btn tr-accent-btn" onClick={handleSaveTask}>
-							<Check size={13} />
-							{at.saveTask}
-						</button>
-						<button type="button" className="settings-btn" onClick={() => handleTestWebhook(taskWebhook)}>
-							<Send size={13} />
-							{isAr ? "اختبار Webhook" : "Test Webhook"}
-						</button>
-						<button type="button" className="settings-btn" onClick={() => setShowEditor(false)}>
-							{at.cancelEdit}
-						</button>
-					</div>
-				</div>
-			)}
-
-			<div className="auto-list">
-				{snapshot.tasks.map((task) => (
-					<div key={task.id} className="auto-task-row">
-						<div className="auto-task-main" onClick={() => openEditTask(task)}>
-							<strong>{task.name}</strong>
-							<span>
-								{task.schedule.kind} · {task.approval_mode}
-							</span>
-						</div>
-						<div className="auto-task-btns">
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => invoke("automations_run_now", { taskId: task.id })}
-								title={at.runNow}
-							>
-								<Play size={13} />
-							</button>
-							<label className="toggle-switch">
-								<input
-									type="checkbox"
-									checked={task.enabled}
-									onChange={() =>
-										invoke("automations_toggle_task", { taskId: task.id, enabled: !task.enabled })
-									}
-								/>
-								<span className="slider" />
-							</label>
-							<button
-								type="button"
-								className="settings-btn"
-								onClick={() => invoke("automations_delete_task", { taskId: task.id })}
-							>
-								<Trash2 size={13} />
-							</button>
-						</div>
-					</div>
-				))}
-			</div>
-
-			{/* Recent Runs & Approvals */}
-			{snapshot.runs.length > 0 && (
+			{automationsEnabled && (
 				<>
-					<div className="auto-section-header">
-						<span className="setting-group-label">{at.runsGroup}</span>
-						<button
-							type="button"
-							className="settings-btn"
-							onClick={() => invoke("automations_clear_runs")}
+					<div className="setting-group-label">{isAr ? "القواعد" : "Rules"}</div>
+					<div className="setting-group">
+						<SettingRow
+							icon={Plus}
+							label={isAr ? "قواعد الأتمتة" : "Automation Rules"}
+							desc={
+								isAr
+									? "عند حدوث محفّز معيّن يتم تنفيذ الإجراءات المختارة"
+									: "Trigger native actions automatically when conditions match"
+							}
+							divider={editorOpen || snapshot.rules.length > 0}
 						>
-							{at.clearRuns}
-						</button>
-					</div>
-					<div className="auto-list">
-						{snapshot.runs.slice(0, 12).map((run) => (
-							<div key={run.id} className="auto-run-row">
-								<div className="auto-run-top">
-									<strong>{run.task_name}</strong>
-									<span className={`auto-pill ${run.status === "success" ? "ok" : ""}`}>
-										{run.status}
-									</span>
+							<button
+								type="button"
+								className="settings-btn-detect"
+								onClick={() => (editorOpen ? setEditorOpen(false) : openNew())}
+							>
+								{editorOpen ? <X size={12} /> : <Plus size={12} />}
+								<span>
+									{editorOpen
+										? isAr
+											? "إغلاق"
+											: "Close"
+										: isAr
+											? "قاعدة جديدة"
+											: "New Rule"}
+								</span>
+							</button>
+						</SettingRow>
+
+						{editorOpen && (
+							<div className="local-auto-editor">
+								<div className="local-auto-field-row">
+									<input
+										type="text"
+										className="local-auto-input"
+										placeholder={isAr ? "اسم القاعدة..." : "Rule name..."}
+										value={name}
+										onChange={(e) => setName(e.target.value)}
+									/>
+									<ZenithSelect
+										className="settings-select"
+										value={trigger.kind}
+										onChange={(e) => setTrigger(defaultTrigger(e.target.value as TriggerKind))}
+									>
+										<option value="manual">{isAr ? "تشغيل يدوي" : "Manual"}</option>
+										<option value="app_focused">{isAr ? "عند فتح برنامج" : "App Focused"}</option>
+										<option value="app_closed">{isAr ? "عند إغلاق برنامج" : "App Closed"}</option>
+										<option value="daily">{isAr ? "وقت يومي" : "Daily Schedule"}</option>
+										<option value="startup">{isAr ? "عند بدء التشغيل" : "On Startup"}</option>
+										<option value="interval">{isAr ? "كل فترة زمنية" : "Every N Minutes"}</option>
+										<option value="power_plugged">{isAr ? "عند توصيل الشاحن" : "Charger Plugged"}</option>
+										<option value="power_unplugged">{isAr ? "عند فصل الشاحن" : "On Battery"}</option>
+										<option value="idle">{isAr ? "عند خمول الجهاز" : "Device Idle"}</option>
+										<option value="pomodoro_start">{isAr ? "بدء التركيز" : "Pomodoro Start"}</option>
+										<option value="pomodoro_complete">{isAr ? "انتهاء التركيز" : "Pomodoro End"}</option>
+										<option value="low_battery">{isAr ? "انخفاض البطارية" : "Low Battery"}</option>
+										<option value="prayer_time">{isAr ? "وقت الصلاة" : "Prayer Time"}</option>
+									</ZenithSelect>
+									{(trigger.kind === "app_focused" || trigger.kind === "app_closed") && (
+										<>
+											<input
+												type="text"
+												className="local-auto-input"
+												placeholder="acad.exe"
+												value={trigger.exe}
+												onChange={(e) =>
+													setTrigger({ kind: trigger.kind, exe: e.target.value })
+												}
+											/>
+											<button
+												type="button"
+												className="settings-btn-detect"
+												onClick={() =>
+													setAppPickerTarget(
+														appPickerTarget?.kind === "trigger" ? null : { kind: "trigger" }
+													)
+												}
+											>
+												<AppWindow size={12} />
+												<span>{isAr ? "اختر" : "Pick"}</span>
+											</button>
+										</>
+									)}
+									{trigger.kind === "daily" && (
+										<input
+											type="time"
+											className="local-auto-input local-auto-num"
+											style={{ flex: "0 0 110px", width: 110 }}
+											value={trigger.time_hhmm}
+											onChange={(e) =>
+												setTrigger({
+													kind: "daily",
+													time_hhmm: e.target.value || "22:00",
+													weekdays: trigger.weekdays
+												})
+											}
+										/>
+									)}
+									{trigger.kind === "interval" && (
+										<>
+											<input
+												type="number"
+												min={5}
+												max={480}
+												className="local-auto-input local-auto-num"
+												value={trigger.every_minutes}
+												onChange={(e) =>
+													setTrigger({
+														kind: "interval",
+														every_minutes: Math.max(5, Math.min(480, Number(e.target.value) || 30))
+													})
+												}
+											/>
+											<span className="local-auto-rule-meta">
+												{isAr ? "دقيقة" : "min"}
+											</span>
+										</>
+									)}
+									{trigger.kind === "idle" && (
+										<>
+											<input
+												type="number"
+												min={1}
+												max={240}
+												className="local-auto-input local-auto-num"
+												value={trigger.minutes}
+												onChange={(e) =>
+													setTrigger({
+														kind: "idle",
+														minutes: Math.max(1, Math.min(240, Number(e.target.value) || 10))
+													})
+												}
+											/>
+											<span className="local-auto-rule-meta">
+												{isAr ? "دقيقة" : "min"}
+											</span>
+										</>
+									)}
 								</div>
-								<div className="auto-run-summary">
-									{run.error || run.email_subject || run.ai_output.slice(0, 140)}
+
+								<div className="local-auto-actions-list">
+									{actions.map((act, idx) => (
+										<div key={idx} className="local-auto-action-row">
+											<ZenithSelect
+												className="settings-select"
+												value={act.kind}
+												onChange={(e) => {
+													const next = [...actions];
+													next[idx] = defaultAction(e.target.value as ActionKind);
+													setActions(next);
+												}}
+											>
+												<option value="set_volume">{isAr ? "ضبط الصوت" : "Set Volume"}</option>
+												<option value="set_brightness">{isAr ? "ضبط السطوع" : "Set Brightness"}</option>
+												<option value="set_night_light">{isAr ? "الوضع الليلي" : "Night Light"}</option>
+												<option value="set_keep_awake">{isAr ? "منع السكون" : "Keep Awake"}</option>
+												<option value="set_dnd">{isAr ? "عدم الإزعاج" : "Do Not Disturb"}</option>
+												<option value="launch_app">{isAr ? "فتح برنامج" : "Launch App"}</option>
+												<option value="open_folder">{isAr ? "فتح مجلد" : "Open Folder"}</option>
+												<option value="media_play_pause">{isAr ? "إيقاف/تشغيل الوسائط" : "Media Play/Pause"}</option>
+												<option value="clear_clipboard">{isAr ? "مسح الحافظة" : "Clear Clipboard"}</option>
+												<option value="notify_notch">{isAr ? "تنبيه النوتش" : "Notch Alert"}</option>
+												<option value="open_url">{isAr ? "فتح رابط HTTPS" : "Open HTTPS URL"}</option>
+												<option value="webhook_post">Webhook POST</option>
+											</ZenithSelect>
+
+											{(act.kind === "set_volume" ||
+												act.kind === "set_brightness" ||
+												act.kind === "set_night_light") && (
+												<input
+													type="number"
+													min={act.kind === "set_brightness" ? 5 : 0}
+													max={100}
+													className="local-auto-input local-auto-num"
+													value={act.percent}
+													onChange={(e) => {
+														const next = [...actions];
+														next[idx] = {
+															...act,
+															percent: Math.max(0, Math.min(100, Number(e.target.value) || 0))
+														};
+														setActions(next);
+													}}
+												/>
+											)}
+
+											{(act.kind === "set_keep_awake" || act.kind === "set_dnd") && (
+												<ZenithSelect
+													className="settings-select"
+													value={act.enabled ? "true" : "false"}
+													onChange={(e) => {
+														const next = [...actions];
+														next[idx] = { ...act, enabled: e.target.value === "true" };
+														setActions(next);
+													}}
+												>
+													<option value="true">{isAr ? "تشغيل" : "On"}</option>
+													<option value="false">{isAr ? "إيقاف" : "Off"}</option>
+												</ZenithSelect>
+											)}
+
+											{act.kind === "notify_notch" && (
+												<input
+													type="text"
+													className="local-auto-input"
+													placeholder={isAr ? "نص التنبيه..." : "Alert message..."}
+													value={act.message}
+													onChange={(e) => {
+														const next = [...actions];
+														next[idx] = { ...act, message: e.target.value };
+														setActions(next);
+													}}
+												/>
+											)}
+
+											{(act.kind === "open_url" || act.kind === "webhook_post") && (
+												<input
+													type="text"
+													className="local-auto-input"
+													placeholder="https://..."
+													value={act.url}
+													onChange={(e) => {
+														const next = [...actions];
+														next[idx] = { ...act, url: e.target.value };
+														setActions(next);
+													}}
+												/>
+											)}
+
+											{act.kind === "launch_app" && (
+												<>
+													<input
+														type="text"
+														className="local-auto-input"
+														placeholder={isAr ? "مسار البرنامج (.exe أو .lnk)" : "App path (.exe or .lnk)"}
+														value={act.path}
+														onChange={(e) => {
+															const next = [...actions];
+															next[idx] = {
+																...act,
+																path: e.target.value,
+																name: act.name || exeFromPath(e.target.value)
+															};
+															setActions(next);
+														}}
+													/>
+													<button
+														type="button"
+														className="settings-btn-detect"
+														onClick={() =>
+															setAppPickerTarget(
+																appPickerTarget?.kind === "action" && appPickerTarget.index === idx
+																	? null
+																	: { kind: "action", index: idx }
+															)
+														}
+													>
+														<AppWindow size={12} />
+														<span>{isAr ? "اختر برنامج" : "Pick App"}</span>
+													</button>
+												</>
+											)}
+
+											{act.kind === "open_folder" && (
+												<input
+													type="text"
+													className="local-auto-input"
+													placeholder={isAr ? "مسار المجلد..." : "C:\\Users\\...\\Folder"}
+													value={act.path}
+													onChange={(e) => {
+														const next = [...actions];
+														next[idx] = { ...act, path: e.target.value };
+														setActions(next);
+													}}
+												/>
+											)}
+
+											{actions.length > 1 && (
+												<button
+													type="button"
+													className="local-auto-icon-btn"
+													onClick={() => setActions(actions.filter((_, i) => i !== idx))}
+												>
+													<Trash2 size={13} />
+												</button>
+											)}
+										</div>
+									))}
 								</div>
-								{run.status === "pending_approval" && (
-									<div className="auto-actions-row">
-										<button
-											type="button"
-											className="settings-btn tr-accent-btn"
-											onClick={() => invoke("automations_approve_run", { runId: run.id })}
-										>
-											<Check size={13} />
-											{at.approveSend}
-										</button>
-										<button
-											type="button"
-											className="settings-btn"
-											onClick={() => invoke("automations_reject_run", { runId: run.id })}
-										>
-											<X size={13} />
-											{at.reject}
-										</button>
+
+								{appPickerTarget && (
+									<div className="local-auto-app-picker">
+										<div className="local-auto-app-search">
+											<Search size={13} />
+											<input
+												type="text"
+												className="local-auto-input"
+												placeholder={isAr ? "ابحث في البرامج المثبتة..." : "Search installed apps..."}
+												value={appSearch}
+												onChange={(e) => setAppSearch(e.target.value)}
+											/>
+											<button
+												type="button"
+												className="local-auto-icon-btn"
+												onClick={() => setAppPickerTarget(null)}
+											>
+												<X size={13} />
+											</button>
+										</div>
+										<div className="local-auto-app-list">
+											{loadingApps ? (
+												<div className="local-auto-empty">
+													{isAr ? "جاري تحميل البرامج..." : "Loading apps..."}
+												</div>
+											) : filteredApps.length === 0 ? (
+												<div className="local-auto-empty">
+													{isAr ? "لا توجد نتائج مطابقة" : "No matching apps"}
+												</div>
+											) : (
+												filteredApps.map((app) => (
+													<button
+														key={`${app.path}-${app.executable ?? ""}`}
+														type="button"
+														className="local-auto-app-item"
+														onClick={() => handlePickApp(app)}
+													>
+														{appIcons[app.path] ? (
+															<img src={appIcons[app.path]} alt="" className="local-auto-app-icon" />
+														) : (
+															<AppWindow size={14} />
+														)}
+														<span className="local-auto-app-name">{app.name}</span>
+														<span className="local-auto-app-exe">{app.executable ?? ""}</span>
+													</button>
+												))
+											)}
+										</div>
 									</div>
 								)}
+
+								{errorMsg && <div className="local-auto-rule-meta">{errorMsg}</div>}
+
+								<div className="local-auto-editor-footer">
+									<button
+										type="button"
+										className="settings-btn-detect"
+										onClick={() => setActions([...actions, { kind: "set_dnd", enabled: true }])}
+									>
+										<Plus size={12} />
+										<span>{isAr ? "إضافة إجراء" : "Add Action"}</span>
+									</button>
+									<button
+										type="button"
+										className="settings-btn-detect"
+										onClick={() => void handleSave()}
+									>
+										<span>{isAr ? "حفظ القاعدة" : "Save Rule"}</span>
+									</button>
+								</div>
+							</div>
+						)}
+
+						{snapshot.rules.length === 0 && !editorOpen && (
+							<div className="local-auto-empty">
+								{isAr
+									? "لا توجد قواعد بعد. اختر قالباً جاهزاً بالأعلى أو أضف قاعدة جديدة."
+									: "No rules yet. Pick a preset above or create a new rule."}
+							</div>
+						)}
+
+						{snapshot.rules.map((rule, idx) => (
+							<div
+								key={rule.id}
+								className={`local-auto-rule-row ${
+									idx < snapshot.rules.length - 1 ? "has-divider" : ""
+								}`}
+							>
+								<div className="local-auto-rule-info">
+									<span className="local-auto-rule-name">{rule.name}</span>
+									<span className="local-auto-rule-meta">
+										{triggerLabel(rule.trigger)} →{" "}
+										{rule.actions.map(actionLabel).join(" · ")}
+									</span>
+								</div>
+								<div className="local-auto-rule-controls">
+									<button
+										type="button"
+										className="local-auto-icon-btn"
+										title={isAr ? "تشغيل الآن" : "Run now"}
+										onClick={() => void invoke("automations_run_now", { ruleId: rule.id })}
+									>
+										<Play size={13} />
+									</button>
+									<button
+										type="button"
+										className="local-auto-icon-btn"
+										title={isAr ? "تعديل" : "Edit"}
+										onClick={() => openEdit(rule)}
+									>
+										<Pencil size={13} />
+									</button>
+									<label className="toggle-switch">
+										<input
+											type="checkbox"
+											checked={rule.enabled}
+											onChange={() =>
+												void invoke("automations_toggle_rule", {
+													ruleId: rule.id,
+													enabled: !rule.enabled
+												})
+											}
+										/>
+										<span className="slider"></span>
+									</label>
+									<button
+										type="button"
+										className="local-auto-icon-btn"
+										title={isAr ? "حذف" : "Delete"}
+										onClick={() => void invoke("automations_delete_rule", { ruleId: rule.id })}
+									>
+										<Trash2 size={13} />
+									</button>
+								</div>
 							</div>
 						))}
 					</div>
+
+					{snapshot.runs.length > 0 && (
+						<>
+							<div className="setting-group-label">{isAr ? "السجل الأخير" : "Recent Runs"}</div>
+							<div className="setting-group">
+								<SettingRow
+									icon={Workflow}
+									label={isAr ? "سجل التنفيذ" : "Execution Log"}
+									desc={isAr ? `آخر ${snapshot.runs.length} عمليات` : `Last ${snapshot.runs.length} runs`}
+									divider
+								>
+									<button
+										type="button"
+										className="settings-btn-detect"
+										onClick={() => void invoke("automations_clear_runs")}
+									>
+										<span>{isAr ? "مسح السجل" : "Clear"}</span>
+									</button>
+								</SettingRow>
+								{snapshot.runs.slice(0, 6).map((run, idx, arr) => (
+									<div
+										key={run.id}
+										className={`local-auto-rule-row ${idx < arr.length - 1 ? "has-divider" : ""}`}
+									>
+										<div className="local-auto-rule-info">
+											<span className="local-auto-rule-name">{run.rule_name}</span>
+											<span className="local-auto-rule-meta">
+												{run.status} · {run.summary}
+											</span>
+										</div>
+									</div>
+								))}
+							</div>
+						</>
+					)}
 				</>
 			)}
-		</div>
+		</>
 	);
 }

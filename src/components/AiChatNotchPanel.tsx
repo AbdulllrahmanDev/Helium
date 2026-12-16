@@ -511,20 +511,10 @@ export function AiChatNotchPanel({
 													onClick={async () => {
 														setExecutedActions((p) => ({ ...p, [msg.id]: "Running..." }));
 														try {
-															if (parsed?.action === "create_automation") {
-																await invoke("automations_upsert_task", {
-																	input: {
-																		name: parsed.name || "AI Task",
-																		prompt: parsed.prompt || "",
-																		output_format: parsed.output_format || "text",
-																		default_recipient: parsed.default_recipient || "",
-																		approval_mode: parsed.approval_mode || "approve",
-																		schedule: parsed.schedule || { kind: "daily", time_hhmm: "09:00", interval_minutes: 60, weekdays: [1, 2, 3, 4, 5] }
-																	}
+															if (parsed?.action === "run_automation" && (parsed.rule_id || parsed.task_id)) {
+																await invoke("automations_run_now", {
+																	ruleId: parsed.rule_id || parsed.task_id
 																});
-																setExecutedActions((p) => ({ ...p, [msg.id]: "Saved ✓" }));
-															} else if (parsed?.action === "run_automation" && parsed.task_id) {
-																await invoke("automations_run_now", { taskId: parsed.task_id });
 																setExecutedActions((p) => ({ ...p, [msg.id]: "Triggered ✓" }));
 															}
 														} catch {

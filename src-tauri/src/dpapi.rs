@@ -133,6 +133,35 @@ pub fn decrypt_sensitive_settings(settings: &mut HashMap<String, serde_json::Val
     }
 }
 
+pub fn random_hex(num_bytes: usize) -> String {
+    use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    let mut buf = vec![0u8; num_bytes];
+    if !buf.is_empty() {
+        let status = unsafe {
+            BCryptGenRandom(None, &mut buf, BCRYPT_USE_SYSTEM_PREFERRED_RNG)
+        };
+        if status.is_err() {
+            panic!("BCryptGenRandom failed: {:?}", status);
+        }
+    }
+    let mut out = String::with_capacity(num_bytes * 2);
+    for b in buf {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +213,19 @@ mod tests {
             on_disk["zenith-translator-openai-api-key"],
             serde_json::json!("sk-openai-xyz")
         );
+    }
+
+    #[test]
+    fn random_hex_and_constant_time_eq_work() {
+        let a = random_hex(16);
+        let b = random_hex(16);
+        assert_eq!(a.len(), 32);
+        assert_eq!(b.len(), 32);
+        assert_ne!(a, b);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+
+        assert!(constant_time_eq(b"secret-token", b"secret-token"));
+        assert!(!constant_time_eq(b"secret-token", b"secret-tokeN"));
+        assert!(!constant_time_eq(b"short", b"longer"));
     }
 }

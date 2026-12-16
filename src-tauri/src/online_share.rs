@@ -142,6 +142,7 @@ async fn ensure_cloudflared(app: &AppHandle) -> Result<PathBuf, String> {
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
@@ -207,9 +208,10 @@ pub fn build_multipart_body(
         );
     }
     let safe_name = filename.replace(['"', '\r', '\n'], "_");
+    let safe_field = file_field.replace(['"', '\r', '\n'], "_");
     let _ = write!(
         body,
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"{file_field}\"; filename=\"{safe_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"{safe_field}\"; filename=\"{safe_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
     );
     body.extend_from_slice(file_bytes);
     let _ = write!(body, "\r\n--{boundary}--\r\n");
@@ -536,6 +538,7 @@ async fn share_via_temp_upload(
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
@@ -598,6 +601,7 @@ async fn share_via_custom_webhook(
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
