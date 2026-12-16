@@ -921,7 +921,12 @@ body {
 .setting-item {
 	display: flex;
 	align-items: center;
+	gap: 12px;
 	padding: 10px 14px;
+}
+
+.setting-item > :not(.setting-icon-bg):not(.setting-info) {
+	flex-shrink: 0;
 }
 
 .setting-divider {
@@ -958,8 +963,9 @@ body {
 .setting-info {
 	display: flex;
 	flex-direction: column;
-	gap: 1px;
+	gap: 2px;
 	flex: 1;
+	min-width: 0;
 }
 
 .setting-label {
@@ -970,9 +976,9 @@ body {
 
 .setting-desc {
 	font-size: 11px;
+	line-height: 1.4;
 	color: var(--text-muted);
 	opacity: 0.8;
-	white-space: nowrap;
 }
 
 .sidebar-tab > span {
@@ -1083,6 +1089,7 @@ body {
 	display: inline-block;
 	width: 42px;
 	height: 24px;
+	flex-shrink: 0;
 }
 
 .toggle-switch input {
