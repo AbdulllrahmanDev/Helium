@@ -1033,6 +1033,21 @@ pub(super) fn toggle_start_menu(app: &AppHandle) {
             }
             re_assert_topmost(hwnd);
         }
+
+        if crate::state::NATIVE_TASKBAR_HIDDEN.load(Ordering::Relaxed) {
+            for delay_ms in [0u64, 60, 180] {
+                if delay_ms > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+                }
+                if !crate::state::NATIVE_TASKBAR_HIDDEN.load(Ordering::Relaxed) {
+                    break;
+                }
+                let _ = crate::utils::set_taskbar_visibility(false, false);
+                if let Some((hwnd, _)) = target_hwnd {
+                    re_assert_topmost(hwnd);
+                }
+            }
+        }
     });
 }
 

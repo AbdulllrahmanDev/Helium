@@ -5261,7 +5261,7 @@ input:checked + .slider:before {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 10px 12px;
+	padding: 9px 12px;
 	border-radius: 10px;
 	font-size: 12px;
 	font-weight: 500;
@@ -5269,15 +5269,44 @@ input:checked + .slider:before {
 }
 
 .shortcuts-status-banner.is-clean {
-	background: rgba(52, 211, 153, 0.12);
-	border: 1px solid rgba(52, 211, 153, 0.28);
-	color: #34d399;
+	background: transparent;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	color: var(--text-color);
+	opacity: 0.85;
+}
+
+.light-mode .shortcuts-status-banner.is-clean {
+	border-color: rgba(0, 0, 0, 0.1);
 }
 
 .shortcuts-status-banner.has-conflict {
-	background: rgba(239, 68, 68, 0.12);
-	border: 1px solid rgba(239, 68, 68, 0.32);
+	background: rgba(239, 68, 68, 0.08);
+	border: 1px solid rgba(239, 68, 68, 0.25);
 	color: #f87171;
+}
+
+.shortcut-row {
+	flex-wrap: nowrap;
+	gap: 10px;
+}
+
+.shortcut-row .setting-info {
+	flex: 1;
+	min-width: 0;
+}
+
+.shortcut-row .setting-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: nowrap;
+	min-width: 0;
+}
+
+.shortcut-row .setting-label > span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .shortcut-row.is-conflicting {
@@ -5287,7 +5316,7 @@ input:checked + .slider:before {
 .shortcut-cat-pill,
 .shortcut-conflict-pill {
 	display: inline-block;
-	margin-inline-start: 6px;
+	flex-shrink: 0;
 	padding: 1px 6px;
 	border-radius: 6px;
 	font-size: 10px;
@@ -5296,55 +5325,59 @@ input:checked + .slider:before {
 }
 
 .shortcut-cat-pill {
-	background: rgba(255, 255, 255, 0.08);
-	opacity: 0.75;
+	background: rgba(255, 255, 255, 0.07);
+	opacity: 0.72;
 }
 
 .light-mode .shortcut-cat-pill {
-	background: rgba(0, 0, 0, 0.07);
+	background: rgba(0, 0, 0, 0.06);
 }
 
 .shortcut-conflict-pill {
-	background: rgba(239, 68, 68, 0.2);
+	background: rgba(239, 68, 68, 0.18);
 	color: #f87171;
 }
 
 .shortcut-row-actions {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
 	flex-shrink: 0;
 }
 
 .shortcut-kbd {
 	padding: 3px 8px;
 	border-radius: 6px;
-	border: 1px solid rgba(255, 255, 255, 0.14);
-	background: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	background: rgba(255, 255, 255, 0.04);
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 11px;
+	white-space: nowrap;
 }
 
 .light-mode .shortcut-kbd {
-	border-color: rgba(0, 0, 0, 0.14);
-	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.12);
+	background: rgba(0, 0, 0, 0.04);
 }
 
-.shortcut-state-pill {
-	padding: 2px 6px;
-	border-radius: 6px;
-	font-size: 10px;
-	font-weight: 600;
+.shortcut-state-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	background: transparent;
 }
 
-.shortcut-state-pill.is-active {
-	background: rgba(52, 211, 153, 0.14);
-	color: #34d399;
+.shortcut-state-icon.is-active {
+	color: var(--text-color);
+	opacity: 0.78;
 }
 
-.shortcut-state-pill.is-disabled {
-	background: rgba(255, 255, 255, 0.06);
-	opacity: 0.55;
+.shortcut-state-icon.is-disabled {
+	color: var(--text-muted);
+	opacity: 0.45;
+	font-size: 11px;
 }
 
 .shortcut-jump-btn {
@@ -5352,14 +5385,15 @@ input:checked + .slider:before {
 	height: 24px;
 	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 6px;
-	background: rgba(255, 255, 255, 0.05);
+	background: rgba(255, 255, 255, 0.04);
 	color: inherit;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	cursor: pointer;
+	transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .shortcut-jump-btn:hover {
-	background: rgba(255, 255, 255, 0.14);
+	background: rgba(255, 255, 255, 0.1);
 }

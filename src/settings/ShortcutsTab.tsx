@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Keyboard } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BadgeCheck, Keyboard } from "lucide-react";
 import { useI18n } from "../i18n";
 import {
 	detectShortcutConflicts,
@@ -29,7 +29,7 @@ export function ShortcutsTab({ entries, onNavigateTab }: ShortcutsTabProps) {
 				{conflictCount > 0 ? (
 					<AlertTriangle size={15} strokeWidth={2} />
 				) : (
-					<CheckCircle2 size={15} strokeWidth={2} />
+					<BadgeCheck size={16} strokeWidth={1.9} />
 				)}
 				<span>
 					{conflictCount > 0 ? st.conflictsFound(conflictCount) : st.noConflicts}
@@ -66,9 +66,15 @@ export function ShortcutsTab({ entries, onNavigateTab }: ShortcutsTabProps) {
 										{entry.combo || "—"}
 									</kbd>
 									<span
-										className={`shortcut-state-pill ${entry.enabled ? "is-active" : "is-disabled"}`}
+										className={`shortcut-state-icon ${entry.enabled ? "is-active" : "is-disabled"}`}
+										title={entry.enabled ? st.active : st.disabled}
+										aria-label={entry.enabled ? st.active : st.disabled}
 									>
-										{entry.enabled ? st.active : st.disabled}
+										{entry.enabled ? (
+											<BadgeCheck size={15} strokeWidth={1.9} />
+										) : (
+											"—"
+										)}
 									</span>
 									<button
 										type="button"

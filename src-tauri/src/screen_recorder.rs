@@ -97,15 +97,23 @@ fn set_and_emit_status(app: &AppHandle, status: ScreenRecordStatus) {
 }
 
 fn find_ffmpeg_exe(app: &AppHandle) -> Option<PathBuf> {
-    if let Ok(local_dir) = app.path().app_local_data_dir() {
+    let base_dirs = [
+        app.path().app_config_dir().ok(),
+        app.path().app_local_data_dir().ok(),
+    ];
+    for base in base_dirs.into_iter().flatten() {
         let candidates = [
-            local_dir.join("converter").join("bin").join("ffmpeg.exe"),
-            local_dir
-                .join("converter")
+            base.join("converter").join("bin").join("ffmpeg.exe"),
+            base.join("converter")
+                .join("engines")
+                .join("ffmpeg")
+                .join("bin")
+                .join("ffmpeg.exe"),
+            base.join("converter")
                 .join("engines")
                 .join("ffmpeg")
                 .join("ffmpeg.exe"),
-            local_dir.join("bin").join("ffmpeg.exe"),
+            base.join("bin").join("ffmpeg.exe"),
         ];
         for c in candidates {
             if c.is_file() {

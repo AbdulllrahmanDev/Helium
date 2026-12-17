@@ -138,11 +138,17 @@ export function NotchRecordingTab({
 				unlisten = fn;
 			})
 			.catch(() => {});
-		listen<{ id?: string; percent?: number | null }>("converter-engine-progress", (ev) => {
-			if (ev.payload?.id === "ffmpeg" && typeof ev.payload.percent === "number") {
-				setFfmpegProgress(ev.payload.percent);
+		listen<{ id?: string; fraction?: number | null; percent?: number | null }>(
+			"converter-engine-progress",
+			(ev) => {
+				if (ev.payload?.id !== "ffmpeg") return;
+				if (typeof ev.payload.fraction === "number") {
+					setFfmpegProgress(Math.round(ev.payload.fraction * 100));
+				} else if (typeof ev.payload.percent === "number") {
+					setFfmpegProgress(Math.round(ev.payload.percent));
+				}
 			}
-		})
+		)
 			.then((fn) => {
 				unlistenProgress = fn;
 			})
@@ -241,7 +247,7 @@ export function NotchRecordingTab({
 		setFfmpegProgress(null);
 		setActionError(null);
 		try {
-			await invoke("converter_ensure_core").catch(() => {});
+			await invoke("converter_ensure_core");
 			await invoke("converter_install_engine", { id: "ffmpeg" });
 			await loadSources();
 		} catch (e) {

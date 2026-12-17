@@ -122,8 +122,8 @@ export function OverlaysTab({
 	toggleMicOverlay,
 	warmthOverlayEnabled,
 	toggleWarmthOverlay,
-	excludedApps,
-	setExcludedApps
+	excludedApps: _excludedApps,
+	setExcludedApps: _setExcludedApps
 }: OverlaysTabProps) {
 	const { t } = useI18n();
 	const ov = t.overlays;
@@ -286,17 +286,6 @@ export function OverlaysTab({
 						<input type="checkbox" checked={warmthOverlayEnabled} onChange={toggleWarmthOverlay} />
 						<span className="slider"></span>
 					</label>
-				</SettingRow>
-
-				<SettingRow icon={Shield} label={ov.excludedApps} desc={ov.excludedAppsDesc} divider={false}>
-					<input
-						type="text"
-						className="setting-text-input"
-						value={excludedApps}
-						placeholder={ov.excludedAppsPlaceholder}
-						onChange={(e) => setExcludedApps(e.target.value)}
-						style={{ width: 220 }}
-					/>
 				</SettingRow>
 			</div>
 		</>
