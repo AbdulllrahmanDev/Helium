@@ -1,4 +1,4 @@
-import { Volume2, Sun, ArrowLeftToLine, ArrowRightToLine, Keyboard, Mic, Moon, AlertTriangle, Shield, ArrowLeftRight } from "lucide-react";
+import { Volume2, Sun, Keyboard, Mic, Moon, AlertTriangle, Shield, ArrowLeftRight } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { ZenithSelect } from "../components/ZenithSelect";
 import { useI18n } from "../i18n";
@@ -110,12 +110,12 @@ export function OverlaysTab({
 	setKeyboardOverlaySide,
 	volumeOverlayEnabled,
 	toggleVolumeOverlay,
-	volumeEdgeEnabled,
-	toggleVolumeEdge,
+	volumeEdgeEnabled: _volumeEdgeEnabled,
+	toggleVolumeEdge: _toggleVolumeEdge,
 	brightnessOverlayEnabled,
 	toggleBrightnessOverlay,
-	brightnessEdgeEnabled,
-	toggleBrightnessEdge,
+	brightnessEdgeEnabled: _brightnessEdgeEnabled,
+	toggleBrightnessEdge: _toggleBrightnessEdge,
 	keyboardOverlayEnabled,
 	toggleKeyboardOverlay,
 	micOverlayEnabled,
@@ -190,19 +190,6 @@ export function OverlaysTab({
 					</label>
 				</SettingRow>
 
-				{volumeOverlayEnabled && (
-					<SettingRow
-						icon={ArrowLeftToLine}
-						label={ov.showOnEdgeHover}
-						desc={ov.volumeEdgeDesc}
-					>
-						<label className="toggle-switch">
-							<input type="checkbox" checked={volumeEdgeEnabled} onChange={toggleVolumeEdge} />
-							<span className="slider"></span>
-						</label>
-					</SettingRow>
-				)}
-
 				<SettingRow icon={Sun} label={ov.brightnessHud} desc={ov.brightnessHudDesc}>
 					{brightnessOverlayEnabled && (
 						<SideSelector
@@ -221,23 +208,6 @@ export function OverlaysTab({
 						<span className="slider"></span>
 					</label>
 				</SettingRow>
-
-				{brightnessOverlayEnabled && (
-					<SettingRow
-						icon={ArrowRightToLine}
-						label={ov.showOnEdgeHover}
-						desc={ov.brightnessEdgeDesc}
-					>
-						<label className="toggle-switch">
-							<input
-								type="checkbox"
-								checked={brightnessEdgeEnabled}
-								onChange={toggleBrightnessEdge}
-							/>
-							<span className="slider"></span>
-						</label>
-					</SettingRow>
-				)}
 
 				<SettingRow icon={Keyboard} label={ov.keyboardHud} desc={ov.keyboardHudDesc}>
 					{keyboardOverlayEnabled && (
