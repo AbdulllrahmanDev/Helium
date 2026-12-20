@@ -3606,7 +3606,7 @@ function App() {
 			: notchPosition;
 
 	const pillTargetY = !isReady
-		? 250
+		? -14
 		: !notchEnabled
 			? -150
 			: isVisible
@@ -3961,7 +3961,7 @@ function App() {
 					onMouseLeave={() => setIsNotchHovered(false)}
 					onWheel={handleWheel}
 					initial={{
-						y: 250,
+						y: -14,
 						width: 30.6,
 						height: 44.2,
 						borderTopLeftRadius: 18,

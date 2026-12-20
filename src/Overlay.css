@@ -39,10 +39,52 @@ body,
 	z-index: 9999;
 }
 
-.splash-logo {
+.splash-stage {
+	position: relative;
 	width: 120px;
 	height: 120px;
-	object-fit: contain;
+	overflow: visible;
+}
+
+.splash-arcs {
+	position: absolute;
+	inset: 0;
+	width: 120px;
+	height: 120px;
+	will-change: transform, opacity, filter;
+	pointer-events: none;
+}
+
+.splash-orb-top {
+	position: absolute;
+	left: 98.5px;
+	top: 21.5px;
+	width: 30.3px;
+	height: 30.3px;
+	margin: -15.15px 0 0 -15.15px;
+	border-radius: 50%;
+	background: #f97316;
+	box-shadow:
+		0 0 18px rgba(249, 115, 22, 0.55),
+		0 0 36px rgba(249, 115, 22, 0.25);
+	will-change: transform, opacity;
+	pointer-events: none;
+}
+
+.splash-orb-bottom {
+	position: absolute;
+	left: 26.8px;
+	top: 93.2px;
+	width: 20.2px;
+	height: 20.2px;
+	margin: -10.1px 0 0 -10.1px;
+	border-radius: 50%;
+	background: #2563eb;
+	box-shadow:
+		0 0 14px rgba(37, 99, 235, 0.5),
+		0 0 28px rgba(56, 189, 248, 0.22);
+	will-change: transform, opacity;
+	pointer-events: none;
 }
 
 /* ─── Auto-Update Splash ─────────────────────────────────────────────────── */

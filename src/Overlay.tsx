@@ -1292,7 +1292,7 @@ function OverlayApp() {
 			setMode("splash");
 			invoke("set_splash_fullscreen", { fullscreen: true });
 			if (version) localStorage.setItem("helium-app-version", version);
-			setTimeout(() => emit("splash-done"), 2800);
+			setTimeout(() => emit("splash-done"), 2300);
 		};
 
 		// First run or old version without version key — splash immediately
@@ -1802,23 +1802,87 @@ function OverlayApp() {
 						exit={{ opacity: 0 }}
 						transition={{ duration: 0.3 }}
 					>
-						<motion.img
-							src="/helium-white.svg"
-							className="splash-logo"
-							draggable={false}
-							initial={{ scale: 0, opacity: 0, rotate: 0 }}
-							animate={{
-								scale: [0, 1.1, 1, 1.2, 1, 1, 0.2],
-								opacity: [0, 1, 1, 1, 1, 1, 0],
-								rotate: [0, 0, 0, 0, 0, 540, 1080]
-							}}
-							transition={{
-								duration: 3.2,
-								times: [0, 0.17, 0.3, 0.43, 0.56, 0.78, 1],
-								ease: ["easeOut", "easeInOut", "easeInOut", "easeInOut", "linear", "linear"]
-							}}
-							onAnimationComplete={onSplashComplete}
-						/>
+						<div className="splash-stage" role="img" aria-label="Helium">
+							{/* Gradient blue arcs — dissolve like a mirage, zero rotation */}
+							<motion.svg
+								className="splash-arcs"
+								viewBox="34 32 190 190"
+								fill="none"
+								xmlns="http://www.w3.org/2000/svg"
+								initial={{ scale: 0.82, opacity: 0, y: 0, filter: "blur(8px)" }}
+								animate={{
+									scale: [0.82, 1, 1, 1.15],
+									opacity: [0, 1, 1, 0],
+									y: [0, 0, -3, -12],
+									filter: ["blur(8px)", "blur(0px)", "blur(0px)", "blur(16px)"]
+								}}
+								transition={{
+									duration: 2.2,
+									times: [0, 0.24, 0.56, 1],
+									ease: ["easeOut", "easeInOut", "easeInOut"]
+								}}
+							>
+								<defs>
+									<linearGradient
+										id="splash-helium-blue-grad"
+										x1="46"
+										y1="210"
+										x2="210"
+										y2="45"
+										gradientUnits="userSpaceOnUse"
+									>
+										<stop offset="0%" stopColor="#1D4ED8" />
+										<stop offset="50%" stopColor="#2563EB" />
+										<stop offset="100%" stopColor="#38BDF8" />
+									</linearGradient>
+								</defs>
+								<path
+									fill="url(#splash-helium-blue-grad)"
+									d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z"
+								/>
+								<path
+									fill="url(#splash-helium-blue-grad)"
+									d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z"
+								/>
+							</motion.svg>
+
+							{/* Small lower-left blue orb — glides downward toward the Dock and fades */}
+							<motion.div
+								className="splash-orb-bottom"
+								initial={{ scale: 0.82, opacity: 0, x: 0, y: 0 }}
+								animate={{
+									scale: [0.82, 1, 1, 0.45],
+									opacity: [0, 1, 1, 0.85, 0],
+									x: [0, 0, 0, 33.2],
+									y: [0, 0, -3, "calc(50vh - 24px)"]
+								}}
+								transition={{
+									duration: 2.35,
+									times: [0, 0.22, 0.5, 1],
+									opacity: { duration: 2.35, times: [0, 0.22, 0.5, 0.88, 1] },
+									ease: ["easeOut", "easeInOut", [0.45, 0, 0.2, 1]]
+								}}
+							/>
+
+							{/* Large upper-right orange orb — glides upward to become the Notch */}
+							<motion.div
+								className="splash-orb-top"
+								initial={{ scale: 0.82, opacity: 0, x: 0, y: 0 }}
+								animate={{
+									scale: [0.82, 1, 1.06, 0.55],
+									opacity: [0, 1, 1, 1, 0],
+									x: [0, 0, 0, -38.5],
+									y: [0, 0, -3, "calc(-50vh + 22px)"]
+								}}
+								transition={{
+									duration: 2.45,
+									times: [0, 0.22, 0.48, 1],
+									opacity: { duration: 2.45, times: [0, 0.22, 0.48, 0.9, 1] },
+									ease: ["easeOut", "easeInOut", [0.45, 0, 0.2, 1]]
+								}}
+								onAnimationComplete={onSplashComplete}
+							/>
+						</div>
 					</motion.div>
 				)}
 			</AnimatePresence>
