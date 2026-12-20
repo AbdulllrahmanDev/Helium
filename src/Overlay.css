@@ -66,8 +66,8 @@ body,
 	justify-content: center;
 	padding: 28px 36px;
 	border-radius: 20px;
-	background: var(--zenith-bg, rgba(18, 18, 22, 0.92));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-bg, rgba(18, 18, 22, 0.92));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 	min-width: 260px;
 }
@@ -80,7 +80,7 @@ body,
 }
 
 .update-splash-text {
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 	font-family:
 		"Inter",
 		-apple-system,
@@ -97,14 +97,14 @@ body,
 .update-progress-bar {
 	width: 200px;
 	height: 4px;
-	background: var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-border, rgba(255, 255, 255, 0.12));
 	border-radius: 2px;
 	overflow: hidden;
 }
 
 .update-progress-fill {
 	height: 100%;
-	background: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	background: var(--helium-text, rgba(255, 255, 255, 0.9));
 	border-radius: 2px;
 	transition: width 0.15s linear;
 }
@@ -118,7 +118,7 @@ body,
 	transform: translateY(-50%);
 	overflow: visible;
 	transform-origin: left center;
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 }
 
@@ -169,7 +169,7 @@ body,
 	bottom: 0;
 	left: 0;
 	width: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 20px;
 }
 
@@ -184,7 +184,7 @@ body,
 	padding: 0;
 	border: none;
 	background: transparent;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 }
 
@@ -267,7 +267,7 @@ body,
 	border: 1px solid rgba(255, 255, 255, 0.08);
 	border-radius: 7px;
 	background: rgba(255, 255, 255, 0.05);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-size: 10px;
 	font-weight: 500;
 	display: flex;
@@ -319,7 +319,7 @@ body,
 	border: 1px solid transparent;
 	border-radius: 7px;
 	background: rgba(255, 255, 255, 0.04);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.78;
 	font-size: 10.5px;
 	text-align: start;
@@ -365,11 +365,11 @@ body,
 	overflow-y: auto;
 	overflow-x: hidden;
 	scrollbar-width: thin;
-	scrollbar-color: var(--zenith-border, rgba(255, 255, 255, 0.2)) transparent;
+	scrollbar-color: var(--helium-border, rgba(255, 255, 255, 0.2)) transparent;
 }
 
 .volume-mixer-empty {
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 	font-size: 11px;
 	font-weight: 500;
 	font-family:
@@ -411,7 +411,7 @@ body,
 	bottom: 0;
 	left: 0;
 	width: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 20px;
 	pointer-events: none;
 }
@@ -430,7 +430,7 @@ body,
 	padding: 0;
 	border: none;
 	background: transparent;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 }
 
@@ -448,8 +448,8 @@ body,
 	align-items: center;
 	justify-content: center;
 	border-radius: 5px;
-	background: var(--zenith-border, rgba(255, 255, 255, 0.15));
-	color: var(--zenith-text, white);
+	background: var(--helium-border, rgba(255, 255, 255, 0.15));
+	color: var(--helium-text, white);
 	font-size: 9px;
 	font-weight: 700;
 	font-family:
@@ -521,7 +521,7 @@ body,
 	position: relative;
 	pointer-events: auto;
 	/* Painted by its EdgeSurface child (see components/EdgeSurface.css). */
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 }
 
@@ -549,7 +549,7 @@ body,
 	bottom: 0;
 	left: 0;
 	width: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 20px;
 }
 
@@ -559,7 +559,7 @@ body,
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--zenith-text, rgba(255, 255, 255, 0.95));
+	color: var(--helium-text, rgba(255, 255, 255, 0.95));
 	margin-top: 10px;
 }
 
@@ -597,7 +597,7 @@ body,
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 	cursor: pointer;
 	opacity: 0.72;
 	transition:
@@ -611,7 +611,7 @@ body,
 	border: none;
 	box-shadow: none;
 	opacity: 1;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .hud-mode-flip-btn:active {
@@ -627,7 +627,7 @@ body,
 	transform: translateY(-50%);
 	overflow: visible;
 	transform-origin: left center;
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 }
 
@@ -694,7 +694,7 @@ body,
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	cursor: pointer;
 	transition:
 		opacity 0.16s ease,
@@ -768,7 +768,7 @@ body,
 	height: 196px;
 	position: relative;
 	pointer-events: auto;
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 }
 
@@ -817,7 +817,7 @@ body,
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	cursor: pointer;
 	transition:
 		opacity 0.16s ease,
@@ -891,7 +891,7 @@ body,
 	height: 112px;
 	position: relative;
 	pointer-events: auto;
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 }
 
@@ -911,7 +911,7 @@ body,
 	background: transparent;
 	border: none;
 	box-shadow: none;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.9;
 }
 
@@ -919,7 +919,7 @@ body,
 	font-size: 11px;
 	font-weight: 700;
 	letter-spacing: 0.04em;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-family:
 		"Inter",
 		-apple-system,
@@ -933,7 +933,7 @@ body,
 	font-size: 9px;
 	font-weight: 600;
 	letter-spacing: 0.06em;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	font-family:
 		"Inter",
 		-apple-system,

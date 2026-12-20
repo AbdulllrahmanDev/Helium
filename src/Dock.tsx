@@ -143,15 +143,15 @@ function TaskViewIcon() {
 }
 
 function resolveStartIcon(startIcon: string): string {
-	if (startIcon === "zenith-holographic") return "/zenith-color-1-holographic.svg";
-	if (startIcon === "zenith-emerald") return "/zenith-color-2-emerald.svg";
-	if (startIcon === "zenith-gold") return "/zenith-color-3-gold.svg";
-	if (startIcon === "zenith-iznik-blue") return "/zenith-color-4-iznik-blue.svg";
-	if (startIcon === "zenith-midnight-gold") return "/zenith-color-5-midnight-gold.svg";
-	if (startIcon === "zenith-ivory-emerald") return "/zenith-color-6-ivory-emerald.svg";
+	if (startIcon === "helium-cobalt-orange") return "/helium-color-1-cobalt-orange.svg";
+	if (startIcon === "helium-emerald") return "/helium-color-2-emerald.svg";
+	if (startIcon === "helium-gold") return "/helium-color-3-gold.svg";
+	if (startIcon === "helium-iznik-blue") return "/helium-color-4-iznik-blue.svg";
+	if (startIcon === "helium-violet-cyan") return "/helium-color-5-violet-cyan.svg";
+	if (startIcon === "helium-teal-coral") return "/helium-color-6-teal-coral.svg";
 	if (startIcon === "windows") return "/windows-11.png";
 	if (startIcon.startsWith("custom:")) return startIcon.slice("custom:".length);
-	return "/zenith-white-no-bg-nosmile.svg";
+	return "/helium-white.svg";
 }
 
 // Stable module-level constants so object references never change between renders,
@@ -190,36 +190,36 @@ const Dock = memo(function Dock() {
 	const [activeApps, setActiveApps] = useState<AppInfo[]>([]);
 	const iconsRef = useRef<Record<string, string>>({});
 	const [, setIconsTick] = useState(0);
-	const dockMode = useSetting("zenith-dock-mode");
-	const dockPosition = useSetting("zenith-dock-position");
+	const dockMode = useSetting("helium-dock-mode");
+	const dockPosition = useSetting("helium-dock-position");
 	const isVertical = dockPosition === "left" || dockPosition === "right";
-	const dockPreviewEnabled = useSetting("zenith-dock-preview-enabled");
-	const dockIconOnly = useSetting("zenith-dock-icon-only");
-	const dockSeparatorEnabled = useSetting("zenith-dock-separator-enabled");
-	const dockAdaptive = useSetting("zenith-dock-adaptive");
-	const dockFixedWings = useSetting("zenith-dock-fixed-wings");
-	const dockWingTray = useSetting("zenith-dock-wing-tray");
-	const dockWingMedia = useSetting("zenith-dock-wing-media");
-	const dockFullWidth = useSetting("zenith-dock-full-width");
-	const dockStacksEnabled = useSetting("zenith-dock-stacks-enabled");
-	const dockDragDropOpen = useSetting("zenith-dock-drag-drop-open");
-	const dockWindowActions = useSetting("zenith-dock-window-actions");
-	const dockStacksRaw = useSetting("zenith-dock-stacks");
-	const dockSpacersRaw = useSetting("zenith-dock-spacers");
+	const dockPreviewEnabled = useSetting("helium-dock-preview-enabled");
+	const dockIconOnly = useSetting("helium-dock-icon-only");
+	const dockSeparatorEnabled = useSetting("helium-dock-separator-enabled");
+	const dockAdaptive = useSetting("helium-dock-adaptive");
+	const dockFixedWings = useSetting("helium-dock-fixed-wings");
+	const dockWingTray = useSetting("helium-dock-wing-tray");
+	const dockWingMedia = useSetting("helium-dock-wing-media");
+	const dockFullWidth = useSetting("helium-dock-full-width");
+	const dockStacksEnabled = useSetting("helium-dock-stacks-enabled");
+	const dockDragDropOpen = useSetting("helium-dock-drag-drop-open");
+	const dockWindowActions = useSetting("helium-dock-window-actions");
+	const dockStacksRaw = useSetting("helium-dock-stacks");
+	const dockSpacersRaw = useSetting("helium-dock-spacers");
 	const dockStacks = useMemo(() => parseDockStacks(dockStacksRaw), [dockStacksRaw]);
 	const dockSpacers = useMemo(() => parseDockSpacers(dockSpacersRaw), [dockSpacersRaw]);
 	const [openStackId, setOpenStackId] = useState<string | null>(null);
 	const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
-	const dockIsolation = useSetting("zenith-dock-isolation");
+	const dockIsolation = useSetting("helium-dock-isolation");
 	const [currentMonitorId, setCurrentMonitorId] = useState<string | null>(null);
-	const dockTaskView = useSetting("zenith-dock-task-view");
-	const startIcon = useSetting("zenith-start-icon");
-	const dockExtrasPosition = useSetting("zenith-dock-extras-position");
-	const dockExtrasDrives = useSetting("zenith-dock-extras-drives");
-	const dockExtrasRecycleBin = useSetting("zenith-dock-extras-recycle-bin");
-	const dockExtrasHiddenDrives = useSetting("zenith-dock-extras-hidden-drives");
-	const dockExtrasFolders = useSetting("zenith-dock-extras-folders");
-	const dockExtrasCustomFolders = useSetting("zenith-dock-extras-custom-folders");
+	const dockTaskView = useSetting("helium-dock-task-view");
+	const startIcon = useSetting("helium-start-icon");
+	const dockExtrasPosition = useSetting("helium-dock-extras-position");
+	const dockExtrasDrives = useSetting("helium-dock-extras-drives");
+	const dockExtrasRecycleBin = useSetting("helium-dock-extras-recycle-bin");
+	const dockExtrasHiddenDrives = useSetting("helium-dock-extras-hidden-drives");
+	const dockExtrasFolders = useSetting("helium-dock-extras-folders");
+	const dockExtrasCustomFolders = useSetting("helium-dock-extras-custom-folders");
 	const [dockExtras, setDockExtras] = useState<DockExtra[]>([]);
 	const [isMaximized, setIsMaximized] = useState(false);
 	const [previewData, setPreviewData] = useState<{
@@ -257,11 +257,11 @@ const Dock = memo(function Dock() {
 	const [popupBottom, setPopupBottom] = useState(56);
 	const pinnedItemsRef = useRef<AppInfo[]>([]);
 	const handleAppClickRef = useRef<(app: AppInfo) => void>(() => {});
-	const globalScale = useSetting("zenith-scale");
-	const dockScale = useSetting("zenith-dock-scale");
-	const dockIconSize = useSetting("zenith-dock-icon-size");
-	const dockFloating = useSetting("zenith-dock-floating");
-	const dockBottomOffset = useSetting("zenith-dock-bottom-offset");
+	const globalScale = useSetting("helium-scale");
+	const dockScale = useSetting("helium-dock-scale");
+	const dockIconSize = useSetting("helium-dock-icon-size");
+	const dockFloating = useSetting("helium-dock-floating");
+	const dockBottomOffset = useSetting("helium-dock-bottom-offset");
 	const scale = globalScale * dockScale;
 	const dockBaseHeight = Math.max(56, dockIconSize + 20);
 	const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -888,12 +888,12 @@ const Dock = memo(function Dock() {
 
 	const removeExtraFromDock = (extra: DockExtra) => {
 		const next = removeCustomFolder(
-			localStorage.getItem("zenith-dock-extras-custom-folders"),
+			localStorage.getItem("helium-dock-extras-custom-folders"),
 			extra.path
 		);
-		localStorage.setItem("zenith-dock-extras-custom-folders", next);
+		localStorage.setItem("helium-dock-extras-custom-folders", next);
 		invoke("save_setting", {
-			key: "zenith-dock-extras-custom-folders",
+			key: "helium-dock-extras-custom-folders",
 			value: next
 		}).catch(console.error);
 		closeMenu();
@@ -903,9 +903,9 @@ const Dock = memo(function Dock() {
 	const hideDriveFromDock = (extra: DockExtra) => {
 		const letter = driveLetter(extra);
 		if (!letter) return;
-		const next = hideDrive(localStorage.getItem("zenith-dock-extras-hidden-drives"), letter);
-		localStorage.setItem("zenith-dock-extras-hidden-drives", next);
-		invoke("save_setting", { key: "zenith-dock-extras-hidden-drives", value: next }).catch(
+		const next = hideDrive(localStorage.getItem("helium-dock-extras-hidden-drives"), letter);
+		localStorage.setItem("helium-dock-extras-hidden-drives", next);
+		invoke("save_setting", { key: "helium-dock-extras-hidden-drives", value: next }).catch(
 			showActionError
 		);
 		closeMenu();
@@ -917,9 +917,9 @@ const Dock = memo(function Dock() {
 
 	// Like the taskbar's "Hide Task View button"; Settings turns it back on.
 	const hideTaskView = () => {
-		settingsStore.setLocal("zenith-dock-task-view", "false");
-		localStorage.setItem("zenith-dock-task-view", "false");
-		invoke("save_setting", { key: "zenith-dock-task-view", value: "false" }).catch(
+		settingsStore.setLocal("helium-dock-task-view", "false");
+		localStorage.setItem("helium-dock-task-view", "false");
+		invoke("save_setting", { key: "helium-dock-task-view", value: "false" }).catch(
 			showActionError
 		);
 		closeMenu();
@@ -1144,7 +1144,7 @@ const Dock = memo(function Dock() {
 			}
 
 			// A pinned shell id and a visible window can have different paths
-			// (for example io.github.abdulllrahmandev.zenith and zenith.exe). Match both visible
+			// (for example io.github.abdulllrahmandev.helium and helium.exe). Match both visible
 			// and background apps so the window cannot become a second dock item.
 			const equivalent = activeApps.find(
 				(app) => !matchedRunningKeys.has(itemKey(app)) && isSameApp(p, app)
@@ -1702,7 +1702,7 @@ const Dock = memo(function Dock() {
 											<img
 												src={resolveStartIcon(startIcon)}
 												alt={t.dockUi.start}
-												className="zenith-icon-img"
+												className="helium-icon-img"
 												style={
 													startIcon.startsWith("custom:") ? { borderRadius: "8px" } : undefined
 												}
@@ -1970,12 +1970,12 @@ const Dock = memo(function Dock() {
 														// browser and its PWAs share one path, so it would leak one item's
 														// icon onto the others.
 														const allowPathFallback = !isHost || !app.is_running;
-														const isZenithOrSettings =
+														const isHeliumOrSettings =
 															app.name.toLowerCase() === "settings" ||
-																	app.name.toLowerCase() === "zenith" ||
-																	app.path.toLowerCase().includes("zenith.exe");
+																	app.name.toLowerCase() === "helium" || app.name.toLowerCase() === "zenith" ||
+																	app.path.toLowerCase().includes("helium.exe");
 
-														const icon = isZenithOrSettings
+														const icon = isHeliumOrSettings
 															? (customIcons[cacheKey] || resolveStartIcon(startIcon))
 															: (customIcons[cacheKey] ||
 																(allowPathFallback && customIcons[app.path]) ||
@@ -1987,7 +1987,7 @@ const Dock = memo(function Dock() {
 															<img
 																src={icon}
 																alt={app.name}
-																className={isZenithOrSettings ? "zenith-icon-img" : ""}
+																className={isHeliumOrSettings ? "helium-icon-img" : ""}
 																draggable={false}
 															/>
 														) : (
@@ -2048,7 +2048,7 @@ const Dock = memo(function Dock() {
 																		deleteDockStack(dockStacks, stack.id)
 																	);
 																	invoke("save_setting", {
-																		key: "zenith-dock-stacks",
+																		key: "helium-dock-stacks",
 																		value: next
 																	}).catch(showActionError);
 																	setOpenStackId(null);
@@ -2081,7 +2081,7 @@ const Dock = memo(function Dock() {
 																				removeAppFromStack(dockStacks, itemKey(sa))
 																			);
 																			invoke("save_setting", {
-																				key: "zenith-dock-stacks",
+																				key: "helium-dock-stacks",
 																				value: next
 																			}).catch(showActionError);
 																		}}
@@ -2221,12 +2221,12 @@ const Dock = memo(function Dock() {
 												// browser and its PWAs share one path, so it would leak one item's
 												// icon onto the others.
 												const allowPathFallback = !isHost || !app.is_running;
-												const isZenithOrSettings =
+												const isHeliumOrSettings =
 													app.name.toLowerCase() === "settings" ||
-													app.name.toLowerCase() === "zenith" ||
-													app.path.toLowerCase().includes("zenith.exe");
+													app.name.toLowerCase() === "helium" || app.name.toLowerCase() === "zenith" ||
+													app.path.toLowerCase().includes("helium.exe");
 
-												const icon = isZenithOrSettings
+												const icon = isHeliumOrSettings
 													? (customIcons[cacheKey] || resolveStartIcon(startIcon))
 													: (customIcons[cacheKey] ||
 														(allowPathFallback && customIcons[app.path]) ||
@@ -2238,7 +2238,7 @@ const Dock = memo(function Dock() {
 													<img
 														src={icon}
 														alt={app.name}
-														className={isZenithOrSettings ? "zenith-icon-img" : ""}
+														className={isHeliumOrSettings ? "helium-icon-img" : ""}
 														draggable={false}
 													/>
 												) : (
@@ -2434,10 +2434,10 @@ const Dock = memo(function Dock() {
 							</div>
 							<div
 								className="menu-item has-submenu"
-								onMouseEnter={() => setActiveSubmenu("zenith")}
+								onMouseEnter={() => setActiveSubmenu("helium")}
 								onMouseLeave={() => setActiveSubmenu(null)}
 							>
-								{t.dockUi.menu.zenithOptions}
+								{t.dockUi.menu.heliumOptions}
 								<span className="submenu-arrow">▶</span>
 								<div className="submenu">
 									<div
@@ -2449,8 +2449,8 @@ const Dock = memo(function Dock() {
 									>
 										{t.dockUi.menu.openSettings}
 									</div>
-									<div className="menu-item" onClick={() => invoke("restart_zenith")}>
-										{t.dockUi.menu.restartZenith}
+									<div className="menu-item" onClick={() => invoke("restart_helium")}>
+										{t.dockUi.menu.restartHelium}
 									</div>
 									<div
 										className="menu-item"
@@ -2462,8 +2462,8 @@ const Dock = memo(function Dock() {
 										{t.dockUi.menu.clearIconCache}
 									</div>
 									<div className="menu-divider" />
-									<div className="menu-item quit" onClick={() => invoke("quit_zenith")}>
-										{t.dockUi.menu.quitZenith}
+									<div className="menu-item quit" onClick={() => invoke("quit_helium")}>
+										{t.dockUi.menu.quitHelium}
 									</div>
 								</div>
 							</div>
@@ -2562,7 +2562,7 @@ const Dock = memo(function Dock() {
 															toggleDockSpacer(dockSpacers, itemKey(app))
 														);
 														invoke("save_setting", {
-															key: "zenith-dock-spacers",
+															key: "helium-dock-spacers",
 															value: next
 														}).catch(showActionError);
 														closeMenu();
@@ -2584,7 +2584,7 @@ const Dock = memo(function Dock() {
 															)
 														);
 														invoke("save_setting", {
-															key: "zenith-dock-stacks",
+															key: "helium-dock-stacks",
 															value: next
 														}).catch(showActionError);
 														closeMenu();
@@ -2634,10 +2634,10 @@ const Dock = memo(function Dock() {
 							</div>
 							<div
 								className="menu-item has-submenu"
-								onMouseEnter={() => setActiveSubmenu("zenith")}
+								onMouseEnter={() => setActiveSubmenu("helium")}
 								onMouseLeave={() => setActiveSubmenu(null)}
 							>
-								{t.dockUi.menu.zenithOptions}
+								{t.dockUi.menu.heliumOptions}
 								<span className="submenu-arrow">▶</span>
 								<div className="submenu">
 									<div
@@ -2649,8 +2649,8 @@ const Dock = memo(function Dock() {
 									>
 										{t.dockUi.menu.openSettings}
 									</div>
-									<div className="menu-item" onClick={() => invoke("restart_zenith")}>
-										{t.dockUi.menu.restartZenith}
+									<div className="menu-item" onClick={() => invoke("restart_helium")}>
+										{t.dockUi.menu.restartHelium}
 									</div>
 									<div
 										className="menu-item"
@@ -2662,8 +2662,8 @@ const Dock = memo(function Dock() {
 										{t.dockUi.menu.clearIconCache}
 									</div>
 									<div className="menu-divider" />
-									<div className="menu-item quit" onClick={() => invoke("quit_zenith")}>
-										{t.dockUi.menu.quitZenith}
+									<div className="menu-item quit" onClick={() => invoke("quit_helium")}>
+										{t.dockUi.menu.quitHelium}
 									</div>
 								</div>
 							</div>

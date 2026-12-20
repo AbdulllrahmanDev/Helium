@@ -17,10 +17,10 @@ static KEYBOARD_HOOK: AtomicIsize = AtomicIsize::new(0);
 
 /// Win+1-9 is the only feature that needs a global keyboard hook: Explorer
 /// already registers those hotkeys, so `RegisterHotKey` can't claim them.
-/// Volume and brightness keys are left to Windows, and Zenith's overlays follow
+/// Volume and brightness keys are left to Windows, and Helium's overlays follow
 /// the resulting changes instead. The hook only exists while Win+1-9 is in use
 /// (the dock replaces the taskbar and the setting is on); the rest of the time
-/// Zenith doesn't see the keyboard at all.
+/// Helium doesn't see the keyboard at all.
 pub fn setup_keyboard_hook(app_handle: AppHandle) {
     let _ = KEYBOARD_HOOK_APP_HANDLE.set(app_handle.clone());
     std::thread::spawn(move || {
@@ -68,13 +68,13 @@ fn dock_win_number_enabled() -> bool {
     let Some(app) = KEYBOARD_HOOK_APP_HANDLE.get() else {
         return true;
     };
-    crate::utils::get_setting_str(app, "zenith-dock-win-number-enabled")
+    crate::utils::get_setting_str(app, "helium-dock-win-number-enabled")
         .map(|v| v != "false")
         .unwrap_or(true)
 }
 
-/// Whether one of Zenith's HUD overlays is enabled (`zenith-volume-overlay-enabled`,
-/// `zenith-brightness-overlay-enabled`). With an overlay off, the matching keys
+/// Whether one of Helium's HUD overlays is enabled (`helium-volume-overlay-enabled`,
+/// `helium-brightness-overlay-enabled`). With an overlay off, the matching keys
 /// and the native flyout are left to Windows instead of being taken over.
 pub(super) fn overlay_enabled(app: &AppHandle, key: &str) -> bool {
     crate::utils::get_setting_str(app, key)
@@ -161,8 +161,8 @@ pub(super) fn is_palette_shortcut(
 }
 
 fn notch_palette_enabled(app: &AppHandle) -> bool {
-    overlay_enabled(app, "zenith-notch-enabled")
-        && overlay_enabled(app, "zenith-notch-palette-enabled")
+    overlay_enabled(app, "helium-notch-enabled")
+        && overlay_enabled(app, "helium-notch-palette-enabled")
 }
 
 fn emit_palette_toggle() {

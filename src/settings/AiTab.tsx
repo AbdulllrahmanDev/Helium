@@ -25,8 +25,8 @@ import {
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { HotkeyRecorder } from "./HotkeyRecorder";
-import { ZenithSelect } from "../components/ZenithSelect";
-import { ZenithAiIcon } from "../icons/ZenithAiIcon";
+import { HeliumSelect } from "../components/HeliumSelect";
+import { HeliumAiIcon } from "../icons/HeliumAiIcon";
 import { useI18n } from "../i18n";
 import type { LocalModelCatalogEntry } from "../types/automations";
 
@@ -200,8 +200,8 @@ export function AiTab(props: AiTabProps) {
 
 	const selectLocalModel = async (id: string) => {
 		try {
-			localStorage.setItem("zenith-translator-local-model-id", id);
-			await invoke("save_setting", { key: "zenith-translator-local-model-id", value: id });
+			localStorage.setItem("helium-translator-local-model-id", id);
+			await invoke("save_setting", { key: "helium-translator-local-model-id", value: id });
 			refreshLocalModels();
 		} catch {}
 	};
@@ -352,7 +352,7 @@ export function AiTab(props: AiTabProps) {
 														style={
 															localStatus.downloading
 																? {
-																		backgroundImage: `linear-gradient(${dir === "rtl" ? "to left" : "to right"}, var(--zenith-text, #ffffff) ${progressPct}%, rgba(255, 255, 255, 0.08) ${progressPct}%)`
+																		backgroundImage: `linear-gradient(${dir === "rtl" ? "to left" : "to right"}, var(--helium-text, #ffffff) ${progressPct}%, rgba(255, 255, 255, 0.08) ${progressPct}%)`
 																	}
 																: undefined
 														}
@@ -385,7 +385,7 @@ export function AiTab(props: AiTabProps) {
 				</div>
 			)}
 			<SettingRow icon={Clock} label={ai.localIdleTimeout} desc={ai.localIdleTimeoutDesc}>
-			<ZenithSelect
+			<HeliumSelect
 				className="settings-select"
 				value={props.localAiIdleTimeout}
 				onChange={(e) =>
@@ -399,7 +399,7 @@ export function AiTab(props: AiTabProps) {
 				<option value="300">{ai.localIdle5m}</option>
 				<option value="600">{ai.localIdle10m}</option>
 				<option value="900">{ai.localIdle15m}</option>
-			</ZenithSelect>
+			</HeliumSelect>
 		</SettingRow>
 		</>
 	);
@@ -547,7 +547,7 @@ export function AiTab(props: AiTabProps) {
 				{props.translatorEngine === "cloud" ? (
 					<>
 						<SettingRow icon={Globe} label={tr.cloudProvider} desc={tr.cloudProviderDesc}>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={props.translatorProvider}
 								onChange={(e) => {
@@ -561,7 +561,7 @@ export function AiTab(props: AiTabProps) {
 								<option value="groq">{ai.providerGroq}</option>
 								<option value="openai">{ai.providerOpenai}</option>
 								<option value="custom">{tr.providerCustom}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<div className="tr-api-block">
@@ -587,7 +587,7 @@ export function AiTab(props: AiTabProps) {
 										</div>
 										<div className="tr-custom-field">
 											<label className="tr-custom-label">{tr.customFormatLabel}</label>
-											<ZenithSelect
+											<HeliumSelect
 												dir="ltr"
 												className="settings-select tr-custom-format-select"
 												value={props.translatorCustomApiFormat}
@@ -601,7 +601,7 @@ export function AiTab(props: AiTabProps) {
 												<option value="openai">OpenAI-Compatible</option>
 												<option value="anthropic">Anthropic (Claude)</option>
 												<option value="gemini">Google Gemini</option>
-											</ZenithSelect>
+											</HeliumSelect>
 										</div>
 									</div>
 
@@ -686,11 +686,11 @@ export function AiTab(props: AiTabProps) {
 				</SettingRow>
 
 				<SettingRow
-					icon={ZenithAiIcon}
+					icon={HeliumAiIcon}
 					label={ai.chatDefaultProvider}
 					desc={ai.chatDefaultProviderDesc}
 				>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={props.aiChatProvider}
 						onChange={(e) =>
@@ -711,7 +711,7 @@ export function AiTab(props: AiTabProps) {
 						<option value="openai">{ai.providerOpenai}</option>
 						<option value="custom">{ai.providerCustom}</option>
 						<option value="local">{ai.providerLocal}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				{props.translatorEngine !== "local" && props.aiChatProvider === "local" && renderLocalIdleTimeoutRow()}
@@ -838,7 +838,7 @@ export function AiTab(props: AiTabProps) {
 				) : (
 					<>
 				<SettingRow icon={Cpu} label={ai.voiceModel} desc={ai.voiceModelDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={props.voiceModel}
 						onChange={(e) =>
@@ -848,7 +848,7 @@ export function AiTab(props: AiTabProps) {
 						<option value="base">{ai.voiceModelBase}</option>
 						<option value="small">{ai.voiceModelSmall}</option>
 						<option value="turbo">{ai.voiceModelTurbo}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<div className="tr-local-box">
@@ -901,7 +901,7 @@ export function AiTab(props: AiTabProps) {
 										style={
 											voiceStatus.downloading
 												? {
-														backgroundImage: `linear-gradient(${dir === "rtl" ? "to left" : "to right"}, var(--zenith-text, #ffffff) ${voiceProgressPct}%, rgba(255, 255, 255, 0.08) ${voiceProgressPct}%)`
+														backgroundImage: `linear-gradient(${dir === "rtl" ? "to left" : "to right"}, var(--helium-text, #ffffff) ${voiceProgressPct}%, rgba(255, 255, 255, 0.08) ${voiceProgressPct}%)`
 													}
 												: undefined
 										}
@@ -950,7 +950,7 @@ export function AiTab(props: AiTabProps) {
 				)}
 
 				<SettingRow icon={Languages} label={ai.voiceLanguage} desc={ai.voiceLanguageDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={props.voiceLanguage}
 						onChange={(e) =>
@@ -963,7 +963,7 @@ export function AiTab(props: AiTabProps) {
 						<option value="en">{ai.voiceLangEn}</option>
 						<option value="ar-en">{ai.voiceLangArEn}</option>
 						<option value="auto">{ai.voiceLangAuto}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={Keyboard} label={ai.voiceHotkey} desc={ai.voiceHotkeyDesc}>
@@ -1008,7 +1008,7 @@ export function AiTab(props: AiTabProps) {
 					label={ai.voiceOutputMode}
 					desc={ai.voiceOutputModeDesc}
 				>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={props.voiceOutputMode}
 						onChange={(e) =>
@@ -1021,7 +1021,7 @@ export function AiTab(props: AiTabProps) {
 						<option value="shelf">{ai.voiceOutputShelf}</option>
 						<option value="note">{ai.voiceOutputNote}</option>
 						<option value="task">{ai.voiceOutputTask}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow

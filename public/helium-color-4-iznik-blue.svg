@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="34 32 190 190" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Helium — Iznik Blue</title>
+  <defs>
+    <linearGradient id="helium-iznik-grad" x1="46" y1="210" x2="210" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0369A1" />
+      <stop offset="50%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+  <g id="symbol">
+    <path
+      fill="url(#helium-iznik-grad)"
+      d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z"
+    />
+    <path
+      fill="url(#helium-iznik-grad)"
+      d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z"
+    />
+    <circle cx="190" cy="66" r="24" fill="#38BDF8" />
+    <circle cx="76.4" cy="179.6" r="16" fill="#0284C7" />
+  </g>
+</svg>

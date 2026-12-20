@@ -49,7 +49,7 @@ import {
 	X
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { useI18n } from "../i18n";
 import {
 	buildConvertRequestFromOption,
@@ -1399,7 +1399,7 @@ export function ConverterTab({
 				enabled: next
 			});
 			try {
-				localStorage.setItem("zenith-converter-explorer-menu", String(applied));
+				localStorage.setItem("helium-converter-explorer-menu", String(applied));
 			} catch {
 				// Ignore localStorage failures.
 			}
@@ -2022,7 +2022,7 @@ export function ConverterTab({
 				</div>
 
 				<div className="zn-conv-slice-add-row">
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select zn-conv-slice-add-select"
 						value={addSliceSelection[face]}
 						onChange={(e) => {
@@ -2072,7 +2072,7 @@ export function ConverterTab({
 								</option>
 							);
 						})}
-					</ZenithSelect>
+					</HeliumSelect>
 				</div>
 			</div>
 		);
@@ -2190,7 +2190,7 @@ export function ConverterTab({
 					</div>
 
 					<div className="zn-preset-toolbar">
-						<ZenithSelect
+						<HeliumSelect
 							className="settings-select zn-preset-select"
 							value={isCreatingPreset ? "__creating__" : selectedPresetId}
 							onChange={(e) => {
@@ -2228,7 +2228,7 @@ export function ConverterTab({
 										</option>
 									);
 								})}
-						</ZenithSelect>
+						</HeliumSelect>
 					</div>
 
 					<div className="zn-preset-form-grid">
@@ -2329,7 +2329,7 @@ export function ConverterTab({
 
 						<div className="zn-preset-field">
 							<span className="zn-preset-field-label">{c.presets.conflictLabel}</span>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={(presetDraft.conflict as ConflictPolicy) || "rename"}
 								onChange={(e) =>
@@ -2342,12 +2342,12 @@ export function ConverterTab({
 								<option value="rename">{c.presets.conflictRename}</option>
 								<option value="overwrite">{c.presets.conflictOverwrite}</option>
 								<option value="skip">{c.presets.conflictSkip}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</div>
 
 						<div className="zn-preset-field">
 							<span className="zn-preset-field-label">{c.presets.splitModeLabel}</span>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={presetSplitMode}
 								onChange={(e) => {
@@ -2381,7 +2381,7 @@ export function ConverterTab({
 								<option value="none">{c.presets.splitNone}</option>
 								<option value="every">{c.presets.splitEvery}</option>
 								<option value="parts">{c.presets.splitParts}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</div>
 
 						{presetSplitMode !== "none" && (
@@ -2419,7 +2419,7 @@ export function ConverterTab({
 							<>
 								<div className="zn-preset-field">
 									<span className="zn-preset-field-label">{c.presets.isoFsLabel}</span>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={(presetDraft.iso_filesystem as IsoFilesystem) || ""}
 										onChange={(e) =>
@@ -2432,7 +2432,7 @@ export function ConverterTab({
 										<option value="">{c.presets.isoFsDefault}</option>
 										<option value="joliet">{c.presets.isoFsJoliet}</option>
 										<option value="udf201">{c.presets.isoFsUdf}</option>
-									</ZenithSelect>
+									</HeliumSelect>
 								</div>
 
 								<div className="zn-preset-field">
@@ -2986,7 +2986,7 @@ export function ConverterTab({
 									<span className="zn-preset-field-label">
 										{c.history.watchTargetLabel}
 									</span>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={
 											watchTargetMode === "custom"
@@ -3038,7 +3038,7 @@ export function ConverterTab({
 										<option value="__custom__">
 											{c.history.watchTargetCustomOption}
 										</option>
-									</ZenithSelect>
+									</HeliumSelect>
 								</div>
 
 								{watchTargetMode === "custom" ? (
@@ -3504,7 +3504,7 @@ export function ConverterTab({
 							label={c.triggerKey}
 							desc={c.triggerKeyDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={converterTriggerKey}
 								onChange={(e) =>
@@ -3515,7 +3515,7 @@ export function ConverterTab({
 								<option value="alt">{c.triggerAlt}</option>
 								<option value="shift">{c.triggerShift}</option>
 								<option value="right-drag">{c.triggerRightDrag}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow
@@ -3523,7 +3523,7 @@ export function ConverterTab({
 							label={c.flipKey}
 							desc={c.flipKeyDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={converterFlipKey}
 								onChange={(e) =>
@@ -3538,7 +3538,7 @@ export function ConverterTab({
 								<option value="shift">{c.flipShift}</option>
 								<option value="right-click">{c.flipRightClick}</option>
 								<option value="off">{c.flipOff}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow
@@ -3565,7 +3565,7 @@ export function ConverterTab({
 							label={c.outputMode}
 							desc={c.outputModeDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={converterOutputMode}
 								onChange={(e) =>
@@ -3574,7 +3574,7 @@ export function ConverterTab({
 							>
 								<option value="next-to-source">{c.outputNextToSource}</option>
 								<option value="folder">{c.outputFolder}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{converterOutputMode === "folder" && (

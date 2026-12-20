@@ -14,7 +14,7 @@ export interface SettingsStore {
 	resetCache(): void;
 }
 
-const TRANSIENT_STORAGE_KEYS = new Set(["zenith-weather-lat", "zenith-weather-lon"]);
+const TRANSIENT_STORAGE_KEYS = new Set(["helium-weather-lat", "helium-weather-lon"]);
 
 export function createSettingsStore(storage?: StorageLike): SettingsStore {
 	const cache = new Map<string, string | null>();

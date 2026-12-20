@@ -55,7 +55,7 @@ import { PrayerIcon } from "../components/prayer/PrayerArt";
 import { detectLocation } from "../utils/locationService";
 import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { StatusWidgetConfig } from "../components/StatusWidgetConfig";
 import type { WidgetConfig, NotchSettingsTab } from "./types";
 import type { DisplayInfo } from "../dockApps";
@@ -329,7 +329,7 @@ export function NotchTab({
 	useEffect(() => {
 		let cancelled = false;
 		let unlisten: (() => void) | undefined;
-		listen<{ playing?: boolean }>("zenith-athan-state", (event) => {
+		listen<{ playing?: boolean }>("helium-athan-state", (event) => {
 			setTestingAthan(Boolean(event.payload?.playing));
 		})
 			.then((fn) => {
@@ -460,7 +460,7 @@ export function NotchTab({
 					label={n.display}
 					desc={displays.length > 1 ? n.displayMultiDesc : n.displaySingleDesc}
 				>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={displays.length <= 1 ? "primary" : notchDisplay}
 						disabled={displays.length <= 1}
@@ -476,11 +476,11 @@ export function NotchTab({
 										: `${disp.name} (${disp.width}x${disp.height})`}
 								</option>
 							))}
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={PanelTop} label={n.notchBehavior} desc={n.notchBehaviorDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={notchMode}
 						onChange={(e) => setNotchModeValue(e.target.value)}
@@ -489,7 +489,7 @@ export function NotchTab({
 						<option value="smart">{n.modeSmart}</option>
 						<option value="work">{n.modeWork}</option>
 						<option value="peek">{n.modePeek}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				{notchMode === "fixed" && (
@@ -631,7 +631,7 @@ export function NotchTab({
 				)}
 
 				<SettingRow icon={PanelTop} label={n.notchPosition} desc={n.notchPositionDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={notchPosition}
 						onChange={(e) =>
@@ -641,11 +641,11 @@ export function NotchTab({
 						<option value="center">{n.positionCenter}</option>
 						<option value="left">{n.positionLeft}</option>
 						<option value="right">{n.positionRight}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={PanelTop} label={n.navBarPosition} desc={n.navBarPositionDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={notchNavPosition}
 						onChange={(e) =>
@@ -658,7 +658,7 @@ export function NotchTab({
 						<option value="right">{n.navRight}</option>
 						<option value="left">{n.navLeft}</option>
 						<option value="off">{n.navOff}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow
@@ -674,7 +674,7 @@ export function NotchTab({
 
 					{!notchRememberPanel && (
 					<SettingRow icon={PanelTop} label={n.defaultPanel} desc={n.defaultPanelDesc} divider={false}>
-						<ZenithSelect
+						<HeliumSelect
 							className="settings-select"
 							value={notchDefaultPanel}
 							onChange={(e) =>
@@ -688,7 +688,7 @@ export function NotchTab({
 							<option value="prayer" disabled={!prayerEnabled}>{n.panelPrayer}</option>
 							<option value="tasks" disabled={!tasksEnabled}>{n.panelTasks}</option>
 							<option value="ai-chat" disabled={!aiChatEnabled}>{n.panelAiChat}</option>
-						</ZenithSelect>
+						</HeliumSelect>
 					</SettingRow>
 				)}
 
@@ -860,14 +860,14 @@ export function NotchTab({
 										: n.onlineShareCustomDesc
 							}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								value={shareProvider}
 								onChange={(e) => handleShareProviderChange(e.target.value)}
 							>
 								<option value="tunnel">{n.onlineShareProviderTunnel}</option>
 								<option value="temp">{n.onlineShareProviderTemp}</option>
 								<option value="custom">{n.onlineShareProviderCustom}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow
@@ -889,7 +889,7 @@ export function NotchTab({
 								desc={n.onlineShareTempExpiryDesc}
 								divider={false}
 							>
-								<ZenithSelect
+								<HeliumSelect
 									value={shareTempExpiry}
 									onChange={(e) => handleShareTempExpiryChange(e.target.value)}
 								>
@@ -897,7 +897,7 @@ export function NotchTab({
 									<option value="12h">12h</option>
 									<option value="24h">24h</option>
 									<option value="72h">72h</option>
-								</ZenithSelect>
+								</HeliumSelect>
 							</SettingRow>
 						)}
 
@@ -1153,7 +1153,7 @@ export function NotchTab({
 									: n.locationModeManualDesc
 							}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={prayerLocationMode}
 								onChange={(e) =>
@@ -1162,7 +1162,7 @@ export function NotchTab({
 							>
 								<option value="auto">{n.locationAutoOpt}</option>
 								<option value="manual">{n.locationManualOpt}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{/* AUTO MODE: GPS detect button and status (City/Country completely hidden) */}
@@ -1218,7 +1218,7 @@ export function NotchTab({
 											</button>
 										</div>
 									) : (
-										<ZenithSelect
+										<HeliumSelect
 											className="settings-select"
 											value={matchedCountry ? matchedCountry.country : ""}
 											onChange={(e) => handleCountryChange(e.target.value)}
@@ -1233,7 +1233,7 @@ export function NotchTab({
 												</option>
 											))}
 											<option value="custom">{n.otherCustomCountry}</option>
-										</ZenithSelect>
+										</HeliumSelect>
 									)}
 								</SettingRow>
 
@@ -1279,7 +1279,7 @@ export function NotchTab({
 											)}
 										</div>
 									) : (
-										<ZenithSelect
+										<HeliumSelect
 											className="settings-select"
 											value={prayerCity}
 											onChange={(e) => handleCityChange(e.target.value)}
@@ -1295,7 +1295,7 @@ export function NotchTab({
 												</option>
 											))}
 											<option value="custom">{n.otherCity}</option>
-										</ZenithSelect>
+										</HeliumSelect>
 									)}
 								</SettingRow>
 							</>
@@ -1307,7 +1307,7 @@ export function NotchTab({
 							label={n.calcMethod}
 							desc={n.calcMethodDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={prayerMethod}
 								onChange={(e) => setPrayerMethodValue(e.target.value)}
@@ -1322,7 +1322,7 @@ export function NotchTab({
 								<option value="8">{n.calcMethods["8"]}</option>
 								<option value="9">{n.calcMethods["9"]}</option>
 								<option value="10">{n.calcMethods["10"]}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{/* Time Offset */}
@@ -1331,7 +1331,7 @@ export function NotchTab({
 							label={n.timeOffset}
 							desc={n.timeOffsetDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={prayerTimeOffset}
 								onChange={(e) => setPrayerTimeOffsetValue(e.target.value)}
@@ -1341,7 +1341,7 @@ export function NotchTab({
 								<option value="0">{n.offsetZero}</option>
 								<option value="60">{n.offsetPos1}</option>
 								<option value="120">{n.offsetPos2}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{/* Athan Alert */}
@@ -1350,7 +1350,7 @@ export function NotchTab({
 							label={n.athanAlert}
 							desc={n.athanAlertDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={prayerAlertType}
 								onChange={(e) => setPrayerAlertTypeValue(e.target.value)}
@@ -1358,7 +1358,7 @@ export function NotchTab({
 								<option value="sound_notification">{n.alertSoundNotification}</option>
 								<option value="notification_only">{n.alertNotificationOnly}</option>
 								<option value="off">{n.alertOff}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{/* Default Athan Sound */}
@@ -1371,7 +1371,7 @@ export function NotchTab({
 									: "General reciter used for all prayers by default"
 							}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={defaultAthanSound}
 								onChange={(e) => handleDefaultAthanChange(e.target.value as AthanSoundId)}
@@ -1381,7 +1381,7 @@ export function NotchTab({
 										{lang === "ar" ? opt.labelAr : opt.labelEn}
 									</option>
 								))}
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{/* Per-Prayer Athan Overrides (Collapsible) */}
@@ -1459,7 +1459,7 @@ export function NotchTab({
 											<PrayerIcon prayer={key} size={14} />
 											<span>{t.prayer.names[key]}</span>
 										</span>
-										<ZenithSelect
+										<HeliumSelect
 											className="settings-select"
 											value={athanOverrides[key] ?? ""}
 											onChange={(e) => handlePrayerAthanOverride(key, e.target.value)}
@@ -1472,7 +1472,7 @@ export function NotchTab({
 													{lang === "ar" ? opt.labelAr : opt.labelEn}
 												</option>
 											))}
-										</ZenithSelect>
+										</HeliumSelect>
 									</div>
 								))}
 							</div>
@@ -1558,7 +1558,7 @@ export function NotchTab({
 							label={n.clipboardMaxItems}
 							desc={n.clipboardMaxItemsDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								value={clipboardMaxItems}
 								onChange={(e) => handleClipboardMaxItemsChange(e.target.value)}
 							>
@@ -1566,7 +1566,7 @@ export function NotchTab({
 								<option value="40">40</option>
 								<option value="80">80</option>
 								<option value="100">100</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow

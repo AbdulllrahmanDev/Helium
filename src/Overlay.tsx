@@ -184,7 +184,7 @@ const MIXER_MAX_PANEL_WIDTH =
 	MIXER_PANEL_PADDING * 2 +
 	MIXER_MAX_COLUMNS * MIXER_COLUMN_WIDTH +
 	(MIXER_MAX_COLUMNS - 1) * MIXER_COLUMN_GAP;
-// A HUD card's size in CSS px before `zenith-scale`; the backend's edge
+// A HUD card's size in CSS px before `helium-scale`; the backend's edge
 // hit-testing uses the same 42x196.
 const HUD_CARD_WIDTH = 42;
 const HUD_CARD_HEIGHT = 196;
@@ -1075,34 +1075,34 @@ function OverlayApp() {
 		width?: number;
 		height?: number;
 	}>({ x: 0, y: 0 });
-	const mouseRadialEnabled = useSetting("zenith-mouse-radial-enabled");
-	const mouseTriggerMode = useSetting("zenith-mouse-trigger-mode");
-	const mousePlacement = useSetting("zenith-mouse-placement");
-	const mouseSelectionMode = useSetting("zenith-mouse-selection-mode");
-	const mouseAreaWedges = useSetting("zenith-mouse-area-wedges");
-	const mouseInstantActivate = useSetting("zenith-mouse-instant-activate");
-	const mouseInstantDwellMs = useSetting("zenith-mouse-instant-dwell-ms");
-	const mouseInstantSensitivity = useSetting("zenith-mouse-instant-sensitivity");
-	const mouseNumberLaunch = useSetting("zenith-mouse-number-launch");
-	const mouseNumberLabels = useSetting("zenith-mouse-number-labels");
-	const mouseWorkspacePeek = useSetting("zenith-mouse-workspace-peek");
-	const mouseWorkspacePeekStyle = useSetting("zenith-mouse-workspace-peek-style");
-	const mouseWorkspacePeekDelayMs = useSetting("zenith-mouse-workspace-peek-delay-ms");
-	const mouseSoundEnabled = useSetting("zenith-mouse-sound-enabled");
-	const mouseSoundVolume = useSetting("zenith-mouse-sound-volume");
-	const mouseWorkspacesJson = useSetting("zenith-mouse-workspaces");
-	const mouseActiveWorkspaceId = useSetting("zenith-mouse-active-workspace");
-	const mouseMenuRadius = useSetting("zenith-mouse-menu-radius");
-	const mouseIconSize = useSetting("zenith-mouse-icon-size");
-	const mouseAppSpacing = useSetting("zenith-mouse-app-spacing");
-	const mouseBackdropOpacity = useSetting("zenith-mouse-backdrop-opacity");
-	const mouseHoverColor = useSetting("zenith-mouse-hover-color");
-	const mouseActivationThreshold = useSetting("zenith-mouse-activation-threshold");
-	const mouseShowLabels = useSetting("zenith-mouse-show-labels");
-	const mouseAlwaysShowLabels = useSetting("zenith-mouse-always-show-labels");
-	const mouseShowWorkspacePill = useSetting("zenith-mouse-show-workspace-pill");
-	const mouseOpenSound = useSetting("zenith-mouse-open-sound");
-	const mouseHoverSound = useSetting("zenith-mouse-hover-sound");
+	const mouseRadialEnabled = useSetting("helium-mouse-radial-enabled");
+	const mouseTriggerMode = useSetting("helium-mouse-trigger-mode");
+	const mousePlacement = useSetting("helium-mouse-placement");
+	const mouseSelectionMode = useSetting("helium-mouse-selection-mode");
+	const mouseAreaWedges = useSetting("helium-mouse-area-wedges");
+	const mouseInstantActivate = useSetting("helium-mouse-instant-activate");
+	const mouseInstantDwellMs = useSetting("helium-mouse-instant-dwell-ms");
+	const mouseInstantSensitivity = useSetting("helium-mouse-instant-sensitivity");
+	const mouseNumberLaunch = useSetting("helium-mouse-number-launch");
+	const mouseNumberLabels = useSetting("helium-mouse-number-labels");
+	const mouseWorkspacePeek = useSetting("helium-mouse-workspace-peek");
+	const mouseWorkspacePeekStyle = useSetting("helium-mouse-workspace-peek-style");
+	const mouseWorkspacePeekDelayMs = useSetting("helium-mouse-workspace-peek-delay-ms");
+	const mouseSoundEnabled = useSetting("helium-mouse-sound-enabled");
+	const mouseSoundVolume = useSetting("helium-mouse-sound-volume");
+	const mouseWorkspacesJson = useSetting("helium-mouse-workspaces");
+	const mouseActiveWorkspaceId = useSetting("helium-mouse-active-workspace");
+	const mouseMenuRadius = useSetting("helium-mouse-menu-radius");
+	const mouseIconSize = useSetting("helium-mouse-icon-size");
+	const mouseAppSpacing = useSetting("helium-mouse-app-spacing");
+	const mouseBackdropOpacity = useSetting("helium-mouse-backdrop-opacity");
+	const mouseHoverColor = useSetting("helium-mouse-hover-color");
+	const mouseActivationThreshold = useSetting("helium-mouse-activation-threshold");
+	const mouseShowLabels = useSetting("helium-mouse-show-labels");
+	const mouseAlwaysShowLabels = useSetting("helium-mouse-always-show-labels");
+	const mouseShowWorkspacePill = useSetting("helium-mouse-show-workspace-pill");
+	const mouseOpenSound = useSetting("helium-mouse-open-sound");
+	const mouseHoverSound = useSetting("helium-mouse-hover-sound");
 
 	const mouseWheelConfig = useMemo<RadialWheelConfig>(
 		() => ({
@@ -1137,26 +1137,26 @@ function OverlayApp() {
 	const [volume, setVolume] = useState(0.5);
 	const [isMuted, setIsMuted] = useState(false);
 	const [mixerExpanded, setMixerExpanded] = useState(false);
-	const volumeOverlayEnabled = useSetting("zenith-volume-overlay-enabled");
-	const volumeEdgeEnabled = useSetting("zenith-volume-edge-enabled");
+	const volumeOverlayEnabled = useSetting("helium-volume-overlay-enabled");
+	const volumeEdgeEnabled = useSetting("helium-volume-edge-enabled");
 
 	// Brightness state
 	const [brightness, setBrightness] = useState(50);
-	const brightnessOverlayEnabled = useSetting("zenith-brightness-overlay-enabled");
-	const brightnessEdgeEnabled = useSetting("zenith-brightness-edge-enabled");
+	const brightnessOverlayEnabled = useSetting("helium-brightness-overlay-enabled");
+	const brightnessEdgeEnabled = useSetting("helium-brightness-edge-enabled");
 
 	// New Monochrome Side HUDs state
-	const keyboardOverlayEnabled = useSetting("zenith-keyboard-overlay-enabled");
-	const micOverlayEnabled = useSetting("zenith-mic-overlay-enabled");
-	const warmthOverlayEnabled = useSetting("zenith-warmth-overlay-enabled");
-	const dockEnabled = useSetting("zenith-dock-enabled");
-	const dockPosition = useSetting("zenith-dock-position");
-	const volumeSide = useSetting("zenith-volume-overlay-side");
-	const brightnessSide = useSetting("zenith-brightness-overlay-side");
-	const micSide = useSetting("zenith-mic-overlay-side");
-	const warmthSide = useSetting("zenith-warmth-overlay-side");
-	const keyboardSide = useSetting("zenith-keyboard-overlay-side");
-	const overlaysWorkMode = useSetting("zenith-overlays-work-mode");
+	const keyboardOverlayEnabled = useSetting("helium-keyboard-overlay-enabled");
+	const micOverlayEnabled = useSetting("helium-mic-overlay-enabled");
+	const warmthOverlayEnabled = useSetting("helium-warmth-overlay-enabled");
+	const dockEnabled = useSetting("helium-dock-enabled");
+	const dockPosition = useSetting("helium-dock-position");
+	const volumeSide = useSetting("helium-volume-overlay-side");
+	const brightnessSide = useSetting("helium-brightness-overlay-side");
+	const micSide = useSetting("helium-mic-overlay-side");
+	const warmthSide = useSetting("helium-warmth-overlay-side");
+	const keyboardSide = useSetting("helium-keyboard-overlay-side");
+	const overlaysWorkMode = useSetting("helium-overlays-work-mode");
 	const dockBlocksLeft = dockEnabled && dockPosition === "left";
 	const dockBlocksRight = dockEnabled && dockPosition === "right";
 	const effectiveVolumeOverlay =
@@ -1217,17 +1217,17 @@ function OverlayApp() {
 	const lastNonZeroWarmthRef = useRef(45);
 
 	// Shared state
-	const scale = useSetting("zenith-scale");
+	const scale = useSetting("helium-scale");
 	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const hideWindowTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const splashActiveRef = useRef(false);
 	const mixerExpandedRef = useRef(false);
 
 	// Converter overlay state (donut + install card lock HUDs until dismissed/started)
-	const converterEnabled = useSetting("zenith-converter-enabled");
-	const converterBrowserDrag = useSetting("zenith-converter-browser-drag");
-	const converterOutputMode = useSetting("zenith-converter-output-mode");
-	const converterOutputFolder = useSetting("zenith-converter-output-folder");
+	const converterEnabled = useSetting("helium-converter-enabled");
+	const converterBrowserDrag = useSetting("helium-converter-browser-drag");
+	const converterOutputMode = useSetting("helium-converter-output-mode");
+	const converterOutputFolder = useSetting("helium-converter-output-folder");
 	const [converterPhase, setConverterPhase] = useState<ConverterPhase>("idle");
 	const converterLockRef = useRef(false);
 	const converterForceRegionRef = useRef(false);
@@ -1284,14 +1284,14 @@ function OverlayApp() {
 
 	// ── Splash Detection ──
 	useEffect(() => {
-		const firstRun = localStorage.getItem("zenith-first-run") === null;
-		const storedVersion = localStorage.getItem("zenith-app-version");
+		const firstRun = localStorage.getItem("helium-first-run") === null;
+		const storedVersion = localStorage.getItem("helium-app-version");
 
 		const showSplash = (version?: string) => {
 			splashActiveRef.current = true;
 			setMode("splash");
 			invoke("set_splash_fullscreen", { fullscreen: true });
-			if (version) localStorage.setItem("zenith-app-version", version);
+			if (version) localStorage.setItem("helium-app-version", version);
 			setTimeout(() => emit("splash-done"), 2800);
 		};
 
@@ -1300,7 +1300,7 @@ function OverlayApp() {
 			showSplash();
 			// Still try to store the version in the background
 			getVersion()
-				.then((v) => localStorage.setItem("zenith-app-version", v))
+				.then((v) => localStorage.setItem("helium-app-version", v))
 				.catch(() => {});
 			return;
 		}
@@ -1315,13 +1315,13 @@ function OverlayApp() {
 				}
 			})
 			.catch(() => {
-				// Version check failed — let Zenith start
+				// Version check failed — let Helium start
 				emit("splash-done");
 			});
 	}, []);
 
 	const onSplashComplete = useCallback(() => {
-		localStorage.setItem("zenith-first-run", "done");
+		localStorage.setItem("helium-first-run", "done");
 		setTimeout(() => {
 			splashActiveRef.current = false;
 			setMode("idle");
@@ -1803,7 +1803,7 @@ function OverlayApp() {
 						transition={{ duration: 0.3 }}
 					>
 						<motion.img
-							src="/zenith-white-no-bg-nosmile.svg"
+							src="/helium-white.svg"
 							className="splash-logo"
 							draggable={false}
 							initial={{ scale: 0, opacity: 0, rotate: 0 }}
@@ -1835,7 +1835,7 @@ function OverlayApp() {
 						transition={{ duration: 0.25 }}
 					>
 						<div className="update-splash-card">
-							<img src="/zenith-white-no-bg-nosmile.svg" className="update-splash-logo" alt="Zenith" draggable={false} />
+							<img src="/helium-white.svg" className="update-splash-logo" alt="Helium" draggable={false} />
 							<p className="update-splash-text">
 								{updateStatus === "checking" && t.overlayUi.checkingUpdates}
 								{updateStatus === "downloading" && t.overlayUi.downloadingUpdate(updateProgress)}

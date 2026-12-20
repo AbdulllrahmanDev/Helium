@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, Plus, Search, Shield, Trash2, X } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { useI18n } from "../i18n";
 
 export interface AppSuppressionRule {
@@ -80,7 +80,7 @@ export function AppRulesSection({ appRulesJson, onChange }: AppRulesSectionProps
 				const runningList: InstalledAppItem[] = [];
 				for (const app of activeApps) {
 					const exe = exeFromPath(app.executable || app.path);
-					if (!exe || !exe.endsWith(".exe") || exe === "zenith.exe" || seen.has(exe)) continue;
+					if (!exe || !exe.endsWith(".exe") || exe === "helium.exe" || seen.has(exe)) continue;
 					seen.add(exe);
 					runningList.push({ name: app.name || exe, path: app.path, executable: exe });
 				}
@@ -89,7 +89,7 @@ export function AppRulesSection({ appRulesJson, onChange }: AppRulesSectionProps
 				const installedList: InstalledAppItem[] = [];
 				for (const app of installed) {
 					const exe = exeFromPath(app.executable || app.path);
-					if (!exe || !exe.endsWith(".exe") || exe === "zenith.exe" || seen.has(exe)) continue;
+					if (!exe || !exe.endsWith(".exe") || exe === "helium.exe" || seen.has(exe)) continue;
 					seen.add(exe);
 					installedList.push({ name: app.name || exe, path: app.path, executable: exe });
 				}
@@ -319,7 +319,7 @@ export function AppRulesSection({ appRulesJson, onChange }: AppRulesSectionProps
 								)}
 							</div>
 							<div className="app-rules-row-controls">
-								<ZenithSelect
+								<HeliumSelect
 									className="settings-select"
 									value={rule.when}
 									onChange={(e) =>
@@ -330,7 +330,7 @@ export function AppRulesSection({ appRulesJson, onChange }: AppRulesSectionProps
 								>
 									<option value="focused">{g.appRulesWhenFocused}</option>
 									<option value="fullscreen">{g.appRulesWhenFullscreen}</option>
-								</ZenithSelect>
+								</HeliumSelect>
 								<button
 									type="button"
 									className="app-rules-remove-btn"

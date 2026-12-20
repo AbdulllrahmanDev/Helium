@@ -8,7 +8,7 @@ use super::{cli::*, drop_target::*, engines::*, overlay::*, state::*, types::*, 
 
     fn test_paths() -> ConverterPaths {
         let root = PathBuf::from(
-            r"C:\Users\Test\AppData\Roaming\io.github.abdulllrahmandev.zenith\converter",
+            r"C:\Users\Test\AppData\Roaming\io.github.abdulllrahmandev.helium\converter",
         );
         converter_paths_from_root(root)
     }
@@ -273,7 +273,7 @@ use super::{cli::*, drop_target::*, engines::*, overlay::*, state::*, types::*, 
     }
 
     #[test]
-    fn converter_paths_and_isolated_env_stay_under_zenith_converter_root() {
+    fn converter_paths_and_isolated_env_stay_under_helium_converter_root() {
         let paths = test_paths();
         assert_eq!(paths.bin_dir, paths.root.join("bin"));
         assert_eq!(paths.cli_exe, paths.root.join("bin").join("filee-cli.exe"));
@@ -577,7 +577,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn extract_portable_zip_verifies_sha256_and_skips_portable_marker() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_test_{}_{}",
+            "helium_converter_test_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -976,7 +976,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn converter_state_round_trips_atomically_and_caps_recent_at_50() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_state_rt_{}_{}",
+            "helium_converter_state_rt_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1060,7 +1060,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn converter_state_loads_default_when_missing_or_corrupt() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_state_missing_{}_{}",
+            "helium_converter_state_missing_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1088,7 +1088,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
         use base64::Engine;
 
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_thumb_{}_{}",
+            "helium_converter_thumb_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1124,7 +1124,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn crop_image_region_clamps_bounds() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_crop_{}_{}",
+            "helium_converter_crop_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1225,7 +1225,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn crop_image_to_temp_png_handles_same_stem_without_collision() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_crop_collision_{}_{}",
+            "helium_converter_crop_collision_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1283,7 +1283,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     #[test]
     fn crop_image_region_scales_proportionally_for_ref_dimensions() {
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_crop_scale_{}_{}",
+            "helium_converter_crop_scale_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1321,7 +1321,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
         use base64::Engine;
 
         let base = std::env::temp_dir().join(format!(
-            "zenith_converter_preview_{}_{}",
+            "helium_converter_preview_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1638,7 +1638,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     fn parse_convert_cli_args_extracts_paths_after_flag() {
         assert_eq!(
             parse_convert_cli_args(vec![
-                "Zenith.exe".to_string(),
+                "Helium.exe".to_string(),
                 "--convert".to_string(),
                 r"C:\a.png".to_string(),
                 r"D:\b.docx".to_string(),
@@ -1647,7 +1647,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
         );
         assert_eq!(
             parse_convert_cli_args(vec![
-                "Zenith.exe".to_string(),
+                "Helium.exe".to_string(),
                 "--convert".to_string(),
                 "".to_string(),
                 "--self-flag".to_string(),
@@ -1655,7 +1655,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
             ]),
             vec![r"C:\c.webp".to_string()]
         );
-        assert!(parse_convert_cli_args(vec!["Zenith.exe".to_string()]).is_empty());
+        assert!(parse_convert_cli_args(vec!["Helium.exe".to_string()]).is_empty());
     }
 
     #[test]
@@ -1727,7 +1727,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     fn parse_convert_cli_args_deduplicates_and_handles_case() {
         assert_eq!(
             parse_convert_cli_args(vec![
-                "Zenith.exe".to_string(),
+                "Helium.exe".to_string(),
                 "--CONVERT".to_string(),
                 r"C:\photo.png".to_string(),
                 r"C:\photo.png".to_string(),
@@ -1745,7 +1745,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let base = std::env::temp_dir().join(format!(
-            "zenith_dir_hints_test_{}_{}",
+            "helium_dir_hints_test_{}_{}",
             std::process::id(),
             nanos
         ));

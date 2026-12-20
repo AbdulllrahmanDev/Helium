@@ -56,7 +56,7 @@ fn touch_activity() {
 }
 
 fn read_idle_timeout_secs(app: &AppHandle) -> u64 {
-    crate::utils::get_setting_str(app, "zenith-local-ai-idle-timeout")
+    crate::utils::get_setting_str(app, "helium-local-ai-idle-timeout")
         .and_then(|s| s.trim().parse::<u64>().ok())
         .unwrap_or(0)
 }
@@ -144,9 +144,9 @@ pub fn resolve_model_path_for_filename(app: &AppHandle, filename: &str) -> Optio
             return Some(root_models);
         }
     }
-    let zenith_path = translator_models_dir(app).join(filename);
-    if is_valid_file(&zenith_path, MIN_VALID_MODEL_BYTES) {
-        return Some(zenith_path);
+    let helium_path = translator_models_dir(app).join(filename);
+    if is_valid_file(&helium_path, MIN_VALID_MODEL_BYTES) {
+        return Some(helium_path);
     }
     if let Some(appdata) = std::env::var_os("APPDATA") {
         let legacy = PathBuf::from(appdata)
@@ -218,7 +218,7 @@ pub fn runtime_server_exe(app: &AppHandle) -> PathBuf {
     }
     if let Some(appdata) = std::env::var_os("APPDATA") {
         let legacy = PathBuf::from(appdata)
-            .join("io.github.abdulllrahmandev.zenith")
+            .join("io.github.abdulllrahmandev.helium")
             .join("translator")
             .join("runtime")
             .join("llama-server.exe");
@@ -240,7 +240,7 @@ pub fn is_runtime_ready(app: &AppHandle) -> bool {
     }
     if let Some(appdata) = std::env::var_os("APPDATA") {
         let legacy_dir = PathBuf::from(appdata)
-            .join("io.github.abdulllrahmandev.zenith")
+            .join("io.github.abdulllrahmandev.helium")
             .join("translator")
             .join("runtime");
         if legacy_dir.join("llama-server.exe").is_file()
@@ -385,7 +385,7 @@ async fn run_unified_download(app: &AppHandle) -> Result<(), String> {
 
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(20))
-        .user_agent("Zenith-Translator/1.0")
+        .user_agent("Helium-Translator/1.0")
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 

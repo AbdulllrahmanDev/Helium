@@ -12,8 +12,8 @@ import {
 	Type
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
-import { ZenithAiIcon } from "../icons/ZenithAiIcon";
+import { HeliumSelect } from "../components/HeliumSelect";
+import { HeliumAiIcon } from "../icons/HeliumAiIcon";
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { useI18n } from "../i18n";
 
@@ -93,7 +93,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 				</SettingRow>
 
 				<SettingRow
-					icon={ZenithAiIcon}
+					icon={HeliumAiIcon}
 					label={tr.aiManagedTitle}
 					desc={tr.aiManagedDesc}
 				>
@@ -102,7 +102,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 						className="settings-btn tr-accent-btn"
 						onClick={props.onOpenAiTab}
 					>
-						<ZenithAiIcon size={13} />
+						<HeliumAiIcon size={13} />
 						<span>{tr.openAiTabBtn}</span>
 					</button>
 				</SettingRow>
@@ -112,7 +112,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 			<div className="setting-group-label">{tr.modesGroup}</div>
 			<div className="setting-group">
 				<SettingRow icon={Languages} label={tr.targetLanguage} desc={tr.targetLanguageDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={props.translatorTargetLanguage}
 						onChange={(e) => props.handleTranslatorTargetLanguageChange(e.target.value)}
@@ -122,7 +122,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 								{tr.targetLanguages[langKey]}
 							</option>
 						))}
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={Sliders} label={tr.outputMode} desc={tr.outputModeDesc}>
@@ -203,7 +203,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 						onStart={() => setRecordingField("ar_to_en")}
 						onCancel={() => setRecordingField(null)}
 						onSave={(combo) => {
-							props.handleTranslatorHotkeyChange("zenith-translator-hotkey-ar-to-en", combo);
+							props.handleTranslatorHotkeyChange("helium-translator-hotkey-ar-to-en", combo);
 							setRecordingField(null);
 						}}
 					/>
@@ -216,7 +216,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 						onStart={() => setRecordingField("any_to_ar")}
 						onCancel={() => setRecordingField(null)}
 						onSave={(combo) => {
-							props.handleTranslatorHotkeyChange("zenith-translator-hotkey-any-to-ar", combo);
+							props.handleTranslatorHotkeyChange("helium-translator-hotkey-any-to-ar", combo);
 							setRecordingField(null);
 						}}
 					/>
@@ -229,7 +229,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 						onStart={() => setRecordingField("screen")}
 						onCancel={() => setRecordingField(null)}
 						onSave={(combo) => {
-							props.handleTranslatorHotkeyChange("zenith-translator-hotkey-screen", combo);
+							props.handleTranslatorHotkeyChange("helium-translator-hotkey-screen", combo);
 							setRecordingField(null);
 						}}
 					/>
@@ -242,7 +242,7 @@ export function TranslatorTab(props: TranslatorTabProps) {
 						onStart={() => setRecordingField("fullpage")}
 						onCancel={() => setRecordingField(null)}
 						onSave={(combo) => {
-							props.handleTranslatorHotkeyChange("zenith-translator-hotkey-fullpage", combo);
+							props.handleTranslatorHotkeyChange("helium-translator-hotkey-fullpage", combo);
 							setRecordingField(null);
 						}}
 					/>

@@ -360,7 +360,7 @@ pub fn show_overlay_for_radial(app: &AppHandle, cursor_x: i32, cursor_y: i32) {
     crate::converter::reset_converter_state_for_radial(app);
     crate::services::set_radial_menu_open(true);
     let monitor_choice =
-        crate::utils::get_setting_str(app, "zenith-mouse-monitor").unwrap_or_else(|| "cursor".into());
+        crate::utils::get_setting_str(app, "helium-mouse-monitor").unwrap_or_else(|| "cursor".into());
     if let Some(metrics) = position_and_activate_overlay(app, cursor_x, cursor_y, &monitor_choice) {
         let _ = app.emit(
             "radial-open",

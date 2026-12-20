@@ -40,8 +40,8 @@ export const ATHAN_SOUNDS: readonly AthanSoundOption[] = [
 	}
 ];
 
-export const ATHAN_DEFAULT_SETTING_KEY = "zenith-prayer-athan-default";
-export const ATHAN_OVERRIDES_SETTING_KEY = "zenith-prayer-athan-overrides";
+export const ATHAN_DEFAULT_SETTING_KEY = "helium-prayer-athan-default";
+export const ATHAN_OVERRIDES_SETTING_KEY = "helium-prayer-athan-overrides";
 
 const VALID_SOUND_IDS = new Set<AthanSoundId>(ATHAN_SOUNDS.map((s) => s.id));
 

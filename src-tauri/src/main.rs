@@ -127,7 +127,7 @@ fn main() {
             }
         }
         if !dev_server_up {
-            eprintln!("Zenith debug build aborted: Vite dev server is not running on localhost:1420.");
+            eprintln!("Helium debug build aborted: Vite dev server is not running on localhost:1420.");
             return;
         }
     }
@@ -145,15 +145,15 @@ fn main() {
             CreateEventW, CreateMutexW, OpenEventW, SetEvent, SYNCHRONIZATION_ACCESS_RIGHTS,
         };
 
-        let mutex_name: Vec<u16> = "ZenithSingleInstance"
+        let mutex_name: Vec<u16> = "HeliumSingleInstance"
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
-        let event_name: Vec<u16> = "ZenithOpenSettings"
+        let event_name: Vec<u16> = "HeliumOpenSettings"
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
-        let handoff_event_name: Vec<u16> = "ZenithConverterHandoff"
+        let handoff_event_name: Vec<u16> = "HeliumConverterHandoff"
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
@@ -289,8 +289,8 @@ fn main() {
             focus_window,
             focus_app_windows,
             close_window,
-            quit_zenith,
-            restart_zenith,
+            quit_helium,
+            restart_helium,
             get_volume_state,
             get_brightness,
             set_volume,
@@ -480,11 +480,11 @@ fn main() {
             {
                 use tauri::menu::{Menu, MenuItem};
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-                let initial_lang = crate::utils::get_setting_str(app.handle(), "zenith-language");
+                let initial_lang = crate::utils::get_setting_str(app.handle(), "helium-language");
                 let initial_strings = crate::commands::localized_strings(initial_lang.as_deref());
-                let quit_item = MenuItem::with_id(app, "quit", initial_strings.quit_zenith, true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", initial_strings.quit_helium, true, None::<&str>)?;
                 let restart_item =
-                    MenuItem::with_id(app, "restart", initial_strings.restart_zenith, true, None::<&str>)?;
+                    MenuItem::with_id(app, "restart", initial_strings.restart_helium, true, None::<&str>)?;
                 let settings_item =
                     MenuItem::with_id(app, "settings", initial_strings.open_settings, true, None::<&str>)?;
                 let _ = crate::state::TRAY_MENU_HANDLES.set(crate::state::TrayMenuHandles {
@@ -503,16 +503,16 @@ fn main() {
 
                 if let Some(icon) = default_icon {
                     cleanup_stale_tray_icon_from_marker();
-                    let tray = TrayIconBuilder::with_id("zenith-tray")
+                    let tray = TrayIconBuilder::with_id("helium-tray")
                         .icon(icon)
-                        .tooltip("Zenith")
+                        .tooltip("Helium")
                         .menu(&menu)
                         .show_menu_on_left_click(false)
                         .on_menu_event(move |_, event| match event.id().as_ref() {
                             "quit" => {
                                 diagnostics::record("shutdown", "source=tray");
                                 SHUTTING_DOWN.store(true, Ordering::Relaxed);
-                                let _ = ah.remove_tray_by_id("zenith-tray");
+                                let _ = ah.remove_tray_by_id("helium-tray");
                                 cleanup_win32_tray_icon();
                                 crate::notifications::set_native_toast_suppressed(false);
                                 crate::notifications::unhook_toast_win_event_hooks();
@@ -533,7 +533,7 @@ fn main() {
                             "restart" => {
                                 diagnostics::record("restart", "source=tray");
                                 SHUTTING_DOWN.store(true, Ordering::Relaxed);
-                                let _ = ah.remove_tray_by_id("zenith-tray");
+                                let _ = ah.remove_tray_by_id("helium-tray");
                                 cleanup_win32_tray_icon();
                                 crate::notifications::set_native_toast_suppressed(false);
                                 crate::notifications::unhook_toast_win_event_hooks();
@@ -917,7 +917,7 @@ fn main() {
         if let tauri::RunEvent::Exit = event {
             diagnostics::record("exit", "restoring native taskbar");
             SHUTTING_DOWN.store(true, Ordering::Relaxed);
-            let _ = app_handle.remove_tray_by_id("zenith-tray");
+            let _ = app_handle.remove_tray_by_id("helium-tray");
             cleanup_win32_tray_icon();
             crate::notifications::set_native_toast_suppressed(false);
             crate::notifications::unhook_toast_win_event_hooks();
@@ -1027,7 +1027,7 @@ fn ensure_win32_tray_icon_on_main(
     let hicon_valid = !hicon.is_invalid();
 
     let mut tip = [0u16; 128];
-    for (dst, src) in tip.iter_mut().zip("Zenith".encode_utf16()) {
+    for (dst, src) in tip.iter_mut().zip("Helium".encode_utf16()) {
         *dst = src;
     }
 
@@ -1085,7 +1085,7 @@ fn ensure_win32_tray_icon_on_main(
 }
 
 fn tray_hwnd_marker_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("zenith-tray-hwnd.txt")
+    std::env::temp_dir().join("helium-tray-hwnd.txt")
 }
 
 fn save_tray_hwnd_marker(tray_hwnd: isize, tray_id: u32) {

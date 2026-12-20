@@ -45,7 +45,7 @@ fn generate_local_id(prefix: &str) -> String {
 fn http_client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("Zenith/1.3")
+        .user_agent("Helium/1.3")
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))
 }
@@ -180,13 +180,13 @@ fn read_config(app: &AppHandle) -> TasksConfig {
             .trim()
             .to_string()
     };
-    let list_id = get("zenith-tasks-google-list-id");
+    let list_id = get("helium-tasks-google-list-id");
     TasksConfig {
-        notion_token: get("zenith-tasks-notion-token"),
-        notion_tasks_db: get("zenith-tasks-notion-tasks-db"),
-        notion_notes_id: get("zenith-tasks-notion-notes-db"),
-        google_client_id: get("zenith-tasks-google-client-id"),
-        google_client_secret: get("zenith-tasks-google-client-secret"),
+        notion_token: get("helium-tasks-notion-token"),
+        notion_tasks_db: get("helium-tasks-notion-tasks-db"),
+        notion_notes_id: get("helium-tasks-notion-notes-db"),
+        google_client_id: get("helium-tasks-google-client-id"),
+        google_client_secret: get("helium-tasks-google-client-secret"),
         google_list_id: if list_id.is_empty() {
             "@default".to_string()
         } else {
@@ -356,7 +356,7 @@ fn resolve_target_source(app: &AppHandle, requested: Option<String>) -> String {
     let google_ok = !tokens.access_token.is_empty() || !tokens.refresh_token.is_empty();
     let notion_ok =
         !cfg.notion_token.is_empty() && !notion_normalize_id(&cfg.notion_tasks_db).is_empty();
-    let default_src = crate::utils::get_setting_str(app, "zenith-tasks-default-source")
+    let default_src = crate::utils::get_setting_str(app, "helium-tasks-default-source")
         .unwrap_or_else(|| "auto".to_string());
     match default_src.as_str() {
         "google" if google_ok => "google".to_string(),
@@ -1123,7 +1123,7 @@ pub async fn google_start_auth(
         .map_err(|e| format!("Failed to read callback port: {}", e))?
         .port();
     let redirect_uri = format!("http://127.0.0.1:{}/callback", port);
-    let state_nonce = format!("zenith_{}", crate::dpapi::random_hex(16));
+    let state_nonce = format!("helium_{}", crate::dpapi::random_hex(16));
 
     let auth_url = format!(
         "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent&state={}",
@@ -1167,9 +1167,9 @@ pub async fn google_start_auth(
                         && maybe_state.as_deref() == Some(expected_state.as_str());
 
                     let html = if ok {
-                        "<!doctype html><html><body style='font-family:system-ui;background:#0e0e11;color:#f5f5f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center;padding:32px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12)'><h2 style='margin:0 0 8px'>Connected to Zenith</h2><p style='margin:0;opacity:0.75'>Google Tasks is linked. You can close this tab and return to Zenith.</p></div></body></html>"
+                        "<!doctype html><html><body style='font-family:system-ui;background:#0e0e11;color:#f5f5f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center;padding:32px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12)'><h2 style='margin:0 0 8px'>Connected to Helium</h2><p style='margin:0;opacity:0.75'>Google Tasks is linked. You can close this tab and return to Helium.</p></div></body></html>"
                     } else {
-                        "<!doctype html><html><body style='font-family:system-ui;background:#0e0e11;color:#f5f5f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center;padding:32px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12)'><h2 style='margin:0 0 8px'>Sign-in cancelled</h2><p style='margin:0;opacity:0.75'>You can close this tab and try again in Zenith Settings.</p></div></body></html>"
+                        "<!doctype html><html><body style='font-family:system-ui;background:#0e0e11;color:#f5f5f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div style='text-align:center;padding:32px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12)'><h2 style='margin:0 0 8px'>Sign-in cancelled</h2><p style='margin:0;opacity:0.75'>You can close this tab and try again in Helium Settings.</p></div></body></html>"
                     };
                     let response = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -2400,9 +2400,9 @@ mod tests {
     #[test]
     fn parses_oauth_callback_query() {
         let (code, state, err) =
-            parse_oauth_callback_query("GET /callback?code=4%2Fabc&state=zenith_123 HTTP/1.1");
+            parse_oauth_callback_query("GET /callback?code=4%2Fabc&state=helium_123 HTTP/1.1");
         assert_eq!(code.as_deref(), Some("4/abc"));
-        assert_eq!(state.as_deref(), Some("zenith_123"));
+        assert_eq!(state.as_deref(), Some("helium_123"));
         assert_eq!(err, None);
 
         let (code2, _, err2) =

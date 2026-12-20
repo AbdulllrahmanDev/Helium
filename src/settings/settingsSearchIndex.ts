@@ -138,7 +138,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
 	{
 		id: "ai-chat",
 		tab: "ai",
-		titleEn: "Zenith AI Chat & Screen Vision",
+		titleEn: "Helium AI Chat & Screen Vision",
 		titleAr: "محادثة الذكاء الاصطناعي وتحليل الشاشة",
 		keywords: "ai chat gemini openai groq screen capture vision"
 	},
@@ -201,8 +201,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
 	{
 		id: "about-info",
 		tab: "about",
-		titleEn: "About Zenith & Updates",
-		titleAr: "حول Zenith والتحديثات",
+		titleEn: "About Helium & Updates",
+		titleAr: "حول Helium والتحديثات",
 		keywords: "about version update check license"
 	}
 ];

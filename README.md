@@ -1,26 +1,24 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/zenith-logo-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="./assets/zenith-logo-light.svg" />
-  <img alt="Zenith Logo" src="./assets/zenith-logo-dark.svg" width="76" />
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/helium-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/helium-logo-light.svg" />
+  <img alt="Helium Logo" src="./assets/helium-logo-dark.svg" width="76" />
 </picture>
 
-# Zenith
+# Helium
 
 <br/>
 
 <!-- HERO SHOWCASE — full-width cinematic shot or video -->
 <!-- ![Hero](your-hero-url) -->
-<img width="1920" height="1080" alt="Zenith Hero" src="./assets/zenith-hero.jpg" />
-
-<video width="1920" height="1080" src="https://github.com/user-attachments/assets/fa7f949b-d9c3-4a92-b00d-e1132c0f3ff1">
+<img width="1920" height="1080" alt="Helium Hero" src="./assets/helium-hero.jpg" />
 
 </div>
 
 ---
 
-Zenith makes your Windows desktop feel alive.
+Helium makes your Windows desktop feel alive.
 
 Every transition is a physics simulation.
 Every element responds to touch.
@@ -37,7 +35,7 @@ This wakes it up.
 <!-- ![Island Demo](your-island-gif-url) -->
 
 <p align="center">
-  <img width="430" height="70" alt="Zenith Island" src="./assets/zenith-island.png" />
+  <img width="430" height="70" alt="Helium Island" src="./assets/helium-island.png" />
 </p>
 
 A notch at the top of your screen that adapts to what you're doing.
@@ -112,12 +110,12 @@ It feels mechanical. In a good way.
 <!-- ![Dock Demo](your-dock-gif-url) -->
 
 <p align="center">
-  <img width="576" height="102" alt="Zenith Dock" src="./assets/zenith-dock.png" />
+  <img width="576" height="102" alt="Helium Dock" src="./assets/helium-dock.png" />
 </p>
 
 A taskbar that actually moves.
 
-Zenith replaces your native Windows taskbar.
+Helium replaces your native Windows taskbar.
 It sits at the bottom of your screen, always there when you need it.
 
 Drag to reorder.
@@ -166,13 +164,13 @@ It's fast because it has to be.
 ---
 
 <!-- SHOWCASE: Full-width cinematic video or GIF montage -->
-<!-- ![Zenith Montage](your-montage-url) -->
+<!-- ![Helium Montage](your-montage-url) -->
 
 ---
 
 ## 🛡️ Microsoft Defender
 
-Some users may see a Microsoft Defender warning when installing Zenith.
+Some users may see a Microsoft Defender warning when installing Helium.
 
 The executable was submitted directly to Microsoft for analysis. Microsoft reviewed the file and confirmed that it **does not meet their criteria for malware or potentially unwanted applications**, and **the detection has been removed**.
 
@@ -197,13 +195,13 @@ MpCmdRun.exe -SignatureUpdate
 
 ## Get It Running
 
-**Download** the latest build from [Releases](https://github.com/AbdulllrahmanDev/Zenith/releases/latest).
+**Download** the latest build from [Releases](https://github.com/AbdulllrahmanDev/Helium/releases/latest).
 
 Or build from source:
 
 ```bash
-git clone https://github.com/AbdulllrahmanDev/Zenith.git
-cd zenith
+git clone https://github.com/AbdulllrahmanDev/Helium.git
+cd helium
 bun install
 bun run tauri dev
 ```
@@ -214,7 +212,7 @@ You'll need [Rust](https://rustup.rs/) and [Bun](https://bun.sh/). That's it.
 
 ## Contributing
 
-Zenith is open source.
+Helium is open source.
 Found a bug? Open an issue.
 Have an idea? Open a feature request first — we'll agree on the approach before you write code. See [CONTRIBUTING.md](CONTRIBUTING.md).
 Want to just say it's cool? A star goes a long way.

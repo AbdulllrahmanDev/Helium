@@ -36,7 +36,7 @@ import {
 	Eye
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -269,7 +269,7 @@ export function MouseTab({
 
 	const [workspaces, setWorkspaces] = useState<RadialWorkspace[]>(() => {
 		try {
-			const stored = localStorage.getItem("zenith-mouse-workspaces");
+			const stored = localStorage.getItem("helium-mouse-workspaces");
 			return stored ? JSON.parse(stored) : DEFAULT_WORKSPACES;
 		} catch {
 			return DEFAULT_WORKSPACES;
@@ -481,8 +481,8 @@ export function MouseTab({
 	const saveWorkspaces = (updated: RadialWorkspace[]) => {
 		setWorkspaces(updated);
 		const json = JSON.stringify(updated);
-		localStorage.setItem("zenith-mouse-workspaces", json);
-		invoke("save_setting", { key: "zenith-mouse-workspaces", value: json }).catch(() => {});
+		localStorage.setItem("helium-mouse-workspaces", json);
+		invoke("save_setting", { key: "helium-mouse-workspaces", value: json }).catch(() => {});
 	};
 
 	const currentWs = workspaces[selectedWsIndex] || workspaces[0] || DEFAULT_WORKSPACES[0];
@@ -816,9 +816,9 @@ export function MouseTab({
 												setSelectedWsIndex(idx);
 												setEditingSubmenuId(null);
 												setShowAddForm(false);
-												localStorage.setItem("zenith-mouse-active-workspace", ws.id);
+												localStorage.setItem("helium-mouse-active-workspace", ws.id);
 												invoke("save_setting", {
-													key: "zenith-mouse-active-workspace",
+													key: "helium-mouse-active-workspace",
 													value: ws.id
 												}).catch(() => {});
 											}}
@@ -1879,7 +1879,7 @@ export function MouseTab({
 							desc={m.triggerMouseButtonDesc}
 						>
 							<div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-								<ZenithSelect
+								<HeliumSelect
 									className="settings-select"
 									value={mouseTriggerButton}
 									onChange={(e) => handleMouseTriggerButtonChange(e.target.value)}
@@ -1895,7 +1895,7 @@ export function MouseTab({
 									<option value="Ctrl+right">{m.triggers["Ctrl+right"]}</option>
 									<option value="Ctrl+x1">{m.triggers["Ctrl+x1"]}</option>
 									<option value="Ctrl+x2">{m.triggers["Ctrl+x2"]}</option>
-								</ZenithSelect>
+								</HeliumSelect>
 								<button
 									type="button"
 									className={`settings-btn ${recording ? "primary" : ""}`}
@@ -1907,7 +1907,7 @@ export function MouseTab({
 						</SettingRow>
 
 						<div style={{ padding: "10px 14px 4px 14px" }}>
-							<span style={{ fontSize: 11, fontWeight: 600, color: "var(--zenith-text, #fff)" }}>
+							<span style={{ fontSize: 11, fontWeight: 600, color: "var(--helium-text, #fff)" }}>
 								{m.gestureMode}
 							</span>
 							<div className="rovyl-visual-grid">
@@ -1940,7 +1940,7 @@ export function MouseTab({
 						</div>
 
 						<div style={{ padding: "4px 14px 4px 14px" }}>
-							<span style={{ fontSize: 11, fontWeight: 600, color: "var(--zenith-text, #fff)" }}>
+							<span style={{ fontSize: 11, fontWeight: 600, color: "var(--helium-text, #fff)" }}>
 								{m.aimingMechanics}
 							</span>
 							<div className="rovyl-visual-grid">
@@ -1977,7 +1977,7 @@ export function MouseTab({
 							label={m.spawnPosition}
 							desc={m.spawnPositionDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={mousePlacement}
 								onChange={(e) =>
@@ -1986,7 +1986,7 @@ export function MouseTab({
 							>
 								<option value="cursor">{m.underMousePointer}</option>
 								<option value="center">{m.centerOfScreen}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow
@@ -1994,7 +1994,7 @@ export function MouseTab({
 							label={m.targetDisplay}
 							desc={m.targetDisplayDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={mouseMonitor}
 								onChange={(e) =>
@@ -2003,7 +2003,7 @@ export function MouseTab({
 							>
 								<option value="cursor">{m.followMousePointer}</option>
 								<option value="primary">{m.primaryMonitorOnly}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						<SettingRow
@@ -2044,7 +2044,7 @@ export function MouseTab({
 									label={m.peekLayout}
 									desc={m.peekLayoutDesc}
 								>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={mouseWorkspacePeekStyle}
 										onChange={(e) =>
@@ -2055,7 +2055,7 @@ export function MouseTab({
 									>
 										<option value="fan">{m.compactCard}</option>
 										<option value="ring">{m.expandedList}</option>
-									</ZenithSelect>
+									</HeliumSelect>
 								</SettingRow>
 								<SettingRow
 									icon={Sliders}
@@ -2087,7 +2087,7 @@ export function MouseTab({
 							desc={m.dwellLaunchDesc}
 							divider={mouseInstantActivate === "dwell"}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={mouseInstantActivate}
 								onChange={(e) =>
@@ -2096,7 +2096,7 @@ export function MouseTab({
 							>
 								<option value="off">{m.dwellDisabled}</option>
 								<option value="dwell">{m.dwellEnabled}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{mouseInstantActivate === "dwell" && (
@@ -2125,7 +2125,7 @@ export function MouseTab({
 									desc={m.settleSensitivityDesc}
 									divider={false}
 								>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={mouseInstantSensitivity}
 										onChange={(e) =>
@@ -2137,7 +2137,7 @@ export function MouseTab({
 										<option value="low">{m.sensitivityLow}</option>
 										<option value="medium">{m.sensitivityMedium}</option>
 										<option value="high">{m.sensitivityHigh}</option>
-									</ZenithSelect>
+									</HeliumSelect>
 								</SettingRow>
 							</>
 						)}
@@ -2168,7 +2168,7 @@ export function MouseTab({
 									label={m.protectionScope}
 									desc={m.protectionScopeDesc}
 								>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={mouseGameModeScope}
 										onChange={(e) =>
@@ -2177,7 +2177,7 @@ export function MouseTab({
 									>
 										<option value="all">{m.scopeAllFullscreen}</option>
 										<option value="list">{m.scopeBlockedList}</option>
-									</ZenithSelect>
+									</HeliumSelect>
 								</SettingRow>
 
 								{mouseGameModeScope === "list" && (
@@ -2267,7 +2267,7 @@ export function MouseTab({
 								label={m.wheelOpenVoice}
 								desc={m.wheelOpenVoiceDesc}
 							>
-								<ZenithSelect
+								<HeliumSelect
 									className="settings-select"
 									value={mouseOpenSound}
 									onChange={(e) => {
@@ -2282,7 +2282,7 @@ export function MouseTab({
 											{m.radialSounds[s.id as keyof typeof m.radialSounds] ?? s.name}
 										</option>
 									))}
-								</ZenithSelect>
+								</HeliumSelect>
 							</SettingRow>
 
 							<SettingRow
@@ -2290,7 +2290,7 @@ export function MouseTab({
 								label={m.sliceHoverVoice}
 								desc={m.sliceHoverVoiceDesc}
 							>
-								<ZenithSelect
+								<HeliumSelect
 									className="settings-select"
 									value={mouseHoverSound}
 									onChange={(e) => {
@@ -2305,7 +2305,7 @@ export function MouseTab({
 											{m.radialSounds[s.id as keyof typeof m.radialSounds] ?? s.name}
 										</option>
 									))}
-								</ZenithSelect>
+								</HeliumSelect>
 							</SettingRow>
 
 							<div style={{ padding: "12px 14px" }}>

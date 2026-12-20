@@ -193,13 +193,13 @@ const INSTALL_CARD_HEIGHT_EST = 220;
 const PROGRESS_RING_SIZE_EST = 52;
 const WHEEL_FLIP_DEBOUNCE_MS = 140;
 
-function readZenithAccentHex(): { accent: string; isLight: boolean } {
+function readHeliumAccentHex(): { accent: string; isLight: boolean } {
 	if (typeof document === "undefined") {
 		return { accent: "#007AFF", isLight: false };
 	}
 	const root = document.documentElement;
 	const isLight = root.classList.contains("light-mode");
-	const raw = getComputedStyle(root).getPropertyValue("--zenith-accent").trim();
+	const raw = getComputedStyle(root).getPropertyValue("--helium-accent").trim();
 	if (!raw) return { accent: "#007AFF", isLight };
 
 	if (/^#[0-9a-f]{6}$/i.test(raw)) {
@@ -728,7 +728,7 @@ export function ConverterDonut({
 		width: typeof window !== "undefined" ? window.innerWidth || 1920 : 1920,
 		height: typeof window !== "undefined" ? window.innerHeight || 1080 : 1080
 	}));
-	const [themeSnap, setThemeSnap] = useState(() => readZenithAccentHex());
+	const [themeSnap, setThemeSnap] = useState(() => readHeliumAccentHex());
 
 	const installCardRef = useRef<HTMLDivElement | null>(null);
 	const progressRingRef = useRef<HTMLDivElement | null>(null);
@@ -756,8 +756,8 @@ export function ConverterDonut({
 	const enabledRef = useRef(enabled);
 	enabledRef.current = enabled;
 
-	const flipKeySetting = useSettingString("zenith-converter-flip-key", "trigger");
-	const triggerKeySetting = useSettingString("zenith-converter-trigger-key", "ctrl");
+	const flipKeySetting = useSettingString("helium-converter-flip-key", "trigger");
+	const triggerKeySetting = useSettingString("helium-converter-trigger-key", "ctrl");
 
 	useEffect(() => subscribeTauriSettingsSync(), []);
 
@@ -799,7 +799,7 @@ export function ConverterDonut({
 	onRegionInvalidateRef.current = onRegionInvalidate;
 
 	const refreshThemeSnap = useCallback(() => {
-		setThemeSnap(readZenithAccentHex());
+		setThemeSnap(readHeliumAccentHex());
 	}, []);
 
 	const releaseOverlayLock = useCallback(async () => {
@@ -2396,7 +2396,7 @@ export function ConverterDonut({
 									cy={hubDiameter / 2}
 									r={(hubDiameter - 2) / 2}
 									fill="none"
-									stroke={isCenterActive ? accentColor : "var(--zenith-border, rgba(255,255,255,0.22))"}
+									stroke={isCenterActive ? accentColor : "var(--helium-border, rgba(255,255,255,0.22))"}
 									strokeWidth={1.6}
 								/>
 							</svg>

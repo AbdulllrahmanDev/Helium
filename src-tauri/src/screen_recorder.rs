@@ -378,7 +378,7 @@ fn recordings_dir() -> Result<PathBuf, String> {
     let home = std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
         .map_err(|_| "Could not resolve user profile folder".to_string())?;
-    let dir = PathBuf::from(home).join("Videos").join("Zenith Recordings");
+    let dir = PathBuf::from(home).join("Videos").join("Helium Recordings");
     std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating recordings folder: {e}"))?;
     Ok(dir)
 }
@@ -839,10 +839,10 @@ pub async fn screen_recorder_start(
         "{:04}{:02}{:02}_{:02}{:02}{:02}",
         st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond
     );
-    let final_output_path = dir.join(format!("Zenith_{stamp}.mp4"));
+    let final_output_path = dir.join(format!("Helium_{stamp}.mp4"));
     let include_audio = req.include_system_audio || req.include_mic;
     let video_temp_path = if include_audio {
-        dir.join(format!(".zenith_tmp_{stamp}.mp4"))
+        dir.join(format!(".helium_tmp_{stamp}.mp4"))
     } else {
         final_output_path.clone()
     };

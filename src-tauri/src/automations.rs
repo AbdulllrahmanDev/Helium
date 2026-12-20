@@ -155,7 +155,7 @@ fn store_path(app: &AppHandle) -> PathBuf {
     let dir = app
         .path()
         .app_config_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("zenith"));
+        .unwrap_or_else(|_| std::env::temp_dir().join("helium"));
     dir.join("local_automations.json")
 }
 
@@ -368,7 +368,7 @@ async fn execute_action(app: &AppHandle, rule: &LocalAutomationRule, trigger: &s
         AutomationAction::SetDnd { enabled } => {
             let _ = crate::commands::save_setting(
                 app.clone(),
-                "zenith-notifications-silent".to_string(),
+                "helium-notifications-silent".to_string(),
                 serde_json::Value::String(enabled.to_string()),
             );
             Ok(if *enabled { "DND On" } else { "DND Off" }.to_string())
@@ -518,7 +518,7 @@ pub fn on_foreground_app_changed(app: &AppHandle, fg_exe_lower: &str) {
         *guard = fg_exe_lower.to_string();
         prev
     };
-    if crate::utils::get_setting_str(app, "zenith-automations-enabled").as_deref() == Some("false") {
+    if crate::utils::get_setting_str(app, "helium-automations-enabled").as_deref() == Some("false") {
         return;
     }
     let store = load_store(app);
@@ -565,7 +565,7 @@ pub fn start_automations_worker(app: AppHandle) {
         return;
     }
     std::thread::Builder::new()
-        .name("zenith-local-automations".to_string())
+        .name("helium-local-automations".to_string())
         .spawn(move || {
             let worker_started_at = now_ms();
             let mut last_ac_status: Option<u8> =
@@ -575,7 +575,7 @@ pub fn start_automations_worker(app: AppHandle) {
 
             std::thread::sleep(Duration::from_secs(6));
             if !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed)
-                && crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref()
+                && crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref()
                     != Some("false")
             {
                 let store = load_store(&app);
@@ -595,7 +595,7 @@ pub fn start_automations_worker(app: AppHandle) {
                 if crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
                     break;
                 }
-                if crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref()
+                if crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref()
                     == Some("false")
                 {
                     continue;
@@ -792,7 +792,7 @@ pub async fn automations_run_now(app: AppHandle, rule_id: String) -> Result<Auto
 
 #[tauri::command]
 pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Result<usize, String> {
-    if crate::utils::get_setting_str(&app, "zenith-automations-enabled").as_deref() == Some("false") {
+    if crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref() == Some("false") {
         return Ok(0);
     }
     let store = load_store(&app);

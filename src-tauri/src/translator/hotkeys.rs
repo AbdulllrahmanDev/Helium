@@ -175,7 +175,7 @@ where
     }
 
     std::thread::Builder::new()
-        .name("zenith-translator-hotkeys".to_string())
+        .name("helium-translator-hotkeys".to_string())
         .spawn(move || unsafe {
             let mut msg = MSG::default();
             // Ensure Windows creates a message queue for this thread immediately.

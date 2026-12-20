@@ -71,7 +71,7 @@ export function DockFixedWings({
 	onMouseEnter,
 	onMouseLeave
 }: DockFixedWingsProps) {
-	const timeFormat24h = useSetting("zenith-time-format-24h");
+	const timeFormat24h = useSetting("helium-time-format-24h");
 	const [now, setNow] = useState(() => new Date());
 	const [battery, setBattery] = useState<{ level: number; charging: boolean } | null>(null);
 	const [media, setMedia] = useState<MediaPayload | null>(null);

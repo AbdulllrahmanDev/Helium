@@ -127,9 +127,9 @@ async function resolveLocation(forceRefresh = false): Promise<ResolvedLocation> 
 	// 1. Check saved coordinates from the backend settings file.
 	try {
 		const settings = (await invoke("load_settings").catch(() => ({}))) as Record<string, any>;
-		const savedLat = settings["zenith-weather-lat"] ?? settings["bloom-weather-lat"];
-		const savedLon = settings["zenith-weather-lon"] ?? settings["bloom-weather-lon"];
-		const savedCity = settings["zenith-weather-city"] || settings["bloom-weather-city"] || localStorage.getItem("zenith-weather-city") || localStorage.getItem("bloom-weather-city");
+		const savedLat = settings["helium-weather-lat"] ?? settings["bloom-weather-lat"];
+		const savedLon = settings["helium-weather-lon"] ?? settings["bloom-weather-lon"];
+		const savedCity = settings["helium-weather-city"] || settings["bloom-weather-city"] || localStorage.getItem("helium-weather-city") || localStorage.getItem("bloom-weather-city");
 
 		if (savedLat && savedLon) {
 			return {
@@ -161,13 +161,13 @@ async function resolveLocation(forceRefresh = false): Promise<ResolvedLocation> 
 async function persistWeather(temp: number | null, condition: string): Promise<void> {
 	if (temp !== null) {
 		invoke("save_setting", {
-			key: "zenith-weather-cached-temp",
+			key: "helium-weather-cached-temp",
 			value: temp
 		}).catch(() => {});
 	}
 	if (condition) {
 		invoke("save_setting", {
-			key: "zenith-weather-cached-condition",
+			key: "helium-weather-cached-condition",
 			value: condition
 		}).catch(() => {});
 	}
@@ -175,18 +175,18 @@ async function persistWeather(temp: number | null, condition: string): Promise<v
 
 export function useWeather(enabled: boolean) {
 	const [temperature, setTemperature] = useState<number | null>(() => {
-		const cached = localStorage.getItem("zenith-weather-cached-temp");
+		const cached = localStorage.getItem("helium-weather-cached-temp");
 		return cached !== null ? Number(cached) : null;
 	});
 	const [weatherCondition, setWeatherCondition] = useState<string>(
-		() => localStorage.getItem("zenith-weather-cached-condition") || ""
+		() => localStorage.getItem("helium-weather-cached-condition") || ""
 	);
 	const [weatherIcon, setWeatherIcon] = useState<ComponentType<LucideProps>>(() => Thermometer);
 	const [cityName, setCityName] = useState<string>(
-		() => localStorage.getItem("zenith-weather-city") || ""
+		() => localStorage.getItem("helium-weather-city") || ""
 	);
 	const [tempUnit, setTempUnit] = useState<string>(
-		() => localStorage.getItem("zenith-temp-unit") || "celsius"
+		() => localStorage.getItem("helium-temp-unit") || "celsius"
 	);
 
 	const tempUnitRef = useRef(tempUnit);
@@ -212,8 +212,8 @@ export function useWeather(enabled: boolean) {
 				// Update city name if resolved from IP geolocation
 				if (location.city) {
 					setCityName(location.city);
-					localStorage.setItem("zenith-weather-city", location.city);
-					invoke("save_setting", { key: "zenith-weather-city", value: location.city }).catch(
+					localStorage.setItem("helium-weather-city", location.city);
+					invoke("save_setting", { key: "helium-weather-city", value: location.city }).catch(
 						() => {}
 					);
 				}
@@ -235,24 +235,24 @@ export function useWeather(enabled: boolean) {
 		invoke<Record<string, string>>("load_settings")
 			.then((settings) => {
 				const cachedTemp =
-					settings["zenith-weather-cached-temp"] ??
-					localStorage.getItem("zenith-weather-cached-temp");
+					settings["helium-weather-cached-temp"] ??
+					localStorage.getItem("helium-weather-cached-temp");
 				if (cachedTemp !== undefined && cachedTemp !== null) {
 					setTemperature(Number(cachedTemp));
 				}
 				const cachedCond =
-					settings["zenith-weather-cached-condition"] ??
-					localStorage.getItem("zenith-weather-cached-condition");
+					settings["helium-weather-cached-condition"] ??
+					localStorage.getItem("helium-weather-cached-condition");
 				if (cachedCond) {
 					setWeatherCondition(String(cachedCond));
 					setWeatherIcon(() => getWeatherIcon(String(cachedCond)));
 				}
-				const savedUnit = settings["zenith-temp-unit"] ?? localStorage.getItem("zenith-temp-unit");
+				const savedUnit = settings["helium-temp-unit"] ?? localStorage.getItem("helium-temp-unit");
 				if (savedUnit) {
 					setTempUnit(String(savedUnit));
 				}
 				const savedCity =
-					settings["zenith-weather-city"] ?? localStorage.getItem("zenith-weather-city");
+					settings["helium-weather-city"] ?? localStorage.getItem("helium-weather-city");
 				if (savedCity) {
 					setCityName(String(savedCity));
 				}
@@ -267,9 +267,9 @@ export function useWeather(enabled: boolean) {
 			return String(val) === "fahrenheit" ? "fahrenheit" : "celsius";
 		};
 		const handleEvent = (key: string, value: unknown) => {
-			if (key === "zenith-temp-unit" || key === "temp-unit") {
+			if (key === "helium-temp-unit" || key === "temp-unit") {
 				setTempUnit(normalizeUnit(value));
-			} else if (key === "zenith-weather-city" || key === "weather-city") {
+			} else if (key === "helium-weather-city" || key === "weather-city") {
 				setCityName(String(value || ""));
 			}
 		};

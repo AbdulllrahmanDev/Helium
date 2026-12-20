@@ -13,7 +13,7 @@ pub(super) const MAX_STDERR_LINE_BYTES: usize = 64 * 1024;
 pub(super) const MAX_STDOUT_BYTES: usize = 16 * 1024 * 1024;
 pub(super) const FILEE_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/KnifeLemon/Filee/releases/latest";
-pub(super) const GITHUB_USER_AGENT: &str = "Zenith-Converter/1.0";
+pub(super) const GITHUB_USER_AGENT: &str = "Helium-Converter/1.0";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConverterPaths {

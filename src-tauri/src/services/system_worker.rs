@@ -59,7 +59,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
             let mut last_volume: f32 = -1.0;
             let mut last_muted: bool = false;
 
-            // Only hide the native flyout when Zenith's matching overlay replaces it.
+            // Only hide the native flyout when Helium's matching overlay replaces it.
             let hide_osd = |overlay_key: &str| {
                 if !overlay_enabled(&handle_system, overlay_key) {
                     return;
@@ -114,7 +114,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                             if volume > 0.0 {
                                 let _ = aev.SetMute(false, std::ptr::null());
                             }
-                            hide_osd("zenith-volume-overlay-enabled");
+                            hide_osd("helium-volume-overlay-enabled");
                         }
                         (SystemCommand::SetVolume(_), None) => {}
                         (SystemCommand::MediaPlayPause, _) => {
@@ -174,7 +174,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                                     is_muted,
                                 },
                             );
-                            hide_osd("zenith-volume-overlay-enabled");
+                            hide_osd("helium-volume-overlay-enabled");
                         }
                     }
                 }
@@ -187,7 +187,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                                 if let Ok(session) = sessions.GetAt(i) {
                                     if let Ok(app_id) = session.SourceAppUserModelId() {
                                         let app_id_str = app_id.to_string().to_lowercase();
-                                        if app_id_str.contains("zenith") {
+                                        if app_id_str.contains("helium") || app_id_str.contains("zenith") {
                                             continue;
                                         }
                                     }
@@ -201,13 +201,13 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                                     {
                                         let title = props.Title().unwrap_or_default().to_string();
                                         let title_lower = title.to_lowercase();
-                                        if title_lower.contains("zenith") || title_lower.contains("athan") {
+                                        if title_lower.contains("helium") || title_lower.contains("zenith") || title_lower.contains("athan") {
                                             continue;
                                         }
                                         if !title.is_empty() {
                                             let artist =
                                                 props.Artist().unwrap_or_default().to_string();
-                                            if artist.to_lowercase().contains("zenith") {
+                                            if artist.to_lowercase().contains("helium") || artist.to_lowercase().contains("zenith") {
                                                 continue;
                                             }
                                             let mut artwork = None;
@@ -390,7 +390,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
         CURRENT_BRIGHTNESS.store(last_brightness, Ordering::Relaxed);
         // Brightness keys are handled by Windows or the firmware, so follow the
         // resulting changes as they happen; the overlay then appears at once.
-        // Changes Zenith made itself (its slider) are skipped like the poll did.
+        // Changes Helium made itself (its slider) are skipped like the poll did.
         if let Ok(events) = wmi_con.raw_notification::<WmiMonitorBrightnessEvent>(
             "SELECT * FROM WmiMonitorBrightnessEvent",
         ) {
@@ -489,7 +489,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 };
                 let mut hwnd = GetForegroundWindow();
 
-                // Zenith's HUD and menus can briefly become the foreground
+                // Helium's HUD and menus can briefly become the foreground
                 // window while the user drags a control or right-clicks the
                 // dock. Walking the Z-order from that window may select a
                 // different app on every tick, making the smart dock flash.
@@ -550,7 +550,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 }
 
                 // Find the first meaningful window for overlap detection.
-                // We skip Zenith windows, invisible windows, minimized windows, and 'cloaked' system ghosts.
+                // We skip Helium windows, invisible windows, minimized windows, and 'cloaked' system ghosts.
                 // On systems with many top-level shell/helper windows, the app can be
                 // far down the Z-order. Keep a generous bound, but never treat the
                 // unchecked window at the bound as a valid foreground window.
@@ -567,8 +567,8 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                     );
                     let class_str = std::str::from_utf8(&class_name[..len as usize]).unwrap_or("");
 
-                    let is_zenith = process_id == my_process_id
-                        || class_str.contains("Zenith");
+                    let is_helium = process_id == my_process_id
+                        || class_str.contains("Helium");
                     let is_popup_menu = class_str == "#32768";
                     let is_visible = IsWindowVisible(hwnd).as_bool();
                     let is_iconic = IsIconic(hwnd).as_bool();
@@ -588,7 +588,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                         && (rect.right - rect.left) > 0
                         && (rect.bottom - rect.top) > 0;
 
-                    if is_zenith
+                    if is_helium
                         || is_popup_menu
                         || !is_visible
                         || is_iconic
@@ -974,7 +974,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 let (suppress_notch, suppress_dock, suppress_overlays, suppress_mouse) =
                     if !fg_exe_lower.is_empty() {
                         if let Some(raw) =
-                            crate::utils::get_setting_str(&handle_visibility, "zenith-app-rules")
+                            crate::utils::get_setting_str(&handle_visibility, "helium-app-rules")
                         {
                             if raw != cached_rules_raw {
                                 cached_rules = parse_app_rules(&raw);
@@ -1006,7 +1006,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
 
                 if !fg_exe_lower.is_empty() {
                     if let Some(raw_excluded) =
-                        crate::utils::get_setting_str(&handle_visibility, "zenith-excluded-apps")
+                        crate::utils::get_setting_str(&handle_visibility, "helium-excluded-apps")
                     {
                         let excluded = parse_excluded_apps(&raw_excluded);
                         if !excluded.is_empty() && is_exe_excluded(&fg_exe_lower, &excluded) {
@@ -1240,7 +1240,7 @@ fn native_osd_windows() -> Vec<HWND> {
 /// Laptop brightness keys bypass input hooks (the firmware changes brightness
 /// and notifies the display driver directly), so unlike the volume keys they
 /// cannot be swallowed to keep Windows from drawing its own flyout. While
-/// Zenith's overlay replaces it, the flyout host is kept fully transparent and
+/// Helium's overlay replaces it, the flyout host is kept fully transparent and
 /// click-through instead; Explorer may still show it, but nothing is visible.
 pub fn set_native_osd_suppressed(suppress: bool) {
     use windows::Win32::Foundation::COLORREF;
@@ -1253,7 +1253,7 @@ pub fn set_native_osd_suppressed(suppress: bool) {
             let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
             let mut alpha = 255u8;
             // Explorer never makes this window layered itself, so a layered
-            // window at alpha 0 is Zenith's doing, including from a crashed run.
+            // window at alpha 0 is Helium's doing, including from a crashed run.
             let suppressed = (ex_style & WS_EX_LAYERED.0) != 0
                 && GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), None).is_ok()
                 && alpha == 0;
@@ -1277,7 +1277,7 @@ pub fn set_native_osd_suppressed(suppress: bool) {
 }
 
 /// The volume and brightness flyouts share one host window, so it is only
-/// suppressed while Zenith replaces both. With either overlay turned off, the
+/// suppressed while Helium replaces both. With either overlay turned off, the
 /// user asked for the native flyout and it must stay visible.
 fn sync_native_osd(app_handle: &AppHandle) {
     let enabled = |key: &str| {
@@ -1286,7 +1286,7 @@ fn sync_native_osd(app_handle: &AppHandle) {
             .unwrap_or(true)
     };
     set_native_osd_suppressed(
-        enabled("zenith-brightness-overlay-enabled") && enabled("zenith-volume-overlay-enabled"),
+        enabled("helium-brightness-overlay-enabled") && enabled("helium-volume-overlay-enabled"),
     );
 }
 

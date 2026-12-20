@@ -283,19 +283,19 @@ fn model_spec(model_id: &str) -> (&'static str, &'static str, &'static str, f64)
 }
 
 fn configured_model_id(app: &AppHandle) -> String {
-    crate::utils::get_setting_str(app, "zenith-voice-model")
+    crate::utils::get_setting_str(app, "helium-voice-model")
         .map(|s| normalize_model_id(&s).to_string())
         .unwrap_or_else(|| "base".to_string())
 }
 
 fn configured_voice_engine(app: &AppHandle) -> String {
-    crate::utils::get_setting_str(app, "zenith-voice-engine")
+    crate::utils::get_setting_str(app, "helium-voice-engine")
         .map(|s| if s.trim() == "groq" { "groq" } else { "local" }.to_string())
         .unwrap_or_else(|| "local".to_string())
 }
 
 fn configured_output_mode(app: &AppHandle) -> String {
-    match crate::utils::get_setting_str(app, "zenith-voice-output-mode")
+    match crate::utils::get_setting_str(app, "helium-voice-output-mode")
         .as_deref()
         .map(str::trim)
     {
@@ -304,7 +304,7 @@ fn configured_output_mode(app: &AppHandle) -> String {
         Some("note") => "note".to_string(),
         Some("task") => "task".to_string(),
         _ => {
-            let auto_paste = crate::utils::get_setting_str(app, "zenith-voice-auto-paste")
+            let auto_paste = crate::utils::get_setting_str(app, "helium-voice-auto-paste")
                 .map(|v| v != "false")
                 .unwrap_or(true);
             if auto_paste {
@@ -325,7 +325,7 @@ fn resolve_destination(app: &AppHandle, target: &str) -> String {
 }
 
 fn configured_language(app: &AppHandle) -> String {
-    match crate::utils::get_setting_str(app, "zenith-voice-language")
+    match crate::utils::get_setting_str(app, "helium-voice-language")
         .as_deref()
         .map(str::trim)
     {
@@ -339,7 +339,7 @@ fn configured_language(app: &AppHandle) -> String {
 fn voice_base_dir(app: &AppHandle) -> PathBuf {
     app.path()
         .app_config_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("zenith"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("helium"))
         .join("ai")
         .join("voice")
 }
@@ -515,7 +515,7 @@ pub async fn voice_download_runtime_and_model(
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(20))
         .read_timeout(Duration::from_secs(45))
-        .user_agent("Zenith-Voice/1.0")
+        .user_agent("Helium-Voice/1.0")
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
@@ -818,7 +818,7 @@ fn start_idle_watcher_once(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(10)).await;
-            let timeout_secs = crate::utils::get_setting_str(&app_handle, "zenith-local-ai-idle-timeout")
+            let timeout_secs = crate::utils::get_setting_str(&app_handle, "helium-local-ai-idle-timeout")
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .unwrap_or(0);
             if timeout_secs == 0 {
@@ -1094,7 +1094,7 @@ pub fn has_non_ar_en_script(text: &str) -> bool {
 }
 
 pub fn build_whisper_multipart(wav: &[u8], language: &str) -> (String, Vec<u8>) {
-    let boundary = "----ZenithWhisperBoundary7MA4YWxkTrZu0gW";
+    let boundary = "----HeliumWhisperBoundary7MA4YWxkTrZu0gW";
     let mut body = Vec::with_capacity(wav.len() + 512);
 
     let mut push_field = |name: &str, val: &str| {
@@ -1176,7 +1176,7 @@ async fn transcribe_wav(
 }
 
 pub fn build_groq_whisper_multipart(wav: &[u8], language: &str) -> (String, Vec<u8>) {
-    let boundary = "----ZenithGroqWhisperBoundary7MA4YWxkTrZu0gW";
+    let boundary = "----HeliumGroqWhisperBoundary7MA4YWxkTrZu0gW";
     let mut body = Vec::with_capacity(wav.len() + 512);
 
     let mut push_field = |name: &str, val: &str| {
@@ -1210,7 +1210,7 @@ pub fn build_groq_whisper_multipart(wav: &[u8], language: &str) -> (String, Vec<
 }
 
 fn groq_api_key(app: &AppHandle) -> Result<String, String> {
-    crate::utils::get_setting_str(app, "zenith-translator-groq-api-key")
+    crate::utils::get_setting_str(app, "helium-translator-groq-api-key")
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
@@ -2876,13 +2876,13 @@ pub async fn voice_toggle_recording(
 }
 
 fn read_hotkey_config(app: &AppHandle) -> VoiceHotkeyConfig {
-    let enabled = crate::utils::get_setting_str(app, "zenith-voice-enabled")
+    let enabled = crate::utils::get_setting_str(app, "helium-voice-enabled")
         .map(|v| v != "false")
         .unwrap_or(true);
-    let main_spec = crate::utils::get_setting_str(app, "zenith-voice-hotkey")
+    let main_spec = crate::utils::get_setting_str(app, "helium-voice-hotkey")
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "Win+Alt".to_string());
-    let multi_enabled = crate::utils::get_setting_str(app, "zenith-voice-multi-hotkeys")
+    let multi_enabled = crate::utils::get_setting_str(app, "helium-voice-multi-hotkeys")
         .map(|v| v.trim() == "true")
         .unwrap_or(false);
     let read_opt = |key: &str| {
@@ -2890,7 +2890,7 @@ fn read_hotkey_config(app: &AppHandle) -> VoiceHotkeyConfig {
             .map(|s| s.trim().to_string())
             .unwrap_or_default()
     };
-    let hold_mode = crate::utils::get_setting_str(app, "zenith-voice-trigger-mode")
+    let hold_mode = crate::utils::get_setting_str(app, "helium-voice-trigger-mode")
         .map(|v| v.trim() == "hold")
         .unwrap_or(false);
     TRIGGER_HOLD_MODE.store(hold_mode, Ordering::Relaxed);
@@ -2898,10 +2898,10 @@ fn read_hotkey_config(app: &AppHandle) -> VoiceHotkeyConfig {
         enabled,
         main_spec,
         multi_enabled,
-        paste_spec: read_opt("zenith-voice-hotkey-paste"),
-        shelf_spec: read_opt("zenith-voice-hotkey-shelf"),
-        note_spec: read_opt("zenith-voice-hotkey-note"),
-        task_spec: read_opt("zenith-voice-hotkey-task"),
+        paste_spec: read_opt("helium-voice-hotkey-paste"),
+        shelf_spec: read_opt("helium-voice-hotkey-shelf"),
+        note_spec: read_opt("helium-voice-hotkey-note"),
+        task_spec: read_opt("helium-voice-hotkey-task"),
     }
 }
 

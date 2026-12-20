@@ -119,7 +119,7 @@ export function NotchNotificationBanner({
 				<div className="notification-notch-actions">
 					{item.actions.slice(0, 3).map((action, idx) => {
 						const isDismissAction =
-							action.activationType === "dismiss" || action.arguments === "zenith:dismiss";
+							action.activationType === "dismiss" || action.arguments === "helium:dismiss";
 						return (
 							<button
 								key={`${action.label}-${idx}`}

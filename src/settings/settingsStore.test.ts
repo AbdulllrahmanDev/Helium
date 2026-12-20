@@ -17,94 +17,94 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 
 describe("settingsStore", () => {
 	test("reads lazily from storage and keeps Object.is stability", () => {
-		const storage = createMemoryStorage({ "zenith-time-format-24h": "true" });
+		const storage = createMemoryStorage({ "helium-time-format-24h": "true" });
 		const store = createSettingsStore(storage);
 
-		const first = store.get("zenith-time-format-24h");
-		const second = store.get("zenith-time-format-24h");
+		const first = store.get("helium-time-format-24h");
+		const second = store.get("helium-time-format-24h");
 		expect(first).toBe("true");
 		expect(Object.is(first, second)).toBe(true);
-		expect(store.get("zenith-missing-key")).toBeNull();
+		expect(store.get("helium-missing-key")).toBeNull();
 	});
 
 	test("setLocal notifies only subscribers for the modified key and skips no-op updates", () => {
-		const storage = createMemoryStorage({ "zenith-a": "1", "zenith-b": "2" });
+		const storage = createMemoryStorage({ "helium-a": "1", "helium-b": "2" });
 		const store = createSettingsStore(storage);
 
 		let aCalls = 0;
 		let bCalls = 0;
-		store.subscribe("zenith-a", () => {
+		store.subscribe("helium-a", () => {
 			aCalls += 1;
 		});
-		store.subscribe("zenith-b", () => {
+		store.subscribe("helium-b", () => {
 			bCalls += 1;
 		});
 
-		store.setLocal("zenith-a", "1");
+		store.setLocal("helium-a", "1");
 		expect(aCalls).toBe(0);
 		expect(bCalls).toBe(0);
 
-		store.setLocal("zenith-a", "next");
+		store.setLocal("helium-a", "next");
 		expect(aCalls).toBe(1);
 		expect(bCalls).toBe(0);
-		expect(store.get("zenith-a")).toBe("next");
-		expect(storage.getItem("zenith-a")).toBe("next");
+		expect(store.get("helium-a")).toBe("next");
+		expect(storage.getItem("helium-a")).toBe("next");
 	});
 
 	test("setLocal(key, null) removes from storage and returns null", () => {
-		const storage = createMemoryStorage({ "zenith-a": "1" });
+		const storage = createMemoryStorage({ "helium-a": "1" });
 		const store = createSettingsStore(storage);
 
 		let calls = 0;
-		store.subscribe("zenith-a", () => {
+		store.subscribe("helium-a", () => {
 			calls += 1;
 		});
 
-		store.setLocal("zenith-a", null);
+		store.setLocal("helium-a", null);
 		expect(calls).toBe(1);
-		expect(store.get("zenith-a")).toBeNull();
-		expect(storage.getItem("zenith-a")).toBeNull();
+		expect(store.get("helium-a")).toBeNull();
+		expect(storage.getItem("helium-a")).toBeNull();
 	});
 
 	test("hydrate notifies only changed keys and preserves unchanged keys", () => {
 		const storage = createMemoryStorage({
-			"zenith-same": "yes",
-			"zenith-changed": "old"
+			"helium-same": "yes",
+			"helium-changed": "old"
 		});
 		const store = createSettingsStore(storage);
 
 		let sameCalls = 0;
 		let changedCalls = 0;
-		store.subscribe("zenith-same", () => {
+		store.subscribe("helium-same", () => {
 			sameCalls += 1;
 		});
-		store.subscribe("zenith-changed", () => {
+		store.subscribe("helium-changed", () => {
 			changedCalls += 1;
 		});
 
 		store.hydrate({
-			"zenith-same": "yes",
-			"zenith-changed": "new",
-			"zenith-added": 42
+			"helium-same": "yes",
+			"helium-changed": "new",
+			"helium-added": 42
 		});
 
 		expect(sameCalls).toBe(0);
 		expect(changedCalls).toBe(1);
-		expect(store.get("zenith-changed")).toBe("new");
-		expect(store.get("zenith-added")).toBe("42");
+		expect(store.get("helium-changed")).toBe("new");
+		expect(store.get("helium-added")).toBe("42");
 	});
 
 	test("unsubscribe stops further notifications", () => {
 		const store = createSettingsStore(createMemoryStorage());
 		let calls = 0;
-		const unsub = store.subscribe("zenith-k", () => {
+		const unsub = store.subscribe("helium-k", () => {
 			calls += 1;
 		});
 
-		store.setLocal("zenith-k", "1");
+		store.setLocal("helium-k", "1");
 		expect(calls).toBe(1);
 		unsub();
-		store.setLocal("zenith-k", "2");
+		store.setLocal("helium-k", "2");
 		expect(calls).toBe(1);
 	});
 });

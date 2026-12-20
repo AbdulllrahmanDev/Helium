@@ -140,8 +140,8 @@ pub fn setup_audio_visualization(app_handle: AppHandle) {
                         }
 
                         // Skip all heavy processing if visualizer is disabled, nothing is playing, or notch is not visible
-                        let viz_enabled = crate::utils::get_setting_str(&app_handle, "zenith-media-visualizer-enabled")
-                            .or_else(|| crate::utils::get_setting_str(&app_handle, "zenith-visualizer-enabled"))
+                        let viz_enabled = crate::utils::get_setting_str(&app_handle, "helium-media-visualizer-enabled")
+                            .or_else(|| crate::utils::get_setting_str(&app_handle, "helium-visualizer-enabled"))
                             .map(|s| s != "false")
                             .unwrap_or(true);
                         let notch_visible = NOTCH_IS_VISIBLE.load(Ordering::Relaxed);

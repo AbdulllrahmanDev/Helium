@@ -15,7 +15,7 @@ export default {
     if (request.method === "POST" && path === "/device/send") {
       return handleDeviceSend(request, env);
     }
-    return new Response("Zenith Telegram Relay OK", { status: 200 });
+    return new Response("Helium Telegram Relay OK", { status: 200 });
   },
 };
 
@@ -24,12 +24,12 @@ async function handlePairStart(request, env) {
   if (!code || !device_id || !device_secret) {
     return json({ ok: false, error: "missing_fields" }, 400);
   }
-  await env.ZENITH_TG_KV.put(
+  await env.HELIUM_TG_KV.put(
     `pair:${code.toUpperCase()}`,
     JSON.stringify({ device_id, device_secret }),
     { expirationTtl: 600 }
   );
-  await env.ZENITH_TG_KV.put(
+  await env.HELIUM_TG_KV.put(
     `dev:${device_id}`,
     JSON.stringify({ device_secret, last_seen: Date.now() })
   );
@@ -45,31 +45,31 @@ async function handleTelegramWebhook(request, env) {
   const text = (update.message?.text || "").trim();
   if (text.startsWith("/start ")) {
     const code = text.slice(7).trim().toUpperCase();
-    const pairRaw = await env.ZENITH_TG_KV.get(`pair:${code}`);
+    const pairRaw = await env.HELIUM_TG_KV.get(`pair:${code}`);
     if (pairRaw) {
       const { device_id } = JSON.parse(pairRaw);
-      await env.ZENITH_TG_KV.put(`chat:${chatId}`, device_id);
-      await env.ZENITH_TG_KV.delete(`pair:${code}`);
+      await env.HELIUM_TG_KV.put(`chat:${chatId}`, device_id);
+      await env.HELIUM_TG_KV.delete(`pair:${code}`);
       await queueUpdate(env, device_id, update);
       return json({ ok: true });
     }
   }
 
-  const deviceId = await env.ZENITH_TG_KV.get(`chat:${chatId}`);
+  const deviceId = await env.HELIUM_TG_KV.get(`chat:${chatId}`);
   if (!deviceId) {
     await tgApi(env, "sendMessage", {
       chat_id: chatId,
-      text: "👋 Open Zenith Desktop → Settings → Automations → Telegram and click Link Telegram to get your pairing code.",
+      text: "👋 Open Helium Desktop → Settings → Automations → Telegram and click Link Telegram to get your pairing code.",
     });
     return json({ ok: true });
   }
 
-  const devRaw = await env.ZENITH_TG_KV.get(`dev:${deviceId}`);
+  const devRaw = await env.HELIUM_TG_KV.get(`dev:${deviceId}`);
   const dev = devRaw ? JSON.parse(devRaw) : null;
   if (!dev || Date.now() - (dev.last_seen || 0) > 60000) {
     await tgApi(env, "sendMessage", {
       chat_id: chatId,
-      text: "💤 Your Zenith Desktop is currently offline. Your message was queued.",
+      text: "💤 Your Helium Desktop is currently offline. Your message was queued.",
     });
   }
   await queueUpdate(env, deviceId, update);
@@ -79,19 +79,19 @@ async function handleTelegramWebhook(request, env) {
 async function handleDevicePoll(request, env, url) {
   const deviceId = url.searchParams.get("device_id") || "";
   const auth = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  const devRaw = await env.ZENITH_TG_KV.get(`dev:${deviceId}`);
+  const devRaw = await env.HELIUM_TG_KV.get(`dev:${deviceId}`);
   if (!devRaw) return json({ ok: false, error: "unknown_device" }, 401);
   const dev = JSON.parse(devRaw);
   if (dev.device_secret !== auth) return json({ ok: false, error: "unauthorized" }, 401);
 
   dev.last_seen = Date.now();
-  await env.ZENITH_TG_KV.put(`dev:${deviceId}`, JSON.stringify(dev));
+  await env.HELIUM_TG_KV.put(`dev:${deviceId}`, JSON.stringify(dev));
 
   const qKey = `queue:${deviceId}`;
-  const qRaw = await env.ZENITH_TG_KV.get(qKey);
+  const qRaw = await env.HELIUM_TG_KV.get(qKey);
   const updates = qRaw ? JSON.parse(qRaw) : [];
   if (updates.length > 0) {
-    await env.ZENITH_TG_KV.delete(qKey);
+    await env.HELIUM_TG_KV.delete(qKey);
   }
   return json({ ok: true, updates });
 }
@@ -99,7 +99,7 @@ async function handleDevicePoll(request, env, url) {
 async function handleDeviceSend(request, env) {
   const { device_id, method, payload } = await request.json();
   const auth = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  const devRaw = await env.ZENITH_TG_KV.get(`dev:${device_id}`);
+  const devRaw = await env.HELIUM_TG_KV.get(`dev:${device_id}`);
   if (!devRaw) return json({ ok: false, error: "unknown_device" }, 401);
   const dev = JSON.parse(devRaw);
   if (dev.device_secret !== auth) return json({ ok: false, error: "unauthorized" }, 401);
@@ -110,11 +110,11 @@ async function handleDeviceSend(request, env) {
 
 async function queueUpdate(env, deviceId, update) {
   const qKey = `queue:${deviceId}`;
-  const existing = await env.ZENITH_TG_KV.get(qKey);
+  const existing = await env.HELIUM_TG_KV.get(qKey);
   const arr = existing ? JSON.parse(existing) : [];
   arr.push(update);
   if (arr.length > 50) arr.splice(0, arr.length - 50);
-  await env.ZENITH_TG_KV.put(qKey, JSON.stringify(arr), { expirationTtl: 86400 });
+  await env.HELIUM_TG_KV.put(qKey, JSON.stringify(arr), { expirationTtl: 86400 });
 }
 
 async function tgApi(env, method, body) {

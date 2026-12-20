@@ -8,10 +8,10 @@
 	min-height: 29px;
 	padding: 5px 10px;
 	border-radius: 8px;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.06));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-family: inherit;
 	font-size: 11.5px;
 	font-weight: 500;
@@ -106,7 +106,7 @@
 	border-radius: 11px;
 	border: 1px solid rgba(255, 255, 255, 0.13);
 	background: rgba(0, 0, 0, 0.88);
-	background: color-mix(in srgb, var(--zenith-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
+	background: color-mix(in srgb, var(--helium-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
 	backdrop-filter: blur(25px) saturate(200%);
 	-webkit-backdrop-filter: blur(25px) saturate(200%);
 	box-shadow:
@@ -272,7 +272,7 @@
 
 .light-mode .zn-select-menu {
 	background: rgba(245, 245, 247, 0.9);
-	background: color-mix(in srgb, var(--zenith-bg-expanded, rgba(245, 245, 247, 0.92)) 96%, transparent);
+	background: color-mix(in srgb, var(--helium-bg-expanded, rgba(245, 245, 247, 0.92)) 96%, transparent);
 	border-color: rgba(0, 0, 0, 0.11);
 	box-shadow:
 		0 16px 36px rgba(15, 23, 42, 0.16),

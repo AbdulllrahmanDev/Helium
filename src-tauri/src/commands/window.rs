@@ -219,7 +219,7 @@ pub async fn init_dock(app: AppHandle, mode: String) {
                         .outer_size()
                         .map(|s| s.height as i32)
                         .unwrap_or(0);
-                    let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "zenith-dock-display").map(|m| {
+                    let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "helium-dock-display").map(|m| {
                         let s = m.size();
                         let p = m.position();
                         (
@@ -315,7 +315,7 @@ pub(super) fn disable_dock(app: &AppHandle) {
     // Clear this before showing the native taskbar: the WinEvent hook can run
     // during ShowWindow and would otherwise immediately hide it again.
     NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-    // Keep Zenith's dock available if Explorer has not made its taskbar visible.
+    // Keep Helium's dock available if Explorer has not made its taskbar visible.
     if !set_taskbar_visibility(true, true) {
         return;
     }
@@ -335,7 +335,7 @@ pub(super) fn disable_dock(app: &AppHandle) {
 pub async fn toggle_dock(app: AppHandle, enable: bool) {
     if enable {
         // Load the saved dock mode; "smart" is the fresh-install default.
-        let saved_mode = crate::utils::get_setting_str(&app, "zenith-dock-mode")
+        let saved_mode = crate::utils::get_setting_str(&app, "helium-dock-mode")
             .unwrap_or_else(|| "smart".to_string());
         init_dock(app, saved_mode).await;
     } else {
@@ -401,7 +401,7 @@ pub async fn change_dock_mode(app: AppHandle, mode: String) {
                         .outer_size()
                         .map(|s| s.height as i32)
                         .unwrap_or(0);
-                    let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "zenith-dock-display").map(|m| {
+                    let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "helium-dock-display").map(|m| {
                         let s = m.size();
                         let p = m.position();
                         (
@@ -489,7 +489,7 @@ pub async fn change_dock_mode(app: AppHandle, mode: String) {
             let dock_clone = dock_win.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-                if crate::utils::get_setting_str(dock_clone.app_handle(), "zenith-dock-mode")
+                if crate::utils::get_setting_str(dock_clone.app_handle(), "helium-dock-mode")
                     .as_deref()
                     == Some("fixed")
                     && DOCK_APPBAR_REGISTERED.load(Ordering::Relaxed)
@@ -523,12 +523,12 @@ pub async fn change_notch_mode(app: AppHandle, mode: String) {
             });
         }
         // Reposition window to span the target monitor so CSS justify-content:center works
-        if let Some(monitor) = crate::utils::get_target_monitor(&app, "zenith-notch-display") {
+        if let Some(monitor) = crate::utils::get_target_monitor(&app, "helium-notch-display") {
             let m_pos = monitor.position();
             let m_size = monitor.size();
             let scale = monitor.scale_factor();
-            let zenith_scale = crate::utils::notch_scale_for(crate::utils::get_zenith_scale(&app), &monitor);
-            let target_height = (420.0 * zenith_scale * scale) as u32;
+            let helium_scale = crate::utils::notch_scale_for(crate::utils::get_helium_scale(&app), &monitor);
+            let target_height = (420.0 * helium_scale * scale) as u32;
             let _ = main_win.set_position(tauri::PhysicalPosition::new(m_pos.x, m_pos.y));
             let _ = main_win.set_size(tauri::PhysicalSize::new(m_size.width, target_height));
         }
@@ -609,11 +609,11 @@ pub fn get_available_displays(app: AppHandle) -> Vec<crate::types::DisplayInfo> 
     displays
 }
 
-pub(super) fn position_notch_window(win: &tauri::WebviewWindow, monitor: &tauri::Monitor, zenith_scale: f64) {
+pub(super) fn position_notch_window(win: &tauri::WebviewWindow, monitor: &tauri::Monitor, helium_scale: f64) {
     let m_pos = monitor.position();
     let m_size = monitor.size();
     let scale = monitor.scale_factor();
-    let notch_scale = crate::utils::notch_scale_for(zenith_scale, monitor);
+    let notch_scale = crate::utils::notch_scale_for(helium_scale, monitor);
     let target_height = (420.0 * notch_scale * scale) as u32;
     let _ = win.set_position(tauri::PhysicalPosition::new(m_pos.x, m_pos.y));
     let _ = win.set_size(tauri::PhysicalSize::new(m_size.width, target_height));
@@ -698,9 +698,9 @@ pub fn reposition_displays(app: AppHandle) {
         return;
     }
 
-    let notch_mode = crate::utils::get_setting_str(&app, "zenith-notch-display").unwrap_or_else(|| "all".to_string());
-    let dock_mode = crate::utils::get_setting_str(&app, "zenith-dock-display").unwrap_or_else(|| "all".to_string());
-    let zenith_scale = crate::utils::get_zenith_scale(&app);
+    let notch_mode = crate::utils::get_setting_str(&app, "helium-notch-display").unwrap_or_else(|| "all".to_string());
+    let dock_mode = crate::utils::get_setting_str(&app, "helium-dock-display").unwrap_or_else(|| "all".to_string());
+    let helium_scale = crate::utils::get_helium_scale(&app);
 
     // --- Reposition Notch Windows ---
     if notch_mode == "all" && monitors.len() > 1 {
@@ -712,7 +712,7 @@ pub fn reposition_displays(app: AppHandle) {
                 ensure_secondary_display_window(&app, &win_label)
             };
             if let Some(win) = win_opt {
-                position_notch_window(&win, m, zenith_scale);
+                position_notch_window(&win, m, helium_scale);
             }
         }
         for idx in monitors.len()..5 {
@@ -722,9 +722,9 @@ pub fn reposition_displays(app: AppHandle) {
             }
         }
     } else {
-        if let Some(monitor) = crate::utils::get_target_monitor(&app, "zenith-notch-display") {
+        if let Some(monitor) = crate::utils::get_target_monitor(&app, "helium-notch-display") {
             if let Some(main_win) = app.get_webview_window("main") {
-                position_notch_window(&main_win, &monitor, zenith_scale);
+                position_notch_window(&main_win, &monitor, helium_scale);
             }
         }
         for (label, win) in app.webview_windows() {
@@ -745,7 +745,7 @@ pub fn reposition_displays(app: AppHandle) {
     }
 
     let dock_is_fixed =
-        crate::utils::get_setting_str(&app, "zenith-dock-mode").as_deref() == Some("fixed");
+        crate::utils::get_setting_str(&app, "helium-dock-mode").as_deref() == Some("fixed");
 
     if dock_mode == "all" && monitors.len() > 1 {
         for (idx, m) in monitors.iter().enumerate() {
@@ -783,7 +783,7 @@ pub fn reposition_displays(app: AppHandle) {
             }
         }
     } else {
-        if let Some(monitor) = crate::utils::get_target_monitor(&app, "zenith-dock-display") {
+        if let Some(monitor) = crate::utils::get_target_monitor(&app, "helium-dock-display") {
             if let Some(dock_win) = app.get_webview_window("dock") {
                 let (final_x, final_y, final_w, final_h) = crate::utils::dock_window_geometry(
                     &app,
@@ -1394,8 +1394,8 @@ mod tests {
             "Chrome"
         );
         assert_eq!(
-            format_app_display_name("C:\\Tools\\Zenith.EXE", "Zenith"),
-            "Zenith"
+            format_app_display_name("C:\\Tools\\Helium.EXE", "Helium"),
+            "Helium"
         );
         assert_eq!(format_app_display_name("", "  Notepad  "), "Notepad");
     }

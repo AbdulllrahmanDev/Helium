@@ -62,7 +62,7 @@ export const HOVER_COLOR_PRESETS = [
 ] as const;
 
 export const SYSTEM_ACTION_PRESETS: { id: string; label: string; icon: string; target: string }[] = [
-	{ id: "open_settings", label: "Zenith Settings", icon: "Settings", target: "open_settings" },
+	{ id: "open_settings", label: "Helium Settings", icon: "Settings", target: "open_settings" },
 	{ id: "task_manager", label: "Task Manager", icon: "Activity", target: "task_manager" },
 	{ id: "sound_settings", label: "Sound Settings", icon: "Volume2", target: "sound_settings" },
 	{ id: "wifi_settings", label: "Wi-Fi Settings", icon: "Wifi", target: "wifi_settings" },
@@ -104,7 +104,7 @@ export const DEFAULT_WORKSPACES: RadialWorkspace[] = [
 			},
 			{
 				id: "settings",
-				label: "Zenith Settings",
+				label: "Helium Settings",
 				icon: "Settings",
 				type: "system",
 				target: "open_settings"

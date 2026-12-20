@@ -15,7 +15,7 @@ export interface GeoLocationResult {
 	source: "ip" | "gps" | "timezone" | "cache";
 }
 
-const STORAGE_KEY_CACHED_LOC = "zenith-last-resolved-location";
+const STORAGE_KEY_CACHED_LOC = "helium-last-resolved-location";
 export const LOCATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface DetectLocationOptions {

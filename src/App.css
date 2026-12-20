@@ -34,19 +34,19 @@ img {
 	initial-value: rgba(0, 0, 0, 0.8);
 }
 
-.zenith-notch,
-.zenith-notch {
+.helium-notch,
+.helium-notch {
 	display: flex;
 	align-items: center;
 	justify-content: flex-start;
 	position: relative;
-	--notch-bg: var(--zenith-bg, var(--zenith-bg, rgba(0, 0, 0, 0.8)));
+	--notch-bg: var(--helium-bg, var(--helium-bg, rgba(0, 0, 0, 0.8)));
 	/* Painted by the .edge-surface child (see components/EdgeSurface.css). */
 	--surface-bg: var(--notch-bg);
 	isolation: isolate;
 	border-radius: 0 0 18px 18px;
 	border: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	pointer-events: auto;
 	cursor: default;
 	padding: 0px 12px;
@@ -67,9 +67,9 @@ img {
 	transition: --notch-bg 0.3s ease;
 }
 
-.zenith-notch.expanded,
-.zenith-notch.expanded {
-	--notch-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+.helium-notch.expanded,
+.helium-notch.expanded {
+	--notch-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 }
 
 .main-row {
@@ -181,7 +181,7 @@ img {
 }
 
 /* Shelf: OS file drag hovering over the notch (see onDragDropEvent in App.tsx) */
-.zenith-notch.drag-hover {
+.helium-notch.drag-hover {
 	outline: 2px dashed rgba(255, 255, 255, 0.75);
 	outline-offset: 5px;
 }
@@ -189,7 +189,7 @@ img {
 /* Live activities shown as rounded squares beside the collapsed pill:
    music on the right while a timer holds the pill, the shelf on the left. */
 .activity-bubble {
-	--bubble-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--bubble-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	position: absolute;
 	/* Centred on the 36px collapsed pill. */
 	top: 3px;
@@ -202,16 +202,16 @@ img {
 	gap: 4px;
 	border: none;
 	border-radius: 10px;
-	/* --notch-bg only exists inside the pill (.zenith-notch), so use the theme
+	/* --notch-bg only exists inside the pill (.helium-notch), so use the theme
 	   colours it is built from, matching the pill in every theme and fading
 	   with it while it's hovered. */
 	background: transparent;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 }
 
 .activity-bubble.expanded {
-	--bubble-bg: var(--zenith-bg-expanded, rgba(0, 0, 0, 0.92));
+	--bubble-bg: var(--helium-bg-expanded, rgba(0, 0, 0, 0.92));
 }
 
 /* Both the round music activity and the count-width shelf activity use the
@@ -315,7 +315,7 @@ img {
 }
 
 .activity-bubble:focus-visible {
-	outline: 2px solid var(--zenith-text, white);
+	outline: 2px solid var(--helium-text, white);
 	outline-offset: 2px;
 }
 
@@ -333,14 +333,14 @@ img {
 	border: none;
 	border-radius: 50%;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.7));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
 	cursor: pointer;
 	z-index: 11;
 	transition: color 0.15s ease;
 }
 
 .panel-arrow:hover {
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 }
 
 .panel-arrow.prev {
@@ -366,7 +366,7 @@ img {
 }
 
 .time-flip-container:hover .time {
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.8));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.8));
 }
 
 .time-flip-container:active {
@@ -378,7 +378,7 @@ img {
 	font-weight: 500;
 	letter-spacing: 0.3px;
 	line-height: 1;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	backface-visibility: hidden;
 	position: absolute;
 	transition: color 0.2s ease;
@@ -491,7 +491,7 @@ img {
 	display: flex;
 	align-items: center;
 	gap: 5px;
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 }
 
 /* Drawn by the notch because native tooltips never show for it (see
@@ -503,8 +503,8 @@ img {
 	pointer-events: none;
 	padding: 8px 11px;
 	border-radius: 11px;
-	background: var(--zenith-bg-expanded, rgba(20, 20, 20, 0.92));
-	color: var(--zenith-text, white);
+	background: var(--helium-bg-expanded, rgba(20, 20, 20, 0.92));
+	color: var(--helium-text, white);
 	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 	font-size: 11px;
 	font-weight: 500;
@@ -556,8 +556,8 @@ img {
 .visualizer-horizontal .bar-horizontal {
 	width: 3px;
 	height: 100%;
-	background: var(--zenith-text, white);
-	box-shadow: 0 0 8px var(--zenith-border, rgba(255, 255, 255, 0.3));
+	background: var(--helium-text, white);
+	box-shadow: 0 0 8px var(--helium-border, rgba(255, 255, 255, 0.3));
 	border-radius: 2px;
 	transform-origin: center;
 	will-change: transform;
@@ -783,7 +783,7 @@ img {
 	flex-direction: row;
 	/* Side-by-Side */
 	gap: 16px;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	box-sizing: border-box;
 	border-radius: 0 0 28px 28px;
 	overflow: hidden;
@@ -802,7 +802,7 @@ img {
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	border-inline-start: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	border-inline-start: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 	padding-inline-start: 16px;
 }
 
@@ -846,8 +846,8 @@ img {
 }
 
 .calendar-day.today {
-	background: var(--zenith-text, white);
-	color: var(--zenith-bg-expanded, black);
+	background: var(--helium-text, white);
+	color: var(--helium-bg-expanded, black);
 	font-weight: 600;
 }
 
@@ -860,7 +860,7 @@ img {
 	justify-content: center;
 	width: 100%;
 	height: 100%;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	transition: color 0.3s ease;
 }
 
@@ -940,7 +940,7 @@ img {
 	font-size: 36px;
 	font-weight: 600;
 	letter-spacing: -0.5px;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	backface-visibility: hidden;
 }
 
@@ -1039,7 +1039,7 @@ img {
 }
 
 .timer-section-new.state-paused {
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.55));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 }
 
 .timer-section-new.state-finished {
@@ -1075,8 +1075,8 @@ img {
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	background: var(--zenith-text, white);
-	color: var(--zenith-bg-expanded, black);
+	background: var(--helium-text, white);
+	color: var(--helium-bg-expanded, black);
 	font-family: inherit;
 	font-size: 12px;
 	font-weight: 600;
@@ -1105,7 +1105,7 @@ img {
 	border: none;
 	border-radius: 7px;
 	background: transparent;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	font-size: 10px;
 	font-weight: 600;
 	cursor: pointer;
@@ -1120,11 +1120,11 @@ img {
 }
 
 .timer-preset-segment.active {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-border, rgba(255, 255, 255, 0.12));
 	opacity: 1;
 }
 
-.zenith-notch.calendar-mode {
+.helium-notch.calendar-mode {
 	padding-top: 4px;
 	border-radius: 0 0 28px 28px !important;
 }
@@ -1235,7 +1235,7 @@ img {
 .premium-title {
 	font-size: 14.5px;
 	font-weight: 600;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	white-space: nowrap;
 	letter-spacing: -0.15px;
 	display: inline-block;
@@ -1263,7 +1263,7 @@ img {
 .premium-artist {
 	font-size: 12px;
 	font-weight: 400;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.55));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1291,7 +1291,7 @@ img {
 .sleek-btn {
 	background: none;
 	border: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 	padding: 8px;
 	display: flex;
@@ -1348,7 +1348,7 @@ img {
 	left: 0;
 	top: 0;
 	height: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 3px;
 	pointer-events: none;
 	transition: width 0.1s ease-out;
@@ -1386,7 +1386,7 @@ img {
 .classic-audio-output-btn {
 	background: none;
 	border: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 	padding: 2px;
 	display: flex;
@@ -1490,7 +1490,7 @@ img {
 	flex-direction: column;
 	justify-content: space-between;
 	align-items: center;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	border-radius: 0 0 18px 18px;
 	overflow: hidden;
 }
@@ -1507,7 +1507,7 @@ img {
 	padding: 8px 14px 10px;
 	display: flex;
 	flex-direction: column;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	border-radius: 0 0 18px 18px;
 	overflow: hidden;
 }
@@ -1876,17 +1876,17 @@ img {
 
 /* Drawn from the theme's text colour so it reads in light and dark themes. */
 .shelf-items-grid::-webkit-scrollbar-track {
-	background: color-mix(in srgb, var(--zenith-text, white) 8%, transparent);
+	background: color-mix(in srgb, var(--helium-text, white) 8%, transparent);
 	border-radius: 3px;
 }
 
 .shelf-items-grid::-webkit-scrollbar-thumb {
-	background: color-mix(in srgb, var(--zenith-text, white) 35%, transparent);
+	background: color-mix(in srgb, var(--helium-text, white) 35%, transparent);
 	border-radius: 3px;
 }
 
 .shelf-items-grid::-webkit-scrollbar-thumb:hover {
-	background: color-mix(in srgb, var(--zenith-text, white) 55%, transparent);
+	background: color-mix(in srgb, var(--helium-text, white) 55%, transparent);
 }
 
 .shelf-items-grid::-webkit-scrollbar-button {
@@ -2155,12 +2155,12 @@ img {
 	background: transparent;
 	border: none;
 	border-radius: 0;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 78%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 78%, transparent);
 }
 
 .context-meeting-btn.is-mic:hover {
 	background: transparent;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .context-meeting-btn.is-mic.is-muted {
@@ -2246,7 +2246,7 @@ img {
 .context-meeting-caption-track {
 	font-size: 11px;
 	font-weight: 500;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 90%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 90%, transparent);
 	white-space: nowrap;
 	unicode-bidi: plaintext;
 }
@@ -2257,12 +2257,12 @@ img {
 	background: transparent;
 	border: none;
 	border-radius: 0;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 74%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 74%, transparent);
 }
 
 .context-meeting-btn.is-rec-screen:hover {
 	background: transparent;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .context-meeting-btn.is-rec-screen.is-active {
@@ -2308,7 +2308,7 @@ img {
 	gap: 8px;
 	height: 100%;
 	min-height: 0;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .screen-rec-body {
@@ -2340,7 +2340,7 @@ img {
 	border-radius: 10px;
 	overflow: hidden;
 	background: rgba(0, 0, 0, 0.55);
-	border: 1px solid color-mix(in srgb, var(--zenith-text, #ffffff) 12%, transparent);
+	border: 1px solid color-mix(in srgb, var(--helium-text, #ffffff) 12%, transparent);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -2355,7 +2355,7 @@ img {
 
 .screen-rec-preview-empty {
 	font-size: 11px;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 55%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 55%, transparent);
 	text-align: center;
 	padding: 12px;
 }
@@ -2419,7 +2419,7 @@ img {
 	padding: 0;
 	background: transparent;
 	border: none;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 56%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 56%, transparent);
 }
 
 .screen-rec-header-actions {
@@ -2432,9 +2432,9 @@ img {
 	width: 24px;
 	height: 24px;
 	border-radius: 7px;
-	border: 1px solid color-mix(in srgb, var(--zenith-text, #ffffff) 12%, transparent);
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 6%, transparent);
-	color: var(--zenith-text, #ffffff);
+	border: 1px solid color-mix(in srgb, var(--helium-text, #ffffff) 12%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 6%, transparent);
+	color: var(--helium-text, #ffffff);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -2442,7 +2442,7 @@ img {
 }
 
 .screen-rec-icon-btn:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 14%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 14%, transparent);
 }
 
 .screen-rec-tabs {
@@ -2454,9 +2454,9 @@ img {
 	flex: 1;
 	height: 26px;
 	border-radius: 8px;
-	border: 1px solid color-mix(in srgb, var(--zenith-text, #ffffff) 10%, transparent);
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 4%, transparent);
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 72%, transparent);
+	border: 1px solid color-mix(in srgb, var(--helium-text, #ffffff) 10%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 4%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 72%, transparent);
 	font-size: 11px;
 	font-weight: 600;
 	display: inline-flex;
@@ -2467,9 +2467,9 @@ img {
 }
 
 .screen-rec-tab.is-active {
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 15%, transparent);
-	border-color: color-mix(in srgb, var(--zenith-text, #ffffff) 26%, transparent);
-	color: var(--zenith-text, #ffffff);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 15%, transparent);
+	border-color: color-mix(in srgb, var(--helium-text, #ffffff) 26%, transparent);
+	color: var(--helium-text, #ffffff);
 }
 
 .screen-rec-list {
@@ -2487,15 +2487,15 @@ img {
 	padding: 6px 8px;
 	border-radius: 8px;
 	border: 1px solid transparent;
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 5%, transparent);
-	color: var(--zenith-text, #ffffff);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 5%, transparent);
+	color: var(--helium-text, #ffffff);
 	font-size: 11.5px;
 	text-align: start;
 	cursor: pointer;
 }
 
 .screen-rec-item:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 11%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 11%, transparent);
 }
 
 .screen-rec-item.is-selected {
@@ -2516,7 +2516,7 @@ img {
 	opacity: 0.72;
 	padding: 1px 6px;
 	border-radius: 999px;
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 10%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 10%, transparent);
 }
 
 .screen-rec-controls {
@@ -2536,9 +2536,9 @@ img {
 	height: 26px;
 	padding: 0 8px;
 	border-radius: 8px;
-	border: 1px solid color-mix(in srgb, var(--zenith-text, #ffffff) 12%, transparent);
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 5%, transparent);
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 70%, transparent);
+	border: 1px solid color-mix(in srgb, var(--helium-text, #ffffff) 12%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 5%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 70%, transparent);
 	font-size: 11px;
 	font-weight: 600;
 	display: inline-flex;
@@ -2548,9 +2548,9 @@ img {
 }
 
 .screen-rec-chip.is-on {
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 16%, transparent);
-	border-color: color-mix(in srgb, var(--zenith-text, #ffffff) 28%, transparent);
-	color: var(--zenith-text, #ffffff);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 16%, transparent);
+	border-color: color-mix(in srgb, var(--helium-text, #ffffff) 28%, transparent);
+	color: var(--helium-text, #ffffff);
 }
 
 .screen-rec-action {
@@ -2610,7 +2610,7 @@ img {
 	gap: 8px;
 	height: 100%;
 	min-height: 0;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .meeting-ai-header {
@@ -2645,16 +2645,16 @@ img {
 	gap: 10px;
 	padding: 7px 10px;
 	border-radius: 9px;
-	border: 1px solid color-mix(in srgb, var(--zenith-text, #ffffff) 10%, transparent);
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 4%, transparent);
-	color: var(--zenith-text, #ffffff);
+	border: 1px solid color-mix(in srgb, var(--helium-text, #ffffff) 10%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 4%, transparent);
+	color: var(--helium-text, #ffffff);
 	text-align: start;
 	cursor: pointer;
 	transition: background 140ms ease, border-color 140ms ease;
 }
 
 .meeting-ai-card:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 10%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 10%, transparent);
 }
 
 .meeting-ai-card.is-selected {
@@ -2671,7 +2671,7 @@ img {
 	width: 26px;
 	height: 26px;
 	border-radius: 7px;
-	background: color-mix(in srgb, var(--zenith-text, #ffffff) 8%, transparent);
+	background: color-mix(in srgb, var(--helium-text, #ffffff) 8%, transparent);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -2692,7 +2692,7 @@ img {
 
 .meeting-ai-card-desc {
 	font-size: 10.5px;
-	color: color-mix(in srgb, var(--zenith-text, #ffffff) 62%, transparent);
+	color: color-mix(in srgb, var(--helium-text, #ffffff) 62%, transparent);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2798,7 +2798,7 @@ img {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	border-radius: 0 0 18px 18px;
 	overflow: hidden;
 }
@@ -2819,7 +2819,7 @@ img {
 
 .announcement-icon {
 	flex-shrink: 0;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 }
 
 .severity-warning .announcement-icon {
@@ -2844,8 +2844,8 @@ img {
 	flex-shrink: 0;
 	border: none;
 	border-radius: 50%;
-	background: var(--zenith-border, rgba(255, 255, 255, 0.12));
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.7));
+	background: var(--helium-border, rgba(255, 255, 255, 0.12));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
 	cursor: pointer;
 	transition:
 		background 0.15s ease,
@@ -2854,14 +2854,14 @@ img {
 
 .announcement-close:hover {
 	background: rgba(255, 255, 255, 0.22);
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 }
 
 .announcement-body {
 	margin: 0;
 	font-size: 12px;
 	line-height: 16px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.72));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.72));
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
@@ -2875,8 +2875,8 @@ img {
 	padding: 4px 10px;
 	border: none;
 	border-radius: 999px;
-	background: var(--zenith-text, white);
-	color: var(--zenith-bg-expanded, black);
+	background: var(--helium-text, white);
+	color: var(--helium-bg-expanded, black);
 	font-size: 11px;
 	font-weight: 600;
 	cursor: pointer;
@@ -2888,7 +2888,7 @@ img {
 }
 
 /* Translator Card inside Notch */
-.zenith-notch.is-translator {
+.helium-notch.is-translator {
 	box-shadow:
 		0 0 22px -2px rgba(56, 189, 248, 0.34),
 		0 10px 26px rgba(14, 165, 233, 0.22),
@@ -2925,7 +2925,7 @@ img {
 	padding: 0 16px;
 	font-size: 12.5px;
 	font-weight: 600;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .translator-notch-spinner {
@@ -2933,7 +2933,7 @@ img {
 	height: 15px;
 	border-radius: 50%;
 	border: 2px solid rgba(255, 255, 255, 0.18);
-	border-top-color: var(--zenith-text, #ffffff);
+	border-top-color: var(--helium-text, #ffffff);
 	animation: translatorNotchSpin 0.75s linear infinite;
 }
 
@@ -2953,7 +2953,7 @@ img {
 	line-height: 1.55;
 	white-space: pre-wrap;
 	word-break: break-word;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 }
 
 .translator-notch-body::-webkit-scrollbar {
@@ -2961,7 +2961,7 @@ img {
 }
 
 .translator-notch-body::-webkit-scrollbar-thumb {
-	background: var(--zenith-scrollbar-thumb, rgba(255, 255, 255, 0.18));
+	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.18));
 	border-radius: 999px;
 }
 
@@ -2979,7 +2979,7 @@ img {
 	justify-content: space-between;
 	gap: 10px;
 	padding: 6px 14px 9px;
-	border-top: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	border-top: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 }
 
 .light-mode .translator-notch-footer {
@@ -2993,7 +2993,7 @@ img {
 	min-width: 0;
 	font-size: 11px;
 	font-weight: 500;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 }
 
 .translator-notch-title {
@@ -3007,7 +3007,7 @@ img {
 	height: 6px;
 	border-radius: 50%;
 	flex-shrink: 0;
-	background: var(--zenith-text, #ffffff);
+	background: var(--helium-text, #ffffff);
 	opacity: 0.7;
 }
 
@@ -3027,7 +3027,7 @@ img {
 	appearance: none;
 	border: 1px solid transparent;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	width: 24px;
 	height: 24px;
 	border-radius: 999px;
@@ -3042,15 +3042,15 @@ img {
 }
 
 .translator-notch-ghost-btn:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	color: var(--helium-text, #ffffff);
 }
 
 .translator-notch-copy-btn {
 	appearance: none;
 	border: 1px solid transparent;
-	background: var(--zenith-text, #ffffff);
-	color: var(--zenith-bg-solid, #111113);
+	background: var(--helium-text, #ffffff);
+	color: var(--helium-bg-solid, #111113);
 	border-radius: 999px;
 	height: 24px;
 	padding: 0 10px;
@@ -3086,20 +3086,20 @@ img {
 
 .translator-notch-progress-fill {
 	height: 100%;
-	background: var(--zenith-text, #ffffff);
+	background: var(--helium-text, #ffffff);
 	opacity: 0.5;
 	transition: width 0.2s linear;
 }
 
 /* Converter Completion / Failure Card inside Notch */
-.zenith-notch.is-converter-completed {
+.helium-notch.is-converter-completed {
 	box-shadow:
 		0 0 22px -2px rgba(52, 199, 89, 0.28),
 		0 10px 26px rgba(16, 185, 129, 0.16),
 		inset 0 -1px 0 rgba(110, 231, 183, 0.2);
 }
 
-.zenith-notch.is-converter-failed {
+.helium-notch.is-converter-failed {
 	box-shadow:
 		0 0 22px -2px rgba(248, 113, 113, 0.32),
 		0 10px 26px rgba(239, 68, 68, 0.18),
@@ -3120,7 +3120,7 @@ img {
 	overflow: hidden;
 	border-bottom-left-radius: inherit;
 	border-bottom-right-radius: inherit;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	background: radial-gradient(
 		110% 80% at 50% 108%,
 		rgba(255, 255, 255, 0.05) 0%,
@@ -3203,7 +3203,7 @@ img {
 	font-size: 12.5px;
 	font-weight: 600;
 	line-height: 1.25;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3216,9 +3216,9 @@ img {
 	font-size: 10px;
 	font-weight: 600;
 	letter-spacing: 0.03em;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.1));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.8));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.1));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.8));
 }
 
 .light-mode .converter-notch-format-pill {
@@ -3230,7 +3230,7 @@ img {
 .converter-notch-sub {
 	font-size: 11px;
 	line-height: 1.3;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.68));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.68));
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
@@ -3257,8 +3257,8 @@ img {
 .converter-notch-open-btn {
 	appearance: none;
 	border: 1px solid transparent;
-	background: var(--zenith-text, #ffffff);
-	color: var(--zenith-bg-solid, #111113);
+	background: var(--helium-text, #ffffff);
+	color: var(--helium-bg-solid, #111113);
 	border-radius: 999px;
 	height: 24px;
 	padding: 0 10px;
@@ -3285,7 +3285,7 @@ img {
 	appearance: none;
 	border: 1px solid transparent;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.68));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.68));
 	width: 24px;
 	height: 24px;
 	border-radius: 999px;
@@ -3300,8 +3300,8 @@ img {
 }
 
 .converter-notch-ghost-btn:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.1));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.1));
+	color: var(--helium-text, #ffffff);
 }
 
 .light-mode .converter-notch-ghost-btn:hover {
@@ -3325,7 +3325,7 @@ img {
 	overflow: hidden;
 	border-bottom-left-radius: inherit;
 	border-bottom-right-radius: inherit;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	cursor: pointer;
 	background: radial-gradient(
 		110% 80% at 50% 108%,
@@ -3380,7 +3380,7 @@ img {
 .notification-notch-app-name {
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.78));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.78));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3390,8 +3390,8 @@ img {
 	font-size: 10px;
 	padding: 1px 6px;
 	border-radius: 999px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3407,7 +3407,7 @@ img {
 
 .notification-notch-time {
 	font-size: 10px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.55));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 	font-variant-numeric: tabular-nums;
 }
 
@@ -3415,7 +3415,7 @@ img {
 	appearance: none;
 	border: 1px solid transparent;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	width: 22px;
 	height: 22px;
 	border-radius: 999px;
@@ -3430,8 +3430,8 @@ img {
 }
 
 .notification-notch-close:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.12));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.12));
+	color: var(--helium-text, #ffffff);
 }
 
 .notification-notch-main {
@@ -3446,7 +3446,7 @@ img {
 	font-size: 12.5px;
 	font-weight: 700;
 	line-height: 1.28;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3455,7 +3455,7 @@ img {
 .notification-notch-body {
 	font-size: 11.5px;
 	line-height: 1.35;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.78));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.78));
 	overflow-y: auto;
 	max-height: 52px;
 	white-space: pre-wrap;
@@ -3468,7 +3468,7 @@ img {
 }
 
 .notification-notch-body::-webkit-scrollbar-thumb {
-	background: var(--zenith-scrollbar-thumb, rgba(255, 255, 255, 0.16));
+	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.16));
 	border-radius: 2px;
 }
 
@@ -3482,9 +3482,9 @@ img {
 
 .notification-notch-action-btn {
 	appearance: none;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--zenith-text, #ffffff);
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	color: var(--helium-text, #ffffff);
 	border-radius: 999px;
 	height: 22px;
 	padding: 0 10px;
@@ -3498,13 +3498,13 @@ img {
 }
 
 .notification-notch-action-btn:hover {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.16));
+	background: var(--helium-border, rgba(255, 255, 255, 0.16));
 }
 
 .notification-notch-action-btn.primary {
-	background: var(--zenith-text, #ffffff);
-	border-color: var(--zenith-text, #ffffff);
-	color: var(--zenith-bg-solid, #111113);
+	background: var(--helium-text, #ffffff);
+	border-color: var(--helium-text, #ffffff);
+	color: var(--helium-bg-solid, #111113);
 }
 
 .notification-notch-action-btn.primary:hover {
@@ -3559,8 +3559,8 @@ img {
 	gap: 4px;
 	padding: 5px 7px;
 	border-radius: 10px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.04));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.04));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 	flex-shrink: 0;
 }
 
@@ -3585,7 +3585,7 @@ img {
 
 .notif-control-sub {
 	font-size: 9px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.58));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.58));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3606,7 +3606,7 @@ img {
 	gap: 5px;
 	font-size: 10px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
@@ -3614,8 +3614,8 @@ img {
 .notif-inbox-count {
 	padding: 0 5px;
 	border-radius: 999px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.1));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.1));
+	color: var(--helium-text, #ffffff);
 	font-size: 9.5px;
 	font-variant-numeric: tabular-nums;
 }
@@ -3624,7 +3624,7 @@ img {
 	appearance: none;
 	border: none;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	font: inherit;
 	font-size: 10px;
 	font-weight: 600;
@@ -3637,8 +3637,8 @@ img {
 }
 
 .notif-clear-btn:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	color: var(--helium-text, #ffffff);
 }
 
 .notif-inbox-empty {
@@ -3647,7 +3647,7 @@ img {
 	align-items: center;
 	justify-content: center;
 	font-size: 10.5px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.5));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
 	text-align: center;
 	padding: 8px;
 }
@@ -3673,15 +3673,15 @@ img {
 }
 
 .notif-inbox-list::-webkit-scrollbar-thumb {
-	background: var(--zenith-scrollbar-thumb, rgba(255, 255, 255, 0.12));
+	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.12));
 	border-radius: 2px;
 }
 
 .notif-inbox-card {
 	padding: 6px 8px;
 	border-radius: 9px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.045));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.045));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
@@ -3690,7 +3690,7 @@ img {
 }
 
 .notif-inbox-card:hover {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.09));
+	background: var(--helium-border, rgba(255, 255, 255, 0.09));
 }
 
 .notif-inbox-meta {
@@ -3704,7 +3704,7 @@ img {
 	min-width: 0;
 	font-size: 9.5px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3712,7 +3712,7 @@ img {
 
 .notif-inbox-time {
 	font-size: 9px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.5));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
 	font-variant-numeric: tabular-nums;
 	flex-shrink: 0;
 }
@@ -3721,7 +3721,7 @@ img {
 	appearance: none;
 	border: none;
 	background: transparent;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.55));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 	width: 18px;
 	height: 18px;
 	border-radius: 999px;
@@ -3734,15 +3734,15 @@ img {
 }
 
 .notif-inbox-dismiss:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.12));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.12));
+	color: var(--helium-text, #ffffff);
 }
 
 .notif-inbox-title {
 	font-size: 11px;
 	font-weight: 600;
 	line-height: 1.25;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3751,7 +3751,7 @@ img {
 .notif-inbox-body {
 	font-size: 10px;
 	line-height: 1.3;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.7));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
@@ -3770,9 +3770,9 @@ img {
 
 .notif-inbox-action-btn {
 	appearance: none;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.07));
-	color: var(--zenith-text, #ffffff);
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.07));
+	color: var(--helium-text, #ffffff);
 	border-radius: 999px;
 	height: 19px;
 	padding: 0 8px;
@@ -3783,7 +3783,7 @@ img {
 }
 
 .notif-inbox-action-btn:hover {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.16));
+	background: var(--helium-border, rgba(255, 255, 255, 0.16));
 }
 
 /* Pills Grid */
@@ -3801,8 +3801,8 @@ img {
 	gap: 8px;
 	padding: 5px 8px;
 	border-radius: 10px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.04));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.02));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.04));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.02));
 	cursor: pointer;
 	transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 	user-select: none;
@@ -3811,7 +3811,7 @@ img {
 }
 
 .cc-pill-tile:hover {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.08));
+	background: var(--helium-border, rgba(255, 255, 255, 0.08));
 }
 
 .cc-pill-tile:active {
@@ -3830,8 +3830,8 @@ img {
 	width: 20px;
 	height: 20px;
 	border-radius: 50%;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 	transition: all 0.15s ease;
 }
 
@@ -3850,12 +3850,12 @@ img {
 .cc-pill-title {
 	font-size: 9px;
 	font-weight: 600;
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 }
 
 .cc-pill-status {
 	font-size: 7.5px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.4));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.4));
 	font-weight: 500;
 	/* The connected network's name can be long. */
 	white-space: nowrap;
@@ -3865,21 +3865,21 @@ img {
 
 /* Active Monochrome pill states */
 .cc-pill-tile.active {
-	background: var(--zenith-text, rgba(255, 255, 255, 0.95));
-	border-color: var(--zenith-text, rgba(255, 255, 255, 0.95));
+	background: var(--helium-text, rgba(255, 255, 255, 0.95));
+	border-color: var(--helium-text, rgba(255, 255, 255, 0.95));
 }
 
 .cc-pill-tile.active .cc-pill-title {
-	color: var(--zenith-bg-expanded, rgba(0, 0, 0, 0.9));
+	color: var(--helium-bg-expanded, rgba(0, 0, 0, 0.9));
 }
 
 .cc-pill-tile.active .cc-pill-status {
-	color: var(--zenith-bg-expanded, rgba(0, 0, 0, 0.5));
+	color: var(--helium-bg-expanded, rgba(0, 0, 0, 0.5));
 }
 
 .cc-pill-tile.active .cc-pill-icon-wrapper {
-	background: var(--zenith-group-bg, rgba(0, 0, 0, 0.08));
-	color: var(--zenith-bg-expanded, #000);
+	background: var(--helium-group-bg, rgba(0, 0, 0, 0.08));
+	color: var(--helium-bg-expanded, #000);
 }
 
 /* Opens a tile's detail view from the controls panel. */
@@ -3905,7 +3905,7 @@ img {
 
 .cc-pill-more:hover {
 	opacity: 1;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.12));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.12));
 }
 
 .cc-pill-more svg {
@@ -3914,7 +3914,7 @@ img {
 }
 
 .cc-pill-tile.active .cc-pill-more {
-	color: var(--zenith-bg-expanded, black);
+	color: var(--helium-bg-expanded, black);
 }
 
 /* Circular Actions Row */
@@ -3930,9 +3930,9 @@ img {
 	width: 32px;
 	height: 32px;
 	border-radius: 50%;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.04));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.02));
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.7));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.04));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.02));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -3941,8 +3941,8 @@ img {
 }
 
 .cc-circular-btn:hover {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.1));
-	color: var(--zenith-text, #fff);
+	background: var(--helium-border, rgba(255, 255, 255, 0.1));
+	color: var(--helium-text, #fff);
 }
 
 .cc-circular-btn:active {
@@ -3950,10 +3950,10 @@ img {
 }
 
 .cc-circular-btn.active {
-	background: var(--zenith-text, #ffffff);
-	border-color: var(--zenith-text, #ffffff);
-	color: var(--zenith-bg-expanded, #000000);
-	box-shadow: 0 2px 8px var(--zenith-border, rgba(255, 255, 255, 0.1));
+	background: var(--helium-text, #ffffff);
+	border-color: var(--helium-text, #ffffff);
+	color: var(--helium-bg-expanded, #000000);
+	box-shadow: 0 2px 8px var(--helium-border, rgba(255, 255, 255, 0.1));
 }
 
 .cc-circular-btn.active:hover {
@@ -3984,7 +3984,7 @@ img {
 	width: 75px;
 	font-size: 9px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 }
 
 .cc-classic-slider-label svg {
@@ -3997,7 +3997,7 @@ img {
 	flex: 1;
 	height: 6px;
 	border-radius: 3px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
 	position: relative;
 	display: flex;
 	align-items: center;
@@ -4005,11 +4005,11 @@ img {
 }
 
 .cc-classic-slider-row:hover .cc-classic-slider-track {
-	background: var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-border, rgba(255, 255, 255, 0.12));
 }
 
 .cc-classic-fill {
-	background: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	background: var(--helium-text, rgba(255, 255, 255, 0.9));
 	border-radius: 3px;
 	height: 100%;
 	position: absolute;
@@ -4022,8 +4022,8 @@ img {
 }
 
 .cc-classic-slider-row:hover .cc-classic-fill {
-	background: var(--zenith-text, #ffffff);
-	box-shadow: 0 0 4px var(--zenith-border, rgba(255, 255, 255, 0.15));
+	background: var(--helium-text, #ffffff);
+	box-shadow: 0 0 4px var(--helium-border, rgba(255, 255, 255, 0.15));
 }
 
 .cc-classic-percentage {
@@ -4031,12 +4031,12 @@ img {
 	text-align: right;
 	font-size: 9px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.55));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 	font-variant-numeric: tabular-nums;
 }
 
 .cc-classic-slider-row:hover .cc-classic-percentage {
-	color: var(--zenith-text, rgba(255, 255, 255, 0.85));
+	color: var(--helium-text, rgba(255, 255, 255, 0.85));
 }
 
 .cc-classic-input {
@@ -4053,22 +4053,22 @@ img {
 
 /* Light Mode overrides for Notch App components */
 .light-mode .power-pulse-content .label {
-	color: var(--zenith-text);
+	color: var(--helium-text);
 }
 
 .light-mode .bottom-row {
-	border-top: 1px solid var(--zenith-border);
+	border-top: 1px solid var(--helium-border);
 }
 
 .light-mode .marquee-content {
-	color: var(--zenith-text);
+	color: var(--helium-text);
 }
 
 .light-mode .music-controls svg,
 .light-mode .notch-status-icons svg,
 .light-mode .weather-notch svg {
-	stroke: var(--zenith-text);
-	color: var(--zenith-text);
+	stroke: var(--helium-text);
+	color: var(--helium-text);
 }
 
 .light-mode .volume-slider-bar,
@@ -4083,7 +4083,7 @@ img {
 }
 
 .light-mode .cc-classic-slider-row svg {
-	color: var(--zenith-text);
+	color: var(--helium-text);
 }
 
 /* ===== Immersive Media Player (iPhone Dynamic Island style) ===== */
@@ -4167,7 +4167,7 @@ img {
 .cmp-title {
 	font-size: 15px;
 	font-weight: 600;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	white-space: nowrap;
 	letter-spacing: -0.2px;
 	line-height: 1.2;
@@ -4196,7 +4196,7 @@ img {
 .cmp-artist {
 	font-size: 12px;
 	font-weight: 400;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.5));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -4212,7 +4212,7 @@ img {
 .cmp-btn {
 	background: none;
 	border: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	cursor: pointer;
 	padding: 5px;
 	display: flex;
@@ -4268,7 +4268,7 @@ img {
 .cmp-time {
 	font-size: 11px;
 	font-weight: 500;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.5));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
 	min-width: 30px;
 	text-align: center;
 	font-variant-numeric: tabular-nums;
@@ -4298,7 +4298,7 @@ img {
 	left: 0;
 	top: 0;
 	height: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 2px;
 	pointer-events: none;
 	transition: width 0.1s linear;
@@ -4361,7 +4361,7 @@ img {
 	left: 0;
 	top: 0;
 	height: 100%;
-	background: var(--zenith-text, white);
+	background: var(--helium-text, white);
 	border-radius: 2px;
 	pointer-events: none;
 	transition: width 0.1s ease-out;
@@ -4405,7 +4405,7 @@ img {
 	border-radius: 6px;
 	cursor: pointer;
 	transition: background 0.15s ease;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 	font-size: 12px;
 }
 
@@ -4414,7 +4414,7 @@ img {
 }
 
 .cmp-output-item.active {
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 }
 
 .cmp-output-name {

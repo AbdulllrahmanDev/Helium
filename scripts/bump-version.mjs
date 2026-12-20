@@ -29,7 +29,7 @@ function updateCargoLock() {
 	writeFileSync(
 		path,
 		content.replace(
-			/(\[\[package\]\]\r?\nname = "zenith"\r?\nversion = ")[^"]*(")/,
+			/(\[\[package\]\]\r?\nname = "helium"\r?\nversion = ")[^"]*(")/,
 			`$1${version}$2`
 		)
 	);

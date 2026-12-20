@@ -12,7 +12,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
-import "./ZenithSelect.css";
+import "./HeliumSelect.css";
 
 interface SelectOptionItem {
 	value: string;
@@ -20,7 +20,7 @@ interface SelectOptionItem {
 	disabled: boolean;
 }
 
-export interface ZenithSelectProps {
+export interface HeliumSelectProps {
 	value: string | number;
 	onChange: (event: { target: { value: string } }) => void;
 	children: ReactNode;
@@ -65,7 +65,7 @@ interface MenuPosition {
 	dir: "ltr" | "rtl";
 }
 
-export function ZenithSelect({
+export function HeliumSelect({
 	value,
 	onChange,
 	children,
@@ -77,7 +77,7 @@ export function ZenithSelect({
 	title,
 	id,
 	onOpenChange,
-}: ZenithSelectProps) {
+}: HeliumSelectProps) {
 	const [open, setOpenState] = useState(false);
 	const [focusedIndex, setFocusedIndex] = useState(-1);
 	const [menuPos, setMenuPos] = useState<MenuPosition | null>(null);

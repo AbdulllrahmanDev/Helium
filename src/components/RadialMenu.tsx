@@ -19,7 +19,7 @@ import {
 import { clampDwellMs } from "../radial/radialDwell";
 import { HUB_DRAG_SLOP_PX, clampWheelCenter } from "../radial/radialDrag";
 import { radialScrimGradient } from "../radial/radialScrim";
-import { ZenithLogo } from "../radial/ZenithLogo";
+import { HeliumLogo } from "../radial/HeliumLogo";
 import { SmartIcon } from "../radial/SmartIcon";
 import { getRadialIcon } from "../radial/iconMap";
 import { useI18n } from "../i18n";
@@ -770,9 +770,9 @@ export default function RadialMenu({
 				if (item.id.startsWith("ws_")) {
 					const targetWsId = item.id.slice(3);
 					setCurrentWsId(targetWsId);
-					localStorage.setItem("zenith-mouse-active-workspace", targetWsId);
+					localStorage.setItem("helium-mouse-active-workspace", targetWsId);
 					invoke("save_setting", {
-						key: "zenith-mouse-active-workspace",
+						key: "helium-mouse-active-workspace",
 						value: targetWsId
 					}).catch(() => {});
 				}
@@ -1062,9 +1062,9 @@ export default function RadialMenu({
 			}
 			setTypeAhead("");
 			setActiveIndex(null);
-			localStorage.setItem("zenith-mouse-active-workspace", nextWsId);
+			localStorage.setItem("helium-mouse-active-workspace", nextWsId);
 			invoke("save_setting", {
-				key: "zenith-mouse-active-workspace",
+				key: "helium-mouse-active-workspace",
 				value: nextWsId
 			}).catch(() => {});
 		},
@@ -1167,9 +1167,9 @@ export default function RadialMenu({
 				const targetWs = workspaces[nextPos - 1];
 				setCurrentWsId(targetWs.id);
 				setFolderStack([{ label: targetWs.name, items: targetWs.items }]);
-				localStorage.setItem("zenith-mouse-active-workspace", targetWs.id);
+				localStorage.setItem("helium-mouse-active-workspace", targetWs.id);
 				invoke("save_setting", {
-					key: "zenith-mouse-active-workspace",
+					key: "helium-mouse-active-workspace",
 					value: targetWs.id
 				}).catch(() => {});
 			}
@@ -1493,7 +1493,7 @@ export default function RadialMenu({
 								transition: "opacity 150ms ease"
 							}}
 						>
-							<ZenithLogo
+							<HeliumLogo
 								size={Math.round(actualIconSize * 0.64)}
 								color={isCenterActive ? hoverForeground : "#F4F2ED"}
 							/>

@@ -1,6 +1,6 @@
 # Credits
 
-Third-party material that ships with or is used by Zenith. Zenith's own code is
+Third-party material that ships with or is used by Helium. Helium's own code is
 licensed under the GPL-3.0 (see `LICENSE` and `NOTICE`).
 
 ## Fonts

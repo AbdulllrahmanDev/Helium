@@ -483,8 +483,8 @@ pub fn ai_chat_open_settings(app: AppHandle) {
 pub struct LocalizedUiStrings {
     pub settings_window_title: &'static str,
     pub open_settings: &'static str,
-    pub restart_zenith: &'static str,
-    pub quit_zenith: &'static str,
+    pub restart_helium: &'static str,
+    pub quit_helium: &'static str,
 }
 
 pub fn localized_strings(lang: Option<&str>) -> LocalizedUiStrings {
@@ -492,14 +492,14 @@ pub fn localized_strings(lang: Option<&str>) -> LocalizedUiStrings {
         Some("ar") => LocalizedUiStrings {
             settings_window_title: "الإعدادات",
             open_settings: "فتح الإعدادات",
-            restart_zenith: "إعادة تشغيل Zenith",
-            quit_zenith: "إغلاق Zenith",
+            restart_helium: "إعادة تشغيل Helium",
+            quit_helium: "إغلاق Helium",
         },
         _ => LocalizedUiStrings {
             settings_window_title: "Settings",
             open_settings: "Open Settings",
-            restart_zenith: "Restart Zenith",
-            quit_zenith: "Quit Zenith",
+            restart_helium: "Restart Helium",
+            quit_helium: "Quit Helium",
         },
     }
 }
@@ -508,8 +508,8 @@ pub fn apply_language(app: &AppHandle, lang: Option<&str>) {
     let strings = localized_strings(lang);
     if let Some(handles) = crate::state::TRAY_MENU_HANDLES.get() {
         let _ = handles.settings.set_text(strings.open_settings);
-        let _ = handles.restart.set_text(strings.restart_zenith);
-        let _ = handles.quit.set_text(strings.quit_zenith);
+        let _ = handles.restart.set_text(strings.restart_helium);
+        let _ = handles.quit.set_text(strings.quit_helium);
     }
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.set_title(strings.settings_window_title);
@@ -517,7 +517,7 @@ pub fn apply_language(app: &AppHandle, lang: Option<&str>) {
 }
 
 pub fn sync_language_from_cache(app: &AppHandle) {
-    let lang = crate::utils::get_setting_str(app, "zenith-language");
+    let lang = crate::utils::get_setting_str(app, "helium-language");
     apply_language(app, lang.as_deref());
 }
 
@@ -588,8 +588,8 @@ mod localization_tests {
         let s = localized_strings(None);
         assert_eq!(s.settings_window_title, "Settings");
         assert_eq!(s.open_settings, "Open Settings");
-        assert_eq!(s.restart_zenith, "Restart Zenith");
-        assert_eq!(s.quit_zenith, "Quit Zenith");
+        assert_eq!(s.restart_helium, "Restart Helium");
+        assert_eq!(s.quit_helium, "Quit Helium");
 
         assert_eq!(localized_strings(Some("en")).settings_window_title, "Settings");
         assert_eq!(localized_strings(Some("fr")).settings_window_title, "Settings");
@@ -600,8 +600,8 @@ mod localization_tests {
         let s = localized_strings(Some("ar"));
         assert_eq!(s.settings_window_title, "الإعدادات");
         assert_eq!(s.open_settings, "فتح الإعدادات");
-        assert_eq!(s.restart_zenith, "إعادة تشغيل Zenith");
-        assert_eq!(s.quit_zenith, "إغلاق Zenith");
+        assert_eq!(s.restart_helium, "إعادة تشغيل Helium");
+        assert_eq!(s.quit_helium, "إغلاق Helium");
     }
 
     #[test]

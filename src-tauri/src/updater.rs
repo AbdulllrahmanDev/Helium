@@ -322,7 +322,7 @@ async fn install_inner(app: &AppHandle) -> Result<(), String> {
 /// auto-installs only when the user enabled it and the release has aged.
 pub async fn run_startup_check(app: AppHandle) {
     let auto_update =
-        crate::utils::get_setting_str(&app, "zenith-auto-update").as_deref() == Some("true");
+        crate::utils::get_setting_str(&app, "helium-auto-update").as_deref() == Some("true");
 
     let Ok(result) = check(&app, false).await else {
         return;

@@ -22,10 +22,10 @@ second and plays the athan. The others follow:
 
 - times: the owner writes them to localStorage, and the others re-read them on the
   `storage` event (all windows share one profile);
-- banner: the owner emits `zenith-athan-banner`; every window shows it;
-- audio state: `zenith-athan-state`;
-- stopping from any window: `zenith-athan-stop`, handled by the owner;
-- settings window test buttons: `zenith-test-athan` and `zenith-test-notification`,
+- banner: the owner emits `helium-athan-banner`; every window shows it;
+- audio state: `helium-athan-state`;
+- stopping from any window: `helium-athan-stop`, handled by the owner;
+- settings window test buttons: `helium-test-athan` and `helium-test-notification`,
   handled by the owner.
 
 This is why the athan plays once however many monitors are connected.
@@ -36,7 +36,7 @@ This is why the athan plays once however many monitors are connected.
   stalled timer cannot lose it. Alerts more than two minutes late are dropped, so
   waking from sleep does not play a stale athan.
 - Each alert fires once per day. The last 12 ids are kept in
-  `zenith-prayer-fired`, so a restart or remount cannot repeat one.
+  `helium-prayer-fired`, so a restart or remount cannot repeat one.
 - `resolveAlertPolicy` combines the prayer alert type (`sound_notification`,
   `notification_only`, `off`) with the global notification switches. Notification
   only never plays sound.
@@ -51,6 +51,6 @@ asks the user to choose one.
 
 ## Theming
 
-The art and styles use only `--zenith-text`, `--zenith-text-muted`, `--zenith-border`,
-`--zenith-group-bg` and `--zenith-accent`, so they follow dark, light, custom and
+The art and styles use only `--helium-text`, `--helium-text-muted`, `--helium-border`,
+`--helium-group-bg` and `--helium-accent`, so they follow dark, light, custom and
 adaptive themes. Do not add fixed colours.

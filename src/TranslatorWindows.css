@@ -8,11 +8,11 @@ body,
 	background: transparent;
 	overflow: hidden;
 	font-family: "Segoe UI", "Tahoma", system-ui, sans-serif;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	user-select: none;
 }
 
-/* ── Floating Translation Card (Zenith Native Glass Surface) ── */
+/* ── Floating Translation Card (Helium Native Glass Surface) ── */
 .tr-card-shell {
 	position: relative;
 	width: 100%;
@@ -27,8 +27,8 @@ body,
 	flex: 1;
 	display: flex;
 	flex-direction: column;
-	background: var(--zenith-bg, rgba(18, 18, 20, 0.85));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-bg, rgba(18, 18, 20, 0.85));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	border-radius: 16px;
 	box-shadow:
 		0 10px 30px rgba(0, 0, 0, 0.42),
@@ -61,7 +61,7 @@ body,
 	font-size: 11px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.58));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.58));
 	padding-inline-start: 4px;
 	transition: opacity 150ms ease;
 }
@@ -82,7 +82,7 @@ body,
 	border: none;
 	background: transparent;
 	box-shadow: none;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 	width: 24px;
 	height: 24px;
 	padding: 0;
@@ -98,7 +98,7 @@ body,
 
 .tr-card-icon-btn:hover {
 	background: transparent;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .tr-card-icon-btn:active {
@@ -134,7 +134,7 @@ body,
 	line-height: 1.65;
 	white-space: pre-wrap;
 	word-break: break-word;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	padding-inline-end: 4px;
 }
 
@@ -143,7 +143,7 @@ body,
 }
 
 .tr-card-body::-webkit-scrollbar-thumb {
-	background: var(--zenith-scrollbar-thumb, rgba(255, 255, 255, 0.16));
+	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.16));
 	border-radius: 999px;
 }
 
@@ -169,7 +169,7 @@ body,
 
 .tr-card-footer-fill {
 	height: 100%;
-	background: var(--zenith-text, #ffffff);
+	background: var(--helium-text, #ffffff);
 	opacity: 0.55;
 	transition: width 0.2s linear;
 }
@@ -197,8 +197,8 @@ body,
 	gap: 8px;
 	padding: 6px 10px;
 	border-radius: 12px;
-	background: var(--zenith-bg-expanded, rgba(16, 17, 22, 0.92));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.15));
+	background: var(--helium-bg-expanded, rgba(16, 17, 22, 0.92));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.15));
 	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 	backdrop-filter: blur(20px);
 }
@@ -206,7 +206,7 @@ body,
 .tr-overlay-status {
 	font-size: 11.5px;
 	font-weight: 600;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -215,9 +215,9 @@ body,
 
 .tr-overlay-btn {
 	appearance: none;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
 	background: rgba(255, 255, 255, 0.06);
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 	border-radius: 8px;
 	padding: 5px 10px;
 	font-size: 11.5px;
@@ -231,8 +231,8 @@ body,
 .tr-overlay-btn:hover,
 .tr-overlay-btn.active {
 	border-color: transparent;
-	background: var(--zenith-text, #ffffff);
-	color: var(--zenith-bg-solid, #111113);
+	background: var(--helium-text, #ffffff);
+	color: var(--helium-bg-solid, #111113);
 }
 
 .tr-overlay-scroll {
@@ -279,7 +279,7 @@ body,
 }
 
 .tr-overlay-block:hover {
-	border-color: var(--zenith-text, #ffffff);
+	border-color: var(--helium-text, #ffffff);
 	z-index: 20;
 	overflow: visible;
 	min-height: fit-content;
@@ -311,7 +311,7 @@ body,
 
 .tr-region-box {
 	position: absolute;
-	border: 2px solid var(--zenith-text, #ffffff);
+	border: 2px solid var(--helium-text, #ffffff);
 	background: rgba(255, 255, 255, 0.06);
 	box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
 	pointer-events: none;
@@ -324,9 +324,9 @@ body,
 	transform: translateX(-50%);
 	padding: 7px 14px;
 	border-radius: 999px;
-	background: var(--zenith-bg-expanded, rgba(16, 17, 22, 0.92));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
-	color: var(--zenith-text, #f5f5f7);
+	background: var(--helium-bg-expanded, rgba(16, 17, 22, 0.92));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
+	color: var(--helium-text, #f5f5f7);
 	font-size: 12px;
 	font-weight: 600;
 	pointer-events: none;
@@ -348,8 +348,8 @@ body,
 	height: 100%;
 	border-radius: 999px;
 	background: rgba(18, 18, 22, 0.52);
-	background: color-mix(in srgb, var(--zenith-bg, rgba(18, 18, 22, 0.72)) 62%, transparent);
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
+	background: color-mix(in srgb, var(--helium-bg, rgba(18, 18, 22, 0.72)) 62%, transparent);
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
 	box-shadow:
 		0 6px 18px rgba(0, 0, 0, 0.24),
 		inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -361,12 +361,12 @@ body,
 	gap: 9px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--zenith-text, #f5f5f7);
+	color: var(--helium-text, #f5f5f7);
 }
 
 .light-mode .tr-spinner-pill {
 	background: rgba(255, 255, 255, 0.58);
-	background: color-mix(in srgb, var(--zenith-bg, rgba(255, 255, 255, 0.78)) 68%, transparent);
+	background: color-mix(in srgb, var(--helium-bg, rgba(255, 255, 255, 0.78)) 68%, transparent);
 	box-shadow:
 		0 6px 18px rgba(0, 0, 0, 0.12),
 		inset 0 1px 0 rgba(255, 255, 255, 0.65);
@@ -377,13 +377,13 @@ body,
 	height: 15px;
 	border-radius: 50%;
 	border: 2px solid rgba(255, 255, 255, 0.22);
-	border-top-color: var(--zenith-text, #f5f5f7);
+	border-top-color: var(--helium-text, #f5f5f7);
 	animation: tr-spin 0.75s linear infinite;
 }
 
 .light-mode .tr-spinner-ring {
 	border-color: rgba(0, 0, 0, 0.14);
-	border-top-color: var(--zenith-text, #1c1c1e);
+	border-top-color: var(--helium-text, #1c1c1e);
 }
 
 @keyframes tr-spin {

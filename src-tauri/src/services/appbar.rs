@@ -8,7 +8,7 @@ pub fn sync_overlays(app: &AppHandle) {
     // Full-screen overlay — notches render at left/right edges via CSS
     // The window covers the entire primary monitor so it never needs repositioning
     if let Some(ov_win) = app.get_webview_window("overlay") {
-        if let Some(monitor) = crate::utils::get_target_monitor(app, "zenith-notch-display") {
+        if let Some(monitor) = crate::utils::get_target_monitor(app, "helium-notch-display") {
             let size = monitor.size();
             let pos = monitor.position();
             let _ = ov_win.set_position(tauri::PhysicalPosition::new(pos.x, pos.y));
@@ -42,19 +42,19 @@ pub fn sync_overlays(app: &AppHandle) {
 }
 
 pub fn register_appbar(window: tauri::WebviewWindow) {
-    if let Some(monitor) = crate::utils::get_target_monitor(window.app_handle(), "zenith-notch-display") {
+    if let Some(monitor) = crate::utils::get_target_monitor(window.app_handle(), "helium-notch-display") {
         let m_size = monitor.size();
         let m_pos = monitor.position();
         let Ok(hwnd) = window.hwnd() else {
             return;
         };
         let scale = monitor.scale_factor();
-        let zenith_scale =
-            crate::utils::notch_scale_for(crate::utils::get_zenith_scale(window.app_handle()), &monitor);
-        let ph = ((420.0 * zenith_scale) * scale) as i32;
+        let helium_scale =
+            crate::utils::notch_scale_for(crate::utils::get_helium_scale(window.app_handle()), &monitor);
+        let ph = ((420.0 * helium_scale) * scale) as i32;
         // Scale the reserved top screen space; a floating notch sits lower.
         let fixed_wings =
-            crate::utils::get_setting_str(window.app_handle(), "zenith-notch-fixed-wings")
+            crate::utils::get_setting_str(window.app_handle(), "helium-notch-fixed-wings")
                 .map(|v| v == "true")
                 .unwrap_or(false);
         let reserved = if fixed_wings {
@@ -62,7 +62,7 @@ pub fn register_appbar(window: tauri::WebviewWindow) {
         } else {
             crate::utils::notch_reserved_height(crate::utils::notch_floating(window.app_handle()))
         };
-        let pr = ((reserved * zenith_scale) * scale) as i32;
+        let pr = ((reserved * helium_scale) * scale) as i32;
 
         unsafe {
             use windows::Win32::Foundation::RECT;
@@ -80,7 +80,7 @@ pub fn register_appbar(window: tauri::WebviewWindow) {
             ex_style |= (WS_EX_TOOLWINDOW.0 | WS_EX_NA.0) as usize;
             let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style as isize);
 
-            let callback_message = RegisterWindowMessageW(windows::core::w!("ZenithNotchAppBar"));
+            let callback_message = RegisterWindowMessageW(windows::core::w!("HeliumNotchAppBar"));
             let mut abd = APPBARDATA {
                 cbSize: std::mem::size_of::<APPBARDATA>() as u32,
                 hWnd: hwnd,
@@ -103,7 +103,7 @@ pub fn register_appbar(window: tauri::WebviewWindow) {
                     &format!("registration_result={registered}"),
                 );
                 if registered == 0 {
-                    eprintln!("Zenith: notch AppBar registration failed");
+                    eprintln!("Helium: notch AppBar registration failed");
                 } else {
                     MAIN_APPBAR_REGISTERED.store(true, Ordering::Relaxed);
                 }
@@ -153,7 +153,7 @@ pub fn register_appbar(window: tauri::WebviewWindow) {
 
             // Re-assert topmost after repositioning — use re_assert_topmost instead of
             // set_always_on_top(true) to include SWP_NOACTIVATE and re-stamp WS_EX_NOACTIVATE.
-            // This prevents WM_ACTIVATE from reaching WebView2, which caused zenith windows
+            // This prevents WM_ACTIVATE from reaching WebView2, which caused helium windows
             // to blank/hide when other windows were minimized or closed.
             re_assert_topmost(hwnd);
 
@@ -166,7 +166,7 @@ pub fn register_appbar(window: tauri::WebviewWindow) {
         tauri::async_runtime::spawn(async move {
             for _ in 0..10 {
                 tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                if crate::utils::get_target_monitor(w.app_handle(), "zenith-notch-display").is_some() {
+                if crate::utils::get_target_monitor(w.app_handle(), "helium-notch-display").is_some() {
                     // Reconcile rather than register directly: the notch mode
                     // may have changed while waiting for the monitor.
                     reconcile_main_appbar(w.app_handle());
@@ -198,13 +198,13 @@ fn set_main_appbar_reservation(main_win: tauri::WebviewWindow, reserve: bool) {
         unregister_appbar_native(hwnd);
         MAIN_APPBAR_REGISTERED.store(false, Ordering::Relaxed);
 
-        if let Some(monitor) = crate::utils::get_target_monitor(main_win.app_handle(), "zenith-notch-display") {
+        if let Some(monitor) = crate::utils::get_target_monitor(main_win.app_handle(), "helium-notch-display") {
             let m_pos = monitor.position();
             let m_size = monitor.size();
             let scale = monitor.scale_factor();
-            let zenith_scale =
-                crate::utils::notch_scale_for(crate::utils::get_zenith_scale(main_win.app_handle()), &monitor);
-            let target_height = (420.0 * zenith_scale * scale) as i32;
+            let helium_scale =
+                crate::utils::notch_scale_for(crate::utils::get_helium_scale(main_win.app_handle()), &monitor);
+            let target_height = (420.0 * helium_scale * scale) as i32;
             unsafe {
                 use windows::Win32::UI::WindowsAndMessaging::{
                     SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER,
@@ -240,8 +240,8 @@ pub(crate) fn notch_mode_reserves_work_area(mode: Option<&str>) -> bool {
 /// every re-registration path self-healing.
 pub fn reconcile_main_appbar(app: &AppHandle) {
     let _guard = lock_main_appbar();
-    let enabled = get_setting_str(app, "zenith-notch-enabled").as_deref() != Some("false");
-    let mode = get_setting_str(app, "zenith-notch-mode");
+    let enabled = get_setting_str(app, "helium-notch-enabled").as_deref() != Some("false");
+    let mode = get_setting_str(app, "helium-notch-mode");
     if let Some(main_win) = app.get_webview_window("main") {
         set_main_appbar_reservation(
             main_win,
@@ -308,7 +308,7 @@ pub fn register_all_dock_appbars(app: &AppHandle) {
     if !crate::utils::dock_enabled() {
         return;
     }
-    let dock_display = crate::utils::get_setting_str(app, "zenith-dock-display")
+    let dock_display = crate::utils::get_setting_str(app, "helium-dock-display")
         .unwrap_or_else(|| "all".to_string());
     let monitors = app.available_monitors().unwrap_or_default();
     if dock_display == "all" && monitors.len() > 1 {
@@ -377,12 +377,12 @@ fn register_dock_appbar_on_monitor_inner(
     if !crate::utils::dock_enabled() {
         return;
     }
-    if get_setting_str(window.app_handle(), "zenith-dock-mode").as_deref() != Some("fixed") {
+    if get_setting_str(window.app_handle(), "helium-dock-mode").as_deref() != Some("fixed") {
         return;
     }
     let resolved_monitor = explicit_monitor
         .clone()
-        .or_else(|| crate::utils::get_target_monitor(window.app_handle(), "zenith-dock-display"));
+        .or_else(|| crate::utils::get_target_monitor(window.app_handle(), "helium-dock-display"));
     if let Some(monitor) = resolved_monitor {
         let m_size = monitor.size();
         let m_pos = monitor.position();
@@ -431,7 +431,7 @@ fn register_dock_appbar_on_monitor_inner(
             ex_style |= (WS_EX_TOOLWINDOW.0 | WS_EX_NA.0) as usize;
             let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style as isize);
 
-            let callback_message = RegisterWindowMessageW(windows::core::w!("ZenithDockAppBar"));
+            let callback_message = RegisterWindowMessageW(windows::core::w!("HeliumDockAppBar"));
             if callback_message == 0 {
                 return;
             }
@@ -456,7 +456,7 @@ fn register_dock_appbar_on_monitor_inner(
                     &format!("registration_result={registered}"),
                 );
                 if registered == 0 {
-                    eprintln!("Zenith: dock AppBar registration failed");
+                    eprintln!("Helium: dock AppBar registration failed");
                 } else {
                     is_registered = true;
                     if let Ok(mut set) = DOCK_APPBAR_HWNDS.lock() {
@@ -720,8 +720,8 @@ pub unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> B
                         || window_class == "ExploreWClass"
                         || (window_class == "#32770" && dialog_has_tab_control(hwnd));
 
-                    // Filter out Zenith itself (except the Settings window) and some common background processes
-                    if (lowercase_path.contains("zenith.exe") && title != "Settings" && title != "الإعدادات")
+                    // Filter out Helium itself (except the Settings window) and some common background processes
+                    if (lowercase_path.contains("helium.exe") && title != "Settings" && title != "الإعدادات")
                         || lowercase_path.contains("conhost.exe")
                         || (lowercase_path.contains("explorer.exe") && !is_explorer_window)
                         || lowercase_path.contains("shellexperiencehost.exe")
@@ -873,7 +873,7 @@ pub unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> B
                 // for elevation wasn't in the foreground. The taskbar shows it
                 // as a flashing button; with the taskbar hidden, the dock is
                 // the only place to reach it besides Alt+Tab. consent.exe runs
-                // as SYSTEM, so Zenith can't open it to read its path.
+                // as SYSTEM, so Helium can't open it to read its path.
                 if !apps.iter().any(|a| a.hwnd == Some(hwnd.0 as isize)) {
                     let system_root =
                         std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
@@ -896,7 +896,7 @@ pub unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> B
     true.into()
 }
 
-/// The executable name of a process Zenith can't open, such as one running as
+/// The executable name of a process Helium can't open, such as one running as
 /// SYSTEM, from the system's process list, which needs no access to it.
 pub(super) unsafe fn process_exe_name(process_id: u32) -> Option<String> {
     use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -970,7 +970,7 @@ fn reposition_all_windows(app_handle: &AppHandle) {
     // Without this guard, power events (plug/unplug, wake) would re-show
     // a dock that the user had previously disabled.
     if crate::utils::dock_enabled() {
-        if get_setting_str(app_handle, "zenith-dock-mode").as_deref() == Some("fixed") {
+        if get_setting_str(app_handle, "helium-dock-mode").as_deref() == Some("fixed") {
             register_all_dock_appbars(app_handle);
         } else {
             unregister_all_dock_appbars(app_handle);
@@ -1017,7 +1017,7 @@ fn reposition_autohide_dock(app_handle: &AppHandle, dock_win: tauri::WebviewWind
             if ph <= 10 {
                 continue;
             }
-            let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "zenith-dock-display").map(|m| {
+            let monitor_info = crate::utils::get_target_monitor(dock_clone.app_handle(), "helium-dock-display").map(|m| {
                 let s = m.size();
                 let p = m.position();
                 (s.width as i32, s.height as i32, p.x, p.y)
@@ -1068,7 +1068,7 @@ pub fn setup_display_change_monitor(app_handle: AppHandle) {
             RegisterWindowMessageA(windows::core::PCSTR(c"TaskbarCreated".as_ptr() as *const u8));
         TASKBAR_CREATED_MESSAGE.store(taskbar_created, Ordering::Relaxed);
 
-        let class_name = windows::core::PCSTR(c"ZenithDisplayMonitor".as_ptr() as *const u8);
+        let class_name = windows::core::PCSTR(c"HeliumDisplayMonitor".as_ptr() as *const u8);
         let h_inst = GetModuleHandleW(None).unwrap_or_default().into();
 
         let wnd_class = WNDCLASSEXA {

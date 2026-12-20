@@ -11,7 +11,7 @@ import type {
 } from "./types";
 
 /**
- * Known extension -> Filee format id and Zenith category mapping.
+ * Known extension -> Filee format id and Helium category mapping.
  * Ported from Filee's FormatRegistry.Known (300+ formats, 480+ extensions).
  */
 export const EXTENSION_CATEGORY: Record<string, { formatId: string; category: FileCategory }> = {

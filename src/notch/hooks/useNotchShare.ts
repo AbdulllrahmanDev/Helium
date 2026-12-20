@@ -53,7 +53,7 @@ export function useNotchShare({
 	const startOnlineShare = useCallback(
 		async (overrideItems?: ShelfItem[]) => {
 			const itemsToShare = overrideItems ?? shelfItemsRef.current;
-			const provider = localStorage.getItem("zenith-share-provider") || "tunnel";
+			const provider = localStorage.getItem("helium-share-provider") || "tunnel";
 			if (onlineShareLoading || (itemsToShare.length === 0 && provider !== "tunnel")) return;
 			setOnlineShareLoading(true);
 			setOnlineShareError(null);
@@ -72,7 +72,7 @@ export function useNotchShare({
 				});
 				setOnlineShareResult(res);
 				setOnlineShareStatus(null);
-				const autoCopy = localStorage.getItem("zenith-share-auto-copy") !== "false";
+				const autoCopy = localStorage.getItem("helium-share-auto-copy") !== "false";
 				if (autoCopy) {
 					void writeText(res.url);
 					setOnlineShareCopied(true);
@@ -91,7 +91,7 @@ export function useNotchShare({
 
 	const pickAndStartOnlineShare = useCallback(async () => {
 		if (onlineShareLoading || lanDropLoading) return;
-		const provider = localStorage.getItem("zenith-share-provider") || "tunnel";
+		const provider = localStorage.getItem("helium-share-provider") || "tunnel";
 		if (provider === "tunnel") {
 			await startOnlineShare([]);
 			return;

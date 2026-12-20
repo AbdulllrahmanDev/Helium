@@ -11,7 +11,7 @@ use tokio::sync::watch;
 #[allow(unused_imports)]
 use super::{cli::*, drop_target::*, engines::*, overlay::*, state::*, types::*};
 
-pub(super) const CURRENT_APP_IDENTIFIER: &str = "io.github.abdulllrahmandev.zenith";
+pub(super) const CURRENT_APP_IDENTIFIER: &str = "io.github.abdulllrahmandev.helium";
 
 pub(super) fn normalize_watch_target_token(raw: &str) -> String {
     let trimmed = raw.trim().trim_start_matches('.');
@@ -1025,7 +1025,7 @@ pub fn apply_explorer_menu_registry(enabled: bool) -> Result<(), String> {
 }
 
 pub fn sync_explorer_menu_from_settings(app: &AppHandle) {
-    let enabled = crate::utils::get_setting_str(app, "zenith-converter-explorer-menu")
+    let enabled = crate::utils::get_setting_str(app, "helium-converter-explorer-menu")
         .is_some_and(|v| v == "true");
 
     if enabled
@@ -1049,7 +1049,7 @@ pub async fn converter_toggle_explorer_menu(
 
     crate::commands::persist_setting_and_emit(
         &app,
-        "zenith-converter-explorer-menu".to_string(),
+        "helium-converter-explorer-menu".to_string(),
         serde_json::Value::String(if enabled { "true" } else { "false" }.to_string()),
     )?;
     Ok(enabled)

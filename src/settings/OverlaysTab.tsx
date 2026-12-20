@@ -1,6 +1,6 @@
 import { Volume2, Sun, Keyboard, Mic, Moon, AlertTriangle, Shield, ArrowLeftRight } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { useI18n } from "../i18n";
 
 type OverlaySide = "left" | "right";
@@ -43,7 +43,7 @@ function SideSelector({
 							fontSize: "11px",
 							fontWeight: active ? 600 : 500,
 							cursor: "pointer",
-							background: active ? "var(--zenith-accent, rgba(255, 255, 255, 0.2))" : "transparent",
+							background: active ? "var(--helium-accent, rgba(255, 255, 255, 0.2))" : "transparent",
 							color: active ? "#fff" : "var(--text-secondary, rgba(255, 255, 255, 0.65))",
 							transition: "background 0.15s ease, color 0.15s ease"
 						}}
@@ -160,7 +160,7 @@ export function OverlaysTab({
 				</SettingRow>
 
 				<SettingRow icon={ArrowLeftRight} label={ov.cycleKey} desc={ov.cycleKeyDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={overlaysCycleKey}
 						onChange={(e) =>
@@ -172,7 +172,7 @@ export function OverlaysTab({
 						<option value="shift">Shift</option>
 						<option value="space">Space</option>
 						<option value="off">{ov.cycleKeyOff}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={Volume2} label={ov.volumeHud} desc={ov.volumeHudDesc}>

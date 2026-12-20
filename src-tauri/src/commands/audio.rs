@@ -407,7 +407,7 @@ pub fn release_appbars(handle: &AppHandle) {
     MAIN_APPBAR_REGISTERED.store(false, Ordering::Relaxed);
 }
 
-/// Restore the native taskbar, unregister Zenith's appbars, and exit gracefully.
+/// Restore the native taskbar, unregister Helium's appbars, and exit gracefully.
 /// Shared by the tray menu, the in-app Quit button, and the window CloseRequested
 /// handlers so that any shutdown path (including Task Manager's WM_CLOSE) behaves
 /// identically.
@@ -436,12 +436,12 @@ pub fn restore_taskbar_and_exit(handle: &AppHandle) {
 }
 
 #[tauri::command]
-pub async fn quit_zenith(handle: AppHandle) {
+pub async fn quit_helium(handle: AppHandle) {
     restore_taskbar_and_exit(&handle);
 }
 
 #[tauri::command]
-pub async fn restart_zenith(handle: AppHandle) {
+pub async fn restart_helium(handle: AppHandle) {
     crate::diagnostics::record("restart", "restoring taskbar and releasing AppBars");
     SHUTTING_DOWN.store(true, Ordering::Relaxed);
     crate::cleanup_win32_tray_icon();
@@ -485,7 +485,7 @@ pub(super) fn re_register_appbars(app: &AppHandle, settings: &HashMap<String, se
     // like save_setting / import_settings never ABBA-deadlock against worker threads.
     let app_clone = app.clone();
     let dock_is_fixed = settings
-        .get("zenith-dock-mode")
+        .get("helium-dock-mode")
         .map(|v| v.as_str() == Some("fixed"))
         .unwrap_or(false);
     tauri::async_runtime::spawn_blocking(move || {

@@ -168,12 +168,12 @@ mod tests {
 
     #[test]
     fn matches_sensitive_setting_keys() {
-        assert!(is_sensitive_setting_key("zenith-translator-api-key"));
-        assert!(is_sensitive_setting_key("zenith-translator-groq-api-key"));
-        assert!(is_sensitive_setting_key("zenith-telegram-bot-token"));
-        assert!(is_sensitive_setting_key("zenith-webhook-secret"));
-        assert!(!is_sensitive_setting_key("zenith-dock-mode"));
-        assert!(!is_sensitive_setting_key("zenith-excluded-apps"));
+        assert!(is_sensitive_setting_key("helium-translator-api-key"));
+        assert!(is_sensitive_setting_key("helium-translator-groq-api-key"));
+        assert!(is_sensitive_setting_key("helium-telegram-bot-token"));
+        assert!(is_sensitive_setting_key("helium-webhook-secret"));
+        assert!(!is_sensitive_setting_key("helium-dock-mode"));
+        assert!(!is_sensitive_setting_key("helium-excluded-apps"));
     }
 
     #[test]
@@ -193,24 +193,24 @@ mod tests {
     fn encrypts_and_decrypts_only_sensitive_keys_in_map() {
         let mut map = HashMap::new();
         map.insert(
-            "zenith-translator-openai-api-key".to_string(),
+            "helium-translator-openai-api-key".to_string(),
             serde_json::json!("sk-openai-xyz"),
         );
         map.insert(
-            "zenith-dock-mode".to_string(),
+            "helium-dock-mode".to_string(),
             serde_json::json!("smart"),
         );
 
         let mut on_disk = encrypt_sensitive_settings(&map);
-        let stored_key = on_disk["zenith-translator-openai-api-key"]
+        let stored_key = on_disk["helium-translator-openai-api-key"]
             .as_str()
             .unwrap();
         assert!(stored_key.starts_with(DPAPI_PREFIX));
-        assert_eq!(on_disk["zenith-dock-mode"], serde_json::json!("smart"));
+        assert_eq!(on_disk["helium-dock-mode"], serde_json::json!("smart"));
 
         decrypt_sensitive_settings(&mut on_disk);
         assert_eq!(
-            on_disk["zenith-translator-openai-api-key"],
+            on_disk["helium-translator-openai-api-key"],
             serde_json::json!("sk-openai-xyz")
         );
     }

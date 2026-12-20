@@ -29,20 +29,20 @@ export { formatPrayerTime } from "../utils/prayerSchedule";
 export type PrayerError = "location" | "network" | "invalid";
 export type BannerVariant = "athan" | "reminder";
 
-const STORAGE_KEY_TIMINGS = "zenith-prayer-timings-cache";
-const STORAGE_KEY_DATE = "zenith-prayer-date-cache";
-const STORAGE_KEY_HIJRI = "zenith-prayer-hijri-cache";
-const STORAGE_KEY_CACHE_KEY = "zenith-prayer-cache-key";
-const STORAGE_KEY_PLACE = "zenith-prayer-resolved-location";
-const STORAGE_KEY_FIRED = "zenith-prayer-fired";
+const STORAGE_KEY_TIMINGS = "helium-prayer-timings-cache";
+const STORAGE_KEY_DATE = "helium-prayer-date-cache";
+const STORAGE_KEY_HIJRI = "helium-prayer-hijri-cache";
+const STORAGE_KEY_CACHE_KEY = "helium-prayer-cache-key";
+const STORAGE_KEY_PLACE = "helium-prayer-resolved-location";
+const STORAGE_KEY_FIRED = "helium-prayer-fired";
 
 // Banner and audio state is shared between the notch windows with these events.
 // Only the owner window (the main notch) schedules alerts and plays audio.
-const EVT_BANNER = "zenith-athan-banner";
-const EVT_STATE = "zenith-athan-state";
-const EVT_STOP = "zenith-athan-stop";
-const EVT_TEST_ATHAN = "zenith-test-athan";
-const EVT_TEST_NOTIFICATION = "zenith-test-notification";
+const EVT_BANNER = "helium-athan-banner";
+const EVT_STATE = "helium-athan-state";
+const EVT_STOP = "helium-athan-stop";
+const EVT_TEST_ATHAN = "helium-test-athan";
+const EVT_TEST_NOTIFICATION = "helium-test-notification";
 
 const REMINDER_VISIBLE_MS = 20_000;
 const RETRY_AFTER_ERROR_MS = 5 * 60 * 1000;
@@ -162,7 +162,7 @@ async function showNativeNotification(title: string, body: string): Promise<void
 		permission = await Notification.requestPermission();
 	}
 	if (permission === "granted") {
-		new Notification(title, { body, icon: "/zenith-white-no-bg-nosmile.svg" });
+		new Notification(title, { body, icon: "/helium-white.svg" });
 	}
 }
 
@@ -175,32 +175,32 @@ export interface UsePrayerTimesOptions {
 }
 
 export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
-	const [enabled, setEnabled] = useState<boolean>(() => readBool("zenith-prayer-enabled", true));
+	const [enabled, setEnabled] = useState<boolean>(() => readBool("helium-prayer-enabled", true));
 	const [locationMode, setLocationMode] = useState<"auto" | "manual">(() =>
-		localStorage.getItem("zenith-prayer-location-mode") === "manual" ? "manual" : "auto"
+		localStorage.getItem("helium-prayer-location-mode") === "manual" ? "manual" : "auto"
 	);
-	const [city, setCity] = useState<string>(() => localStorage.getItem("zenith-prayer-city") || "");
-	const [country, setCountry] = useState<string>(() => localStorage.getItem("zenith-prayer-country") || "");
+	const [city, setCity] = useState<string>(() => localStorage.getItem("helium-prayer-city") || "");
+	const [country, setCountry] = useState<string>(() => localStorage.getItem("helium-prayer-country") || "");
 	const [latitude, setLatitude] = useState<number | null>(() => {
-		const val = localStorage.getItem("zenith-prayer-lat") || localStorage.getItem("bloom-prayer-lat");
+		const val = localStorage.getItem("helium-prayer-lat") || localStorage.getItem("bloom-prayer-lat");
 		return val ? parseFloat(val) : null;
 	});
 	const [longitude, setLongitude] = useState<number | null>(() => {
-		const val = localStorage.getItem("zenith-prayer-lon") || localStorage.getItem("bloom-prayer-lon");
+		const val = localStorage.getItem("helium-prayer-lon") || localStorage.getItem("bloom-prayer-lon");
 		return val ? parseFloat(val) : null;
 	});
 	const [resolvedPlace, setResolvedPlace] = useState<Place | null>(() => readJson<Place>(STORAGE_KEY_PLACE));
-	const [method, setMethod] = useState<string>(() => localStorage.getItem("zenith-prayer-method") || "5");
+	const [method, setMethod] = useState<string>(() => localStorage.getItem("helium-prayer-method") || "5");
 	const [timeOffset, setTimeOffset] = useState<number>(() => {
-		const value = localStorage.getItem("zenith-prayer-time-offset");
+		const value = localStorage.getItem("helium-prayer-time-offset");
 		return value ? parseInt(value, 10) || 0 : 0;
 	});
 	const [alertType, setAlertType] = useState<string>(
-		() => localStorage.getItem("zenith-prayer-alert-type") || "sound_notification"
+		() => localStorage.getItem("helium-prayer-alert-type") || "sound_notification"
 	);
-	const [preAlertEnabled, setPreAlertEnabled] = useState<boolean>(() => readBool("zenith-prayer-pre-alert", true));
+	const [preAlertEnabled, setPreAlertEnabled] = useState<boolean>(() => readBool("helium-prayer-pre-alert", true));
 	const [timeFormat24h, setTimeFormat24h] = useState<boolean>(
-		() => localStorage.getItem("zenith-time-format-24h") === "true"
+		() => localStorage.getItem("helium-time-format-24h") === "true"
 	);
 
 	const [timings, setTimings] = useState<PrayerTimesData | null>(() => readJson(STORAGE_KEY_TIMINGS));
@@ -301,10 +301,10 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 	const deliver = useCallback(
 		(kind: AlertKind, key: PrayerKey) => {
 			const policy = resolveAlertPolicy({
-				alertType: localStorage.getItem("zenith-prayer-alert-type") || "sound_notification",
-				notificationsEnabled: readBool("zenith-notifications-enabled", true),
-				silent: localStorage.getItem("zenith-notifications-silent") === "true",
-				notchEnabled: readBool("zenith-notifications-notch-enabled", true)
+				alertType: localStorage.getItem("helium-prayer-alert-type") || "sound_notification",
+				notificationsEnabled: readBool("helium-notifications-enabled", true),
+				silent: localStorage.getItem("helium-notifications-silent") === "true",
+				notchEnabled: readBool("helium-notifications-notch-enabled", true)
 			});
 			if (!policy.show) return;
 
@@ -365,8 +365,8 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 				if (typeof place.latitude === "number" && typeof place.longitude === "number") {
 					setLatitude(place.latitude);
 					setLongitude(place.longitude);
-					localStorage.setItem("zenith-prayer-lat", String(place.latitude));
-					localStorage.setItem("zenith-prayer-lon", String(place.longitude));
+					localStorage.setItem("helium-prayer-lat", String(place.latitude));
+					localStorage.setItem("helium-prayer-lon", String(place.longitude));
 				}
 
 				const requestKey = cacheKeyFor({
@@ -418,38 +418,38 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 	// --- settings ----------------------------------------------------------
 
 	useSettingsSync({
-		"zenith-prayer-enabled": (val) => setEnabled(val !== false && val !== "false"),
-		"zenith-prayer-location-mode": (val) => setLocationMode(val === "manual" ? "manual" : "auto"),
-		"zenith-prayer-city": (val) => setCity(typeof val === "string" ? val : ""),
-		"zenith-prayer-country": (val) => setCountry(typeof val === "string" ? val : ""),
-		"zenith-prayer-lat": (val) => setLatitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
-		"zenith-prayer-lon": (val) => setLongitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
-		"zenith-prayer-method": (val) =>
+		"helium-prayer-enabled": (val) => setEnabled(val !== false && val !== "false"),
+		"helium-prayer-location-mode": (val) => setLocationMode(val === "manual" ? "manual" : "auto"),
+		"helium-prayer-city": (val) => setCity(typeof val === "string" ? val : ""),
+		"helium-prayer-country": (val) => setCountry(typeof val === "string" ? val : ""),
+		"helium-prayer-lat": (val) => setLatitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
+		"helium-prayer-lon": (val) => setLongitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
+		"helium-prayer-method": (val) =>
 			setMethod(val != null && String(val).trim() !== "" ? String(val) : "5"),
-		"zenith-prayer-time-offset": (val) => setTimeOffset(typeof val === "number" ? val : parseInt(String(val), 10) || 0),
-		"zenith-prayer-alert-type": (val) => setAlertType(typeof val === "string" ? val : "sound_notification"),
-		"zenith-prayer-pre-alert": (val) => setPreAlertEnabled(val !== false && val !== "false"),
-		"zenith-time-format-24h": (val) => setTimeFormat24h(val === true || val === "true")
+		"helium-prayer-time-offset": (val) => setTimeOffset(typeof val === "number" ? val : parseInt(String(val), 10) || 0),
+		"helium-prayer-alert-type": (val) => setAlertType(typeof val === "string" ? val : "sound_notification"),
+		"helium-prayer-pre-alert": (val) => setPreAlertEnabled(val !== false && val !== "false"),
+		"helium-time-format-24h": (val) => setTimeFormat24h(val === true || val === "true")
 	});
 
 	// Changes made in another window, including fresh times fetched by the owner.
 	useEffect(() => {
 		const handler = () => {
-			setEnabled(readBool("zenith-prayer-enabled", true));
-			setLocationMode(localStorage.getItem("zenith-prayer-location-mode") === "manual" ? "manual" : "auto");
-			setCity(localStorage.getItem("zenith-prayer-city") || "");
-			setCountry(localStorage.getItem("zenith-prayer-country") || "");
-			const latVal = localStorage.getItem("zenith-prayer-lat") || localStorage.getItem("bloom-prayer-lat");
-			const lonVal = localStorage.getItem("zenith-prayer-lon") || localStorage.getItem("bloom-prayer-lon");
+			setEnabled(readBool("helium-prayer-enabled", true));
+			setLocationMode(localStorage.getItem("helium-prayer-location-mode") === "manual" ? "manual" : "auto");
+			setCity(localStorage.getItem("helium-prayer-city") || "");
+			setCountry(localStorage.getItem("helium-prayer-country") || "");
+			const latVal = localStorage.getItem("helium-prayer-lat") || localStorage.getItem("bloom-prayer-lat");
+			const lonVal = localStorage.getItem("helium-prayer-lon") || localStorage.getItem("bloom-prayer-lon");
 			setLatitude(latVal ? parseFloat(latVal) : null);
 			setLongitude(lonVal ? parseFloat(lonVal) : null);
 			setResolvedPlace(readJson<Place>(STORAGE_KEY_PLACE));
-			setMethod(localStorage.getItem("zenith-prayer-method") || "5");
-			const offset = localStorage.getItem("zenith-prayer-time-offset");
+			setMethod(localStorage.getItem("helium-prayer-method") || "5");
+			const offset = localStorage.getItem("helium-prayer-time-offset");
 			setTimeOffset(offset ? parseInt(offset, 10) || 0 : 0);
-			setAlertType(localStorage.getItem("zenith-prayer-alert-type") || "sound_notification");
-			setPreAlertEnabled(readBool("zenith-prayer-pre-alert", true));
-			setTimeFormat24h(localStorage.getItem("zenith-time-format-24h") === "true");
+			setAlertType(localStorage.getItem("helium-prayer-alert-type") || "sound_notification");
+			setPreAlertEnabled(readBool("helium-prayer-pre-alert", true));
+			setTimeFormat24h(localStorage.getItem("helium-time-format-24h") === "true");
 			if (!owner) {
 				setTimings(readJson(STORAGE_KEY_TIMINGS));
 				setHijri(readJson(STORAGE_KEY_HIJRI));

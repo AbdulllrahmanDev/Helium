@@ -18,7 +18,7 @@ pub(super) const MAX_BROWSER_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 pub(super) const MAX_BROWSER_REDIRECTS: usize = 5;
 pub(super) const MAX_SAFE_DOWNLOAD_STEM_CHARS: usize = 120;
 pub(super) const BROWSER_USER_AGENT: &str =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Zenith-Converter/1.0";
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Helium-Converter/1.0";
 
 pub(super) const BLOCKED_BROWSER_EXTENSIONS: &[&str] = &[
     "exe", "dll", "bat", "cmd", "msi", "scr", "vbs", "ps1", "hta", "lnk",

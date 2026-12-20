@@ -83,10 +83,10 @@ body {
 }
 
 /* ==========================================================================
-   Zenith Notch CSS (Ported directly from src/App.css)
+   Helium Notch CSS (Ported directly from src/App.css)
    ========================================================================== */
 
-.zenith {
+.helium {
 	display: flex;
 	align-items: center;
 	justify-content: flex-start;
@@ -110,7 +110,7 @@ body {
 	transition: background 0.3s ease;
 }
 
-.zenith.expanded {
+.helium.expanded {
 	--notch-bg: rgba(0, 0, 0, 0.92);
 }
 
@@ -134,8 +134,8 @@ body {
 }
 
 /* Concave top corners ("bridge" to screen edge) */
-.zenith.is-impacted::before,
-.zenith.is-impacted::after {
+.helium.is-impacted::before,
+.helium.is-impacted::after {
 	content: "";
 	position: absolute;
 	top: 0;
@@ -154,7 +154,7 @@ body {
 	}
 }
 
-.zenith.is-impacted::before {
+.helium.is-impacted::before {
 	left: -13px;
 	-webkit-mask-image: radial-gradient(circle at 0% 100%, transparent 12.5px, black 13px);
 	mask-image: radial-gradient(circle at 0% 100%, transparent 12.5px, black 13px);
@@ -167,7 +167,7 @@ body {
 	);
 }
 
-.zenith.is-impacted::after {
+.helium.is-impacted::after {
 	right: -13px;
 	-webkit-mask-image: radial-gradient(circle at 100% 100%, transparent 12.5px, black 13px);
 	mask-image: radial-gradient(circle at 100% 100%, transparent 12.5px, black 13px);
@@ -581,7 +581,7 @@ body {
 }
 
 /* ==========================================================================
-   Zenith Dock CSS (Ported directly from src/Dock.css)
+   Helium Dock CSS (Ported directly from src/Dock.css)
    ========================================================================== */
 
 .dock-container {
@@ -947,27 +947,27 @@ body {
 	z-index: 1;
 }
 
-.zenith.calendar-mode {
+.helium.calendar-mode {
 	padding-top: 4px;
 	border-radius: 0 0 28px 28px !important;
 }
 
 /* ==========================================================================
-   Native Zenith notch parity (ported from the desktop app's App.css)
+   Native Helium notch parity (ported from the desktop app's App.css)
    ========================================================================== */
 
 /* Flat pill like the app — no border */
-.zenith {
+.helium {
 	--notch-bg: rgba(0, 0, 0, 0.8);
 	border: none;
 }
 
-.zenith.expanded {
+.helium.expanded {
 	--notch-bg: rgba(0, 0, 0, 0.92);
 }
 
-.zenith.is-impacted::before,
-.zenith.is-impacted::after {
+.helium.is-impacted::before,
+.helium.is-impacted::after {
 	opacity: 1;
 	animation: none;
 }

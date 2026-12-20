@@ -425,13 +425,13 @@ pub fn friendly_app_name(app_id: &str) -> String {
     }
     let lower = trimmed.to_ascii_lowercase();
 
-    if lower == "zenith.test"
-        || lower == "io.github.abdulllrahmandev.zenith"
-        || lower.ends_with("\\zenith.exe")
-        || lower == "zenith.exe"
-        || lower == "zenith"
+    if lower == "helium.test"
+        || lower == "io.github.abdulllrahmandev.helium"
+        || lower.ends_with("\\helium.exe")
+        || lower == "helium.exe"
+        || lower == "helium"
     {
-        return "Zenith".to_string();
+        return "Helium".to_string();
     }
 
     let known: &[(&str, &str)] = &[
@@ -712,7 +712,7 @@ fn read_wpndatabase_notifications() -> Result<Vec<WindowsNotificationItem>, Stri
     }
 
     let snap_dir_path = std::env::temp_dir().join(format!(
-        "zenith-wpn-snap-{}-{}",
+        "helium-wpn-snap-{}-{}",
         std::process::id(),
         SNAPSHOT_SEQ.fetch_add(1, Ordering::Relaxed)
     ));
@@ -1002,9 +1002,9 @@ pub fn set_native_toast_suppressed(active: bool) {
 
 pub fn sync_notifications_settings_from_map(settings: &HashMap<String, serde_json::Value>) {
     let get_str = |key: &str| settings.get(key).and_then(|v| v.as_str());
-    let enabled = get_str("zenith-notifications-enabled") != Some("false");
-    let notch_only = get_str("zenith-notifications-notch-enabled") != Some("false");
-    let silent = get_str("zenith-notifications-silent") == Some("true");
+    let enabled = get_str("helium-notifications-enabled") != Some("false");
+    let notch_only = get_str("helium-notifications-notch-enabled") != Some("false");
+    let silent = get_str("helium-notifications-silent") == Some("true");
 
     NOTIFICATIONS_ENABLED.store(enabled, Ordering::Relaxed);
     NOTIFICATIONS_NOTCH_ONLY.store(notch_only, Ordering::Relaxed);
@@ -1222,7 +1222,7 @@ pub fn setup_notifications(app: AppHandle) {
     seed_initial_notification_ids();
 
     let _ = std::thread::Builder::new()
-        .name("zenith-notifications-watcher".into())
+        .name("helium-notifications-watcher".into())
         .spawn(move || {
             use windows::core::PCWSTR;
             use windows::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -1486,9 +1486,9 @@ pub async fn activate_windows_notification(
 
     let trimmed_app = app_id.trim().to_string();
     let app_identifier = app.config().identifier.clone();
-    if trimmed_app.eq_ignore_ascii_case("zenith.test")
+    if trimmed_app.eq_ignore_ascii_case("helium.test")
         || trimmed_app.eq_ignore_ascii_case(&app_identifier)
-        || trimmed_app.to_ascii_lowercase().ends_with("zenith.exe")
+        || trimmed_app.to_ascii_lowercase().ends_with("helium.exe")
     {
         crate::commands::open_settings_window(app);
         return Ok(());
@@ -1529,7 +1529,7 @@ pub fn trigger_test_windows_notification(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("Zenith Notification")
+        .unwrap_or("Helium Notification")
         .to_string();
     let clean_body = body
         .as_deref()
@@ -1540,8 +1540,8 @@ pub fn trigger_test_windows_notification(
 
     let item = WindowsNotificationItem {
         id,
-        app_id: "zenith.test".to_string(),
-        app_name: "Zenith".to_string(),
+        app_id: "helium.test".to_string(),
+        app_name: "Helium".to_string(),
         title: clean_title,
         body: clean_body,
         attribution: Some("Test Alert".to_string()),
@@ -1555,7 +1555,7 @@ pub fn trigger_test_windows_notification(
             },
             WindowsNotificationAction {
                 label: "Dismiss".to_string(),
-                arguments: "zenith:dismiss".to_string(),
+                arguments: "helium:dismiss".to_string(),
                 activation_type: "dismiss".to_string(),
             },
         ],
@@ -1635,7 +1635,7 @@ mod tests {
         assert_eq!(friendly_app_name("com.squirrel.Discord.Discord"), "Discord");
         assert_eq!(friendly_app_name("Chrome"), "Google Chrome");
         assert_eq!(friendly_app_name("msedge"), "Microsoft Edge");
-        assert_eq!(friendly_app_name("zenith.test"), "Zenith");
+        assert_eq!(friendly_app_name("helium.test"), "Helium");
         assert_eq!(
             friendly_app_name(r"C:\Program Files\Acme\SmartNotes.exe"),
             "Smart Notes"
@@ -1737,7 +1737,7 @@ mod tests {
         assert!(is_uri_scheme("https://example.com"));
         assert!(is_uri_scheme("ms-settings:notifications"));
         assert!(is_uri_scheme("mailto:user@example.com"));
-        assert!(!is_uri_scheme("tg://resolve?domain=zenith"));
+        assert!(!is_uri_scheme("tg://resolve?domain=helium"));
         assert!(!is_uri_scheme(r"C:\Program Files\App\app.exe"));
         assert!(!is_uri_scheme("plain-argument"));
     }

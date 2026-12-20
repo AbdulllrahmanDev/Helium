@@ -5,7 +5,7 @@
 
 /* Noto Naskh Arabic (SIL OFL 1.1, see NotoNaskhArabic-OFL.txt). Arabic glyphs only. */
 @font-face {
-	font-family: "Zenith Naskh";
+	font-family: "Helium Naskh";
 	font-style: normal;
 	font-weight: 400 700;
 	font-display: swap;
@@ -17,23 +17,23 @@
 
 .prayer-split-view,
 .athan-banner-wrapper {
-	--p-accent: var(--zenith-text, #ffffff);
-	--p-text: var(--zenith-text, #ffffff);
-	--p-muted: var(--zenith-text-muted, rgba(255, 255, 255, 0.5));
-	--p-line: var(--zenith-border, rgba(255, 255, 255, 0.08));
+	--p-accent: var(--helium-text, #ffffff);
+	--p-text: var(--helium-text, #ffffff);
+	--p-muted: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
+	--p-line: var(--helium-border, rgba(255, 255, 255, 0.08));
 	--p-group: rgba(255, 255, 255, 0.04);
 	--p-tint: rgba(255, 255, 255, 0.07);
 	--p-tint-strong: rgba(255, 255, 255, 0.12);
 	--p-edge: rgba(255, 255, 255, 0.12);
-	--p-display: "Zenith Naskh", "Noto Naskh Arabic", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+	--p-display: "Helium Naskh", "Noto Naskh Arabic", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
 
 .light-mode .prayer-split-view,
 .light-mode .athan-banner-wrapper {
-	--p-accent: var(--zenith-text, #1c1c1e);
-	--p-text: var(--zenith-text, #1c1c1e);
-	--p-muted: var(--zenith-text-muted, rgba(28, 28, 30, 0.6));
-	--p-line: var(--zenith-border, rgba(0, 0, 0, 0.08));
+	--p-accent: var(--helium-text, #1c1c1e);
+	--p-text: var(--helium-text, #1c1c1e);
+	--p-muted: var(--helium-text-muted, rgba(28, 28, 30, 0.6));
+	--p-line: var(--helium-border, rgba(0, 0, 0, 0.08));
 	--p-group: rgba(0, 0, 0, 0.03);
 	--p-tint: rgba(0, 0, 0, 0.05);
 	--p-tint-strong: rgba(0, 0, 0, 0.08);

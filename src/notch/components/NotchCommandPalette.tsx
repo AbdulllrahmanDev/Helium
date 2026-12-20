@@ -247,7 +247,7 @@ export function NotchCommandPalette({
 				: []),
 			{
 				id: "open-settings",
-				title: nu.zenithSettings,
+				title: nu.heliumSettings,
 				badge: p.catSystem,
 				kind: "action",
 				icon: <Settings size={14} />,
@@ -257,13 +257,13 @@ export function NotchCommandPalette({
 				}
 			},
 			{
-				id: "restart-zenith",
-				title: nu.restartZenith,
+				id: "restart-helium",
+				title: nu.restartHelium,
 				badge: p.catSystem,
 				kind: "action",
 				icon: <RotateCcw size={14} />,
 				run: () => {
-					void invoke("restart_zenith").catch(() => {});
+					void invoke("restart_helium").catch(() => {});
 				}
 			}
 		];

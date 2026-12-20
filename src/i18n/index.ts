@@ -6,7 +6,7 @@ import { ar } from "./ar";
 
 export type AppLanguage = "en" | "ar";
 
-export const LANGUAGE_SETTING_KEY = "zenith-language";
+export const LANGUAGE_SETTING_KEY = "helium-language";
 export const ALT_LANGUAGE_SETTING_KEY = "bloom-language";
 
 export function normalizeLanguage(value: unknown): AppLanguage {

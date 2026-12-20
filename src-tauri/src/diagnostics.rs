@@ -15,7 +15,7 @@ pub fn initialize() {
     let Some(local_data) = std::env::var_os("LOCALAPPDATA") else {
         return;
     };
-    let directory = PathBuf::from(local_data).join("io.github.abdulllrahmandev.zenith");
+    let directory = PathBuf::from(local_data).join("io.github.abdulllrahmandev.helium");
     if fs::create_dir_all(&directory).is_err() {
         return;
     }
@@ -235,14 +235,14 @@ pub fn get_system_diagnostics(app: AppHandle) -> SystemDiagnostics {
     let notifications_enabled = crate::state::SETTINGS_CACHE
         .get()
         .and_then(|c| c.lock().ok())
-        .and_then(|g| g.get("zenith-notifications-enabled").cloned())
+        .and_then(|g| g.get("helium-notifications-enabled").cloned())
         .and_then(|v| v.as_str().map(|s| s != "false"))
         .unwrap_or(true);
     let mouse_hook_active = app.get_webview_window("main").is_some();
     let local_ai_installed = std::env::var_os("LOCALAPPDATA")
         .map(|d| {
             PathBuf::from(d)
-                .join("io.github.abdulllrahmandev.zenith")
+                .join("io.github.abdulllrahmandev.helium")
                 .join("local-ai")
                 .exists()
         })
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn log_rotates_before_exceeding_limit() {
         let directory = std::env::temp_dir().join(format!(
-            "zenith-log-test-{}-{}",
+            "helium-log-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn rolling_backups_keep_three_slots() {
         let dir = std::env::temp_dir().join(format!(
-            "zenith-backup-test-{}",
+            "helium-backup-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

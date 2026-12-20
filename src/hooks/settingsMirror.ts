@@ -2,24 +2,27 @@ import { invoke } from "@tauri-apps/api/core";
 
 // Keys that live only in localStorage by design and never in settings.json.
 const LOCAL_ONLY_KEYS = new Set([
+	"helium-first-run",
+	"helium-app-version",
+	"helium-timer-last-duration",
+	"helium-announcement-cache",
+	"helium-announcement-cache-at",
+	// Notch shelf contents; persisted only when helium-shelf-persist is on.
+	"helium-shelf-items",
+	// Legacy name, only read as a fallback for helium-media-visualizer-enabled.
+	"helium-visualizer-enabled",
+	"helium-prayer-date-cache",
+	"helium-prayer-hijri-cache",
+	"helium-prayer-timings-cache",
+	"helium-prayer-cache-key",
+	"helium-prayer-resolved-location",
+	"helium-prayer-fired",
+	"helium-last-resolved-location",
+	"helium-prayer-lat",
+	"helium-prayer-lon",
+	"helium-language",
 	"zenith-first-run",
 	"zenith-app-version",
-	"zenith-timer-last-duration",
-	"zenith-announcement-cache",
-	"zenith-announcement-cache-at",
-	// Notch shelf contents; persisted only when zenith-shelf-persist is on.
-	"zenith-shelf-items",
-	// Legacy name, only read as a fallback for zenith-media-visualizer-enabled.
-	"zenith-visualizer-enabled",
-	"zenith-prayer-date-cache",
-	"zenith-prayer-hijri-cache",
-	"zenith-prayer-timings-cache",
-	"zenith-prayer-cache-key",
-	"zenith-prayer-resolved-location",
-	"zenith-prayer-fired",
-	"zenith-last-resolved-location",
-	"zenith-prayer-lat",
-	"zenith-prayer-lon",
 	"zenith-language"
 ]);
 
@@ -27,19 +30,23 @@ const LOCAL_ONLY_KEYS = new Set([
 const mirroredAtStartup =
 	typeof localStorage !== "undefined"
 		? Object.keys(localStorage).filter(
-				(key) => key.startsWith("bloom-") || key.startsWith("zenith-")
+				(key) =>
+					key.startsWith("helium-") ||
+					key.startsWith("zenith-") ||
+					key.startsWith("bloom-")
 			)
 		: [];
 
 function getAlternateKey(key: string): string | null {
-	if (key.startsWith("zenith-")) return "bloom-" + key.slice("zenith-".length);
-	if (key.startsWith("bloom-")) return "zenith-" + key.slice("bloom-".length);
+	if (key.startsWith("helium-")) return "zenith-" + key.slice("helium-".length);
+	if (key.startsWith("zenith-")) return "helium-" + key.slice("zenith-".length);
+	if (key.startsWith("bloom-")) return "helium-" + key.slice("bloom-".length);
 	return null;
 }
 
 /**
  * localStorage mirrors settings.json so windows can paint before settings
- * load. A key that settings.json no longer has (edited while Zenith was closed,
+ * load. A key that settings.json no longer has (edited while Helium was closed,
  * or dropped by an import) would otherwise keep coming back from the mirror.
  * If this window started from such a stale value, the stale keys are removed
  * and the window reloads once, so it starts from the defaults. Resolves to
@@ -76,7 +83,10 @@ export async function reloadIfMirrorWasStale(settings: Record<string, unknown> |
 	}
 	const fileKeys = new Set(
 		Object.keys(settings ?? {}).filter(
-			(key) => key.startsWith("bloom-") || key.startsWith("zenith-")
+			(key) =>
+				key.startsWith("helium-") ||
+				key.startsWith("zenith-") ||
+				key.startsWith("bloom-")
 		)
 	);
 	const stale = mirroredAtStartup.filter((key) => {

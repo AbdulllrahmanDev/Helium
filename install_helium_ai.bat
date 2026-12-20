@@ -1,16 +1,16 @@
 @echo off
 chcp 65001 >nul
-title تثبيت الذكاء الاصطناعي لتطبيق Zenith - Zenith AI Installer
+title تثبيت الذكاء الاصطناعي لتطبيق Helium - Helium AI Installer
 color 0B
 
 echo ======================================================================
-echo          أداة النقل والتثبيت التلقائي للذكاء الاصطناعي لتطبيق Zenith
+echo          أداة النقل والتثبيت التلقائي للذكاء الاصطناعي لتطبيق Helium
 echo ======================================================================
 echo.
 
-set "ZENITH_BASE=%APPDATA%\io.github.abdulllrahmandev.zenith"
-set "TARGET_AI_MODELS=%ZENITH_BASE%\ai\models"
-set "TARGET_RUNTIME=%ZENITH_BASE%\ai\runtime"
+set "HELIUM_BASE=%APPDATA%\io.github.abdulllrahmandev.helium"
+set "TARGET_AI_MODELS=%HELIUM_BASE%\ai\models"
+set "TARGET_RUNTIME=%HELIUM_BASE%\ai\runtime"
 
 echo [1/4] التحقق من مجلدات الذكاء الاصطناعي في AppData...
 if not exist "%TARGET_AI_MODELS%" mkdir "%TARGET_AI_MODELS%"
@@ -21,14 +21,14 @@ echo.
 echo [2/4] البحث عن ملفات الذكاء الاصطناعي على سطح المكتب...
 
 set "SOURCE_DIR="
-if exist "%USERPROFILE%\Desktop\Zenith_AI" (
-    set "SOURCE_DIR=%USERPROFILE%\Desktop\Zenith_AI"
+if exist "%USERPROFILE%\Desktop\Helium_AI" (
+    set "SOURCE_DIR=%USERPROFILE%\Desktop\Helium_AI"
 ) else if exist "%USERPROFILE%\Desktop\AI" (
     set "SOURCE_DIR=%USERPROFILE%\Desktop\AI"
 ) else if exist "%USERPROFILE%\Desktop\*.gguf" (
     set "SOURCE_DIR=%USERPROFILE%\Desktop"
-) else if exist "%~dp0Zenith_AI" (
-    set "SOURCE_DIR=%~dp0Zenith_AI"
+) else if exist "%~dp0Helium_AI" (
+    set "SOURCE_DIR=%~dp0Helium_AI"
 ) else if exist "%~dp0*.gguf" (
     set "SOURCE_DIR=%~dp0"
 ) else if exist "%~dp0models" (
@@ -37,7 +37,7 @@ if exist "%USERPROFILE%\Desktop\Zenith_AI" (
 
 if "%SOURCE_DIR%"=="" (
     echo [!] لم يتم العثور على ملفات أو مجلد الذكاء الاصطناعي على سطح المكتب.
-    echo     يرجى وضع مجلد "Zenith_AI" أو ملف النموذج مباشرة على سطح المكتب ثم إعادة التشغيل.
+    echo     يرجى وضع مجلد "Helium_AI" أو ملف النموذج مباشرة على سطح المكتب ثم إعادة التشغيل.
     echo.
     pause
     exit /b 1
@@ -112,7 +112,7 @@ echo.
 echo ======================================================================
 echo    تم الانتهاء بنجاح!
 echo    تم نقل الملفات إلى مكانها الصحيح.
-echo    عند فتح Zenith، سيتعرف البرنامج على الذكاء الاصطناعي فوراً كـ Local Model
+echo    عند فتح Helium، سيتعرف البرنامج على الذكاء الاصطناعي فوراً كـ Local Model
 echo    دون الحاجة لتحميل أي شيء من الإنترنت.
 echo ======================================================================
 echo.

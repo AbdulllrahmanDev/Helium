@@ -12,17 +12,17 @@ function convertSettingValue(value: unknown): unknown {
 
 /**
  * Centralized settings sync hook. Listens to:
- * - `settings-changed` — emitted by save_setting (zenith keys, native values)
- * - `settings-external-changed` — emitted by file watcher for external edits (zenith keys, string values)
+ * - `settings-changed` — emitted by save_setting (helium keys, native values)
+ * - `settings-external-changed` — emitted by file watcher for external edits (helium keys, string values)
  *
- * Both events use the same zenith-prefixed keys (e.g. "zenith-dock-enabled").
+ * Both events use the same helium-prefixed keys (e.g. "helium-dock-enabled").
  * Values may pass through String() conversion in the frontend, producing
  * "true"/"false" strings — the hook auto-converts these to booleans.
  *
  * Uses a ref for handlers so listeners are registered once (not re-registered
  * on every render when a new object literal is passed).
  *
- * @param handlers - Map of zenith-prefixed key -> setter
+ * @param handlers - Map of helium-prefixed key -> setter
  * @param deps - Optional additional dependency array
  */
 export interface UseSettingsSyncOptions {
@@ -57,7 +57,7 @@ export function useSettingsSync(
 			(event) => {
 				const { key, value } = event.payload;
 
-				if (key === "zenith-weather-lat" || key === "zenith-weather-lon" || isSensitiveSettingKey(key)) {
+				if (key === "helium-weather-lat" || key === "helium-weather-lon" || isSensitiveSettingKey(key)) {
 					localStorage.removeItem(key);
 				} else if (value !== null) {
 					localStorage.setItem(key, String(value));

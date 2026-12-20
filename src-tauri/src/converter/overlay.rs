@@ -168,14 +168,14 @@ pub fn set_converter_drag_config(cfg: ConverterDragConfig) {
 }
 
 pub fn sync_trigger_config_from_settings(app: &AppHandle) {
-    let enabled = crate::utils::get_setting_str(app, "zenith-converter-enabled")
+    let enabled = crate::utils::get_setting_str(app, "helium-converter-enabled")
         .as_deref()
         != Some("false");
-    let trigger_raw = crate::utils::get_setting_str(app, "zenith-converter-trigger-key")
+    let trigger_raw = crate::utils::get_setting_str(app, "helium-converter-trigger-key")
         .unwrap_or_else(|| "ctrl".to_string());
-    let flip_raw = crate::utils::get_setting_str(app, "zenith-converter-flip-key")
+    let flip_raw = crate::utils::get_setting_str(app, "helium-converter-flip-key")
         .unwrap_or_else(|| "trigger".to_string());
-    let browser_drag = crate::utils::get_setting_str(app, "zenith-converter-browser-drag")
+    let browser_drag = crate::utils::get_setting_str(app, "helium-converter-browser-drag")
         .as_deref()
         != Some("false");
 

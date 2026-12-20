@@ -1,6 +1,6 @@
 /**
  * Original vector art for the prayer features. Everything draws with
- * `currentColor` (text) and `var(--zenith-accent)`, so it follows the app theme in
+ * `currentColor` (text) and `var(--helium-accent)`, so it follows the app theme in
  * dark, light, custom and adaptive modes. No raster images are used.
  */
 import React, { useId } from "react";

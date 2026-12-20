@@ -44,7 +44,7 @@ pub fn status_snapshot() -> (bool, Option<String>) {
 fn http_client(timeout_secs: u64) -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(timeout_secs))
-        .user_agent("Zenith/1.5")
+        .user_agent("Helium/1.5")
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }
@@ -279,7 +279,7 @@ pub async fn send_approval_to_telegram(app: &AppHandle, run: &AutomationRun) {
     let Some(chat_id) = store.telegram.linked_chat_id else {
         return;
     };
-    let mut text = format!("⚡ Zenith Approval Required: {}\n", run.task_name);
+    let mut text = format!("⚡ Helium Approval Required: {}\n", run.task_name);
     if let Some(ref to) = run.email_to {
         text.push_str(&format!("To: {to}\n"));
     }
@@ -361,7 +361,7 @@ async fn handle_update(app: &AppHandle, update: TgUpdate) {
                         "sendMessage",
                         serde_json::json!({
                             "chat_id": chat_id,
-                            "text": "✅ Linked to your Zenith Desktop! You can now chat with your AI, run automations (/tasks, /run), and approve drafts."
+                            "text": "✅ Linked to your Helium Desktop! You can now chat with your AI, run automations (/tasks, /run), and approve drafts."
                         }),
                     )
                     .await;
@@ -392,7 +392,7 @@ async fn handle_update(app: &AppHandle, update: TgUpdate) {
             .count();
         let active_model = crate::translator::config::active_local_model(app).name;
         let msg = format!(
-            "🟢 Zenith Desktop Online\nAI Provider: {}\nLocal Model: {}\nTasks: {}\nPending Approvals: {}",
+            "🟢 Helium Desktop Online\nAI Provider: {}\nLocal Model: {}\nTasks: {}\nPending Approvals: {}",
             store.telegram.ai_provider,
             active_model,
             store.tasks.len(),
@@ -407,7 +407,7 @@ async fn handle_update(app: &AppHandle, update: TgUpdate) {
             let _ = send_plain_message(app, "No automations configured yet.").await;
             return;
         }
-        let mut out = String::from("⚡ Zenith Automations:\n");
+        let mut out = String::from("⚡ Helium Automations:\n");
         for (idx, t) in store.tasks.iter().enumerate() {
             let state = if t.enabled { "✅" } else { "⏸" };
             out.push_str(&format!(
@@ -484,7 +484,7 @@ async fn handle_update(app: &AppHandle, update: TgUpdate) {
         Some(store.telegram.ai_provider.as_str())
     };
     let sys_prompt = if store.telegram.system_prompt.trim().is_empty() {
-        "You are Zenith, the user's personal desktop AI assistant connected via Telegram. Reply concisely in the user's language (Arabic or English)."
+        "You are Helium, the user's personal desktop AI assistant connected via Telegram. Reply concisely in the user's language (Arabic or English)."
             .to_string()
     } else {
         store.telegram.system_prompt.clone()

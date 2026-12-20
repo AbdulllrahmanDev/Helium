@@ -42,7 +42,7 @@ export function NotificationPanel({
 	const { t, dir } = useI18n();
 	const n = t.quickPanels.notifications;
 	const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-	const mutedAppsJson = useSetting("zenith-notifications-muted-apps");
+	const mutedAppsJson = useSetting("helium-notifications-muted-apps");
 
 	const mutedApps = useMemo(() => {
 		try {
@@ -66,11 +66,11 @@ export function NotificationPanel({
 				: [...mutedApps, norm];
 			const serialized = JSON.stringify(next);
 			try {
-				localStorage.setItem("zenith-notifications-muted-apps", serialized);
+				localStorage.setItem("helium-notifications-muted-apps", serialized);
 			} catch {}
-			settingsStore.setLocal("zenith-notifications-muted-apps", serialized);
+			settingsStore.setLocal("helium-notifications-muted-apps", serialized);
 			invoke("save_setting", {
-				key: "zenith-notifications-muted-apps",
+				key: "helium-notifications-muted-apps",
 				value: serialized
 			}).catch(() => {});
 		},

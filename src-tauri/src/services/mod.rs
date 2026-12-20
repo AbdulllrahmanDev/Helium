@@ -207,7 +207,7 @@ mod tests {
 
         unsafe {
             let h_inst = GetModuleHandleW(None).unwrap_or_default().into();
-            let class_name = windows::core::PCSTR(c"ZenithTestAppBarClass".as_ptr() as *const u8);
+            let class_name = windows::core::PCSTR(c"HeliumTestAppBarClass".as_ptr() as *const u8);
             let wnd_class = WNDCLASSEXA {
                 cbSize: std::mem::size_of::<WNDCLASSEXA>() as u32,
                 lpfnWndProc: Some(test_wndproc),
@@ -231,7 +231,7 @@ mod tests {
             let tray_hwnd = FindWindowA(windows::core::PCSTR(c"Shell_TrayWnd".as_ptr() as *const u8), windows::core::PCSTR::null()).unwrap_or_default();
             eprintln!("TRAY HWND: {:?}", tray_hwnd);
 
-            let msg = RegisterWindowMessageW(w!("ZenithNotchAppBar"));
+            let msg = RegisterWindowMessageW(w!("HeliumNotchAppBar"));
             let mut abd = APPBARDATA {
                 cbSize: std::mem::size_of::<APPBARDATA>() as u32,
                 hWnd: hwnd,

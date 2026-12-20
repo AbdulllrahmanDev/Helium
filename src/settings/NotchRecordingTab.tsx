@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import type { ScreenRecordSources, ScreenRecordStatus } from "../components/ScreenRecorderPanel";
 import type { MeetingAiStatus } from "../components/MeetingAiPanel";
 
@@ -340,7 +340,7 @@ export function NotchRecordingTab({
 				)}
 
 				<SettingRow icon={Monitor} label={n.recDefaultMode} desc={n.recDefaultModeDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={screenRecMode}
 						disabled={recordingBusy}
@@ -348,7 +348,7 @@ export function NotchRecordingTab({
 					>
 						<option value="monitor">{n.recModeMonitor}</option>
 						<option value="window">{n.recModeWindow}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow
@@ -368,7 +368,7 @@ export function NotchRecordingTab({
 							<RefreshCw size={12} className={loadingSources ? "animate-spin" : ""} />
 						</button>
 						{screenRecMode === "monitor" ? (
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={String(selectedMonitor)}
 								disabled={recordingBusy || !sources?.monitors.length}
@@ -383,9 +383,9 @@ export function NotchRecordingTab({
 											: `${m.name} (${m.width}x${m.height})`}
 									</option>
 								))}
-							</ZenithSelect>
+							</HeliumSelect>
 						) : (
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={selectedWindowHwnd ? String(selectedWindowHwnd) : ""}
 								disabled={recordingBusy || !sources?.windows.length}
@@ -402,13 +402,13 @@ export function NotchRecordingTab({
 										{w.title || w.process_name}
 									</option>
 								))}
-							</ZenithSelect>
+							</HeliumSelect>
 						)}
 					</div>
 				</SettingRow>
 
 				<SettingRow icon={Gauge} label={n.recDefaultFps} desc={n.recDefaultFpsDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={screenRecFps}
 						disabled={recordingBusy}
@@ -416,7 +416,7 @@ export function NotchRecordingTab({
 					>
 						<option value="60">60 FPS</option>
 						<option value="30">30 FPS</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow icon={Volume2} label={n.recSystemAudio} desc={n.recSystemAudioDesc}>
@@ -463,7 +463,7 @@ export function NotchRecordingTab({
 			<div className="setting-group-label">{n.meetingGroup}</div>
 			<div className="setting-group">
 				<SettingRow icon={Layers} label={n.meetingDefaultMode} desc={n.meetingDefaultModeDesc}>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={meetingAiDefaultMode}
 						onChange={(e) =>
@@ -475,7 +475,7 @@ export function NotchRecordingTab({
 						<option value="audio_vision">{n.meetingModeAudioVision}</option>
 						<option value="vision_only">{n.meetingModeVisionOnly}</option>
 						<option value="audio_only">{n.meetingModeAudioOnly}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow
@@ -483,7 +483,7 @@ export function NotchRecordingTab({
 					label={n.meetingVisionInterval}
 					desc={n.meetingVisionIntervalDesc}
 				>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={meetingAiVisionInterval}
 						onChange={(e) =>
@@ -494,7 +494,7 @@ export function NotchRecordingTab({
 						<option value="12">12s</option>
 						<option value="20">20s</option>
 						<option value="30">30s</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 
 				<SettingRow

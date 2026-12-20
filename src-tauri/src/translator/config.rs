@@ -3,33 +3,33 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
-pub const KEY_ENABLED: &str = "zenith-translator-enabled";
-pub const KEY_ENGINE: &str = "zenith-translator-engine";
-pub const KEY_PROVIDER: &str = "zenith-translator-provider";
-pub const KEY_API_KEY: &str = "zenith-translator-api-key";
-pub const KEY_GROQ_API_KEY: &str = "zenith-translator-groq-api-key";
-pub const KEY_OPENAI_API_KEY: &str = "zenith-translator-openai-api-key";
-pub const KEY_CUSTOM_API_URL: &str = "zenith-translator-custom-api-url";
-pub const KEY_CUSTOM_API_KEY: &str = "zenith-translator-custom-api-key";
-pub const KEY_CUSTOM_MODEL: &str = "zenith-translator-custom-model";
-pub const KEY_CUSTOM_API_FORMAT: &str = "zenith-translator-custom-api-format";
-pub const KEY_LOCAL_MODEL_ID: &str = "zenith-translator-local-model-id";
-pub const KEY_HOTKEY_AR_TO_EN: &str = "zenith-translator-hotkey-ar-to-en";
-pub const KEY_HOTKEY_ANY_TO_AR: &str = "zenith-translator-hotkey-any-to-ar";
-pub const KEY_HOTKEY_SCREEN: &str = "zenith-translator-hotkey-screen";
-pub const KEY_HOTKEY_FULLPAGE: &str = "zenith-translator-hotkey-fullpage";
-pub const KEY_HOTKEY_TOGGLE: &str = "zenith-translator-hotkey-toggle";
-pub const KEY_TARGET_LANGUAGE: &str = "zenith-translator-target-language";
-pub const KEY_OUTPUT_MODE: &str = "zenith-translator-output-mode";
-pub const KEY_DISPLAY_TARGET: &str = "zenith-translator-display-target";
-pub const KEY_SELECT_ALL_FALLBACK: &str = "zenith-translator-select-all-fallback";
-pub const KEY_AUTO_PASTE_AR_TO_EN: &str = "zenith-translator-auto-paste-ar-to-en";
-pub const KEY_CUSTOM_PROMPT_INPLACE: &str = "zenith-translator-custom-prompt-inplace";
-pub const KEY_CUSTOM_PROMPT_QUICK: &str = "zenith-translator-custom-prompt-quick";
-pub const KEY_FONT_SIZE: &str = "zenith-translator-font-size";
-pub const KEY_CARD_TIMEOUT_SEC: &str = "zenith-translator-card-timeout-sec";
-pub const KEY_OVERLAY_OPACITY: &str = "zenith-translator-overlay-opacity";
-pub const KEY_CARD_POS: &str = "zenith-translator-card-pos";
+pub const KEY_ENABLED: &str = "helium-translator-enabled";
+pub const KEY_ENGINE: &str = "helium-translator-engine";
+pub const KEY_PROVIDER: &str = "helium-translator-provider";
+pub const KEY_API_KEY: &str = "helium-translator-api-key";
+pub const KEY_GROQ_API_KEY: &str = "helium-translator-groq-api-key";
+pub const KEY_OPENAI_API_KEY: &str = "helium-translator-openai-api-key";
+pub const KEY_CUSTOM_API_URL: &str = "helium-translator-custom-api-url";
+pub const KEY_CUSTOM_API_KEY: &str = "helium-translator-custom-api-key";
+pub const KEY_CUSTOM_MODEL: &str = "helium-translator-custom-model";
+pub const KEY_CUSTOM_API_FORMAT: &str = "helium-translator-custom-api-format";
+pub const KEY_LOCAL_MODEL_ID: &str = "helium-translator-local-model-id";
+pub const KEY_HOTKEY_AR_TO_EN: &str = "helium-translator-hotkey-ar-to-en";
+pub const KEY_HOTKEY_ANY_TO_AR: &str = "helium-translator-hotkey-any-to-ar";
+pub const KEY_HOTKEY_SCREEN: &str = "helium-translator-hotkey-screen";
+pub const KEY_HOTKEY_FULLPAGE: &str = "helium-translator-hotkey-fullpage";
+pub const KEY_HOTKEY_TOGGLE: &str = "helium-translator-hotkey-toggle";
+pub const KEY_TARGET_LANGUAGE: &str = "helium-translator-target-language";
+pub const KEY_OUTPUT_MODE: &str = "helium-translator-output-mode";
+pub const KEY_DISPLAY_TARGET: &str = "helium-translator-display-target";
+pub const KEY_SELECT_ALL_FALLBACK: &str = "helium-translator-select-all-fallback";
+pub const KEY_AUTO_PASTE_AR_TO_EN: &str = "helium-translator-auto-paste-ar-to-en";
+pub const KEY_CUSTOM_PROMPT_INPLACE: &str = "helium-translator-custom-prompt-inplace";
+pub const KEY_CUSTOM_PROMPT_QUICK: &str = "helium-translator-custom-prompt-quick";
+pub const KEY_FONT_SIZE: &str = "helium-translator-font-size";
+pub const KEY_CARD_TIMEOUT_SEC: &str = "helium-translator-card-timeout-sec";
+pub const KEY_OVERLAY_OPACITY: &str = "helium-translator-overlay-opacity";
+pub const KEY_CARD_POS: &str = "helium-translator-card-pos";
 
 pub const DEFAULT_LOCAL_MODEL_ID: &str = "qwen2.5-1.5b-instruct-q4_k_m";
 #[allow(dead_code)]
@@ -472,7 +472,7 @@ pub fn ai_root_dir(app: &AppHandle) -> PathBuf {
             std::env::var_os("APPDATA")
                 .map(PathBuf::from)
                 .unwrap_or_else(std::env::temp_dir)
-                .join("io.github.abdulllrahmandev.zenith")
+                .join("io.github.abdulllrahmandev.helium")
         })
         .join("ai")
 }
@@ -494,16 +494,16 @@ pub fn translator_runtime_dir(app: &AppHandle) -> PathBuf {
 }
 
 /// Migrate existing settings from `%APPDATA%/AntigravityTranslator/config.json` once
-/// if Zenith has no translator keys stored yet.
+/// if Helium has no translator keys stored yet.
 pub fn migrate_legacy_translator_config(app: &AppHandle) {
     let Ok(app_config_dir) = app.path().app_config_dir() else {
         return;
     };
-    let zenith_settings_path = app_config_dir.join("settings.json");
+    let helium_settings_path = app_config_dir.join("settings.json");
 
-    // Only import when Zenith has no translator keys configured at all.
-    let existing = crate::utils::read_settings_file(&zenith_settings_path).unwrap_or_default();
-    if existing.keys().any(|k| k.starts_with("zenith-translator-")) {
+    // Only import when Helium has no translator keys configured at all.
+    let existing = crate::utils::read_settings_file(&helium_settings_path).unwrap_or_default();
+    if existing.keys().any(|k| k.starts_with("helium-translator-")) {
         return;
     }
 
@@ -544,7 +544,7 @@ pub fn migrate_legacy_translator_config(app: &AppHandle) {
         ("overlay_opacity", KEY_OVERLAY_OPACITY),
     ];
 
-    if let Some(parent) = zenith_settings_path.parent() {
+    if let Some(parent) = helium_settings_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
 
@@ -563,7 +563,7 @@ pub fn migrate_legacy_translator_config(app: &AppHandle) {
                 _ => continue,
             };
             let _ = crate::utils::save_setting_file(
-                &zenith_settings_path,
+                &helium_settings_path,
                 (*new_k).to_string(),
                 serde_json::Value::String(str_val),
             );

@@ -1,6 +1,6 @@
 # Release checklist
 
-Zenith ships auto-updates to every install, so a bad release reaches users
+Helium ships auto-updates to every install, so a bad release reaches users
 silently. Run this checklist for every release, every time.
 
 ## 1. Before tagging (on `main`)
@@ -34,7 +34,7 @@ silently. Run this checklist for every release, every time.
       version, click Settings → About → Check for Updates. It must find the new
       version. Auto-install waits ~24 h by design (`MIN_AUTO_INSTALL_AGE_SECS`),
       but the badge/label must appear immediately.
-- [ ] Fresh install: download `zenith_X.Y.Z_x64-setup.exe`, install, confirm it
+- [ ] Fresh install: download `helium_X.Y.Z_x64-setup.exe`, install, confirm it
       launches and About shows the new version.
 - [ ] Quit from the tray on the fresh install; confirm the taskbar returns.
 - [ ] If users must be told something (workarounds, known issues), publish

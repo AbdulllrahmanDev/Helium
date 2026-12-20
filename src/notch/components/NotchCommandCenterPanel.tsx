@@ -291,7 +291,7 @@ export function NotchCommandCenterPanel({
 						e.stopPropagation();
 						openSettingsWindow();
 					}}
-					title={nu.zenithSettings}
+					title={nu.heliumSettings}
 				>
 					<SettingsIcon />
 				</button>
@@ -299,9 +299,9 @@ export function NotchCommandCenterPanel({
 					className="cc-circular-btn"
 					onClick={(e) => {
 						e.stopPropagation();
-						invoke("restart_zenith");
+						invoke("restart_helium");
 					}}
-					title={nu.restartZenith}
+					title={nu.restartHelium}
 				>
 					<ReloadIcon />
 				</button>

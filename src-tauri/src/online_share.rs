@@ -148,7 +148,7 @@ async fn ensure_cloudflared(app: &AppHandle) -> Result<PathBuf, String> {
 
     let resp = client
         .get(CLOUDFLARED_WIN_URL)
-        .header("User-Agent", "Zenith-Desktop")
+        .header("User-Agent", "Helium-Desktop")
         .send()
         .await
         .map_err(|e| format!("Failed to download cloudflared: {e}"))?;
@@ -341,7 +341,7 @@ fn make_boundary() -> String {
     hasher.update(std::process::id().to_le_bytes());
     let digest = hasher.finalize();
     let hex: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
-    format!("----ZenithBoundary{hex}")
+    format!("----HeliumBoundary{hex}")
 }
 
 fn ensure_txt_filename(name: &str) -> String {
@@ -435,7 +435,7 @@ fn build_upload_payload(items: &[LanDropFileInput]) -> Result<(String, Vec<u8>),
             .map_err(|e| format!("Failed to finalize ZIP archive: {e}"))?;
     }
 
-    Ok(("zenith-share.zip".to_string(), buf.into_inner()))
+    Ok(("helium-share.zip".to_string(), buf.into_inner()))
 }
 
 async fn share_via_tunnel(
@@ -468,7 +468,7 @@ async fn share_via_tunnel(
 
     if let Some(err_stream) = stderr {
         std::thread::Builder::new()
-            .name("zenith-cloudflared-stderr".to_string())
+            .name("helium-cloudflared-stderr".to_string())
             .spawn(move || {
                 let reader = BufReader::new(err_stream);
                 for line in reader.lines().map_while(Result::ok) {
@@ -523,7 +523,7 @@ async fn share_via_temp_upload(
     app: AppHandle,
     items: Vec<LanDropFileInput>,
 ) -> Result<OnlineShareResult, String> {
-    let expiry = normalize_temp_expiry(&read_setting(&app, "zenith-share-temp-expiry", "24h"));
+    let expiry = normalize_temp_expiry(&read_setting(&app, "helium-share-temp-expiry", "24h"));
     emit_status(&app, "uploading", "Uploading temporary file...");
 
     let (filename, bytes) = build_upload_payload(&items)?;
@@ -548,7 +548,7 @@ async fn share_via_temp_upload(
             "Content-Type",
             format!("multipart/form-data; boundary={boundary}"),
         )
-        .header("User-Agent", "Zenith-Desktop")
+        .header("User-Agent", "Helium-Desktop")
         .body(body)
         .send()
         .await
@@ -584,14 +584,14 @@ async fn share_via_custom_webhook(
     app: AppHandle,
     items: Vec<LanDropFileInput>,
 ) -> Result<OnlineShareResult, String> {
-    let endpoint = read_setting(&app, "zenith-share-custom-url", "");
+    let endpoint = read_setting(&app, "helium-share-custom-url", "");
     if !endpoint.starts_with("http://") && !endpoint.starts_with("https://") {
         return Err("Custom upload URL must start with http:// or https://".to_string());
     }
 
-    let field = read_setting(&app, "zenith-share-custom-field", "file");
-    let headers_raw = read_setting(&app, "zenith-share-custom-headers", "");
-    let json_path = read_setting(&app, "zenith-share-custom-json-path", "");
+    let field = read_setting(&app, "helium-share-custom-field", "file");
+    let headers_raw = read_setting(&app, "helium-share-custom-headers", "");
+    let json_path = read_setting(&app, "helium-share-custom-json-path", "");
 
     emit_status(&app, "uploading", "Uploading to custom endpoint...");
 
@@ -611,7 +611,7 @@ async fn share_via_custom_webhook(
             "Content-Type",
             format!("multipart/form-data; boundary={boundary}"),
         )
-        .header("User-Agent", "Zenith-Desktop");
+        .header("User-Agent", "Helium-Desktop");
 
     for (k, v) in parse_custom_headers(&headers_raw) {
         req = req.header(&k, &v);
@@ -652,7 +652,7 @@ pub async fn online_share_items(
 ) -> Result<OnlineShareResult, String> {
     let provider_raw = input
         .provider_override
-        .unwrap_or_else(|| read_setting(&app, "zenith-share-provider", "tunnel"));
+        .unwrap_or_else(|| read_setting(&app, "helium-share-provider", "tunnel"));
     match normalize_provider(&provider_raw) {
         "temp" => share_via_temp_upload(app, input.items).await,
         "custom" => share_via_custom_webhook(app, input.items).await,

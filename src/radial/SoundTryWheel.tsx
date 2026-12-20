@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { useI18n } from "../i18n";
-import { ZenithLogo } from "./ZenithLogo";
+import { HeliumLogo } from "./HeliumLogo";
 import { SmartIcon } from "./SmartIcon";
 import {
   computeRadialLayout,
@@ -153,7 +153,7 @@ export const SoundTryWheel: React.FC<SoundTryWheelProps> = ({
               zIndex: 15,
             }}
           >
-            <ZenithLogo size={18} />
+            <HeliumLogo size={18} />
           </button>
 
           {/* Sector tiles */}

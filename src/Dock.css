@@ -205,10 +205,10 @@ body {
 	padding: 8px 8px;
 	border-radius: 18px 18px 0 0;
 	/* Painted by the .edge-surface child (see components/EdgeSurface.css). */
-	--surface-bg: var(--zenith-bg, rgba(0, 0, 0, 0.8));
+	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
 	isolation: isolate;
 	border: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	position: relative;
 	z-index: 2;
 	transform-origin: bottom center;
@@ -243,7 +243,7 @@ body {
 	flex: none;
 	margin: 0 2px;
 	border-radius: 1px;
-	background: color-mix(in srgb, var(--zenith-text, white) 24%, transparent);
+	background: color-mix(in srgb, var(--helium-text, white) 24%, transparent);
 	pointer-events: none;
 }
 
@@ -264,7 +264,7 @@ body {
 	align-items: center;
 	border-radius: 12px;
 	background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 100%);
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 	transition: opacity 0.2s ease;
 }
@@ -359,7 +359,7 @@ body {
 .context-menu {
 	position: fixed;
 	background: rgba(0, 0, 0, 0.88);
-	background: color-mix(in srgb, var(--zenith-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
+	background: color-mix(in srgb, var(--helium-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
 	backdrop-filter: blur(25px) saturate(200%);
 	-webkit-backdrop-filter: blur(25px) saturate(200%);
 	border: 1px solid rgba(255, 255, 255, 0.13);
@@ -427,7 +427,7 @@ body {
 	left: 100%;
 	bottom: -6px;
 	background: rgba(0, 0, 0, 0.88);
-	background: color-mix(in srgb, var(--zenith-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
+	background: color-mix(in srgb, var(--helium-bg-expanded, rgba(0, 0, 0, 0.92)) 95%, transparent);
 	backdrop-filter: blur(25px) saturate(200%);
 	-webkit-backdrop-filter: blur(25px) saturate(200%);
 	border: 1px solid rgba(255, 255, 255, 0.13);
@@ -477,11 +477,11 @@ body {
 	pointer-events: auto;
 	width: 360px;
 	height: 440px;
-	background: var(--zenith-bg-expanded, rgba(30, 30, 30, 0.95));
+	background: var(--helium-bg-expanded, rgba(30, 30, 30, 0.95));
 	backdrop-filter: blur(40px) saturate(1.6);
 	-webkit-backdrop-filter: blur(40px) saturate(1.6);
 	border-radius: 18px;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -498,11 +498,11 @@ body {
 	margin: 10px 10px 4px;
 	padding: 10px 12px;
 	border-radius: 12px;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.06));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
 }
 
 .popup-search-icon {
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.35));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.35));
 	flex-shrink: 0;
 }
 
@@ -511,7 +511,7 @@ body {
 	background: none;
 	border: none;
 	outline: none;
-	color: var(--zenith-text, white);
+	color: var(--helium-text, white);
 	font-size: 14px;
 	font-weight: 400;
 	font-family: inherit;
@@ -521,7 +521,7 @@ body {
 }
 
 .popup-search-input::placeholder {
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.3));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.3));
 }
 
 .popup-apps-scroll {
@@ -536,7 +536,7 @@ body {
 }
 
 .popup-apps-scroll::-webkit-scrollbar-thumb {
-	background: var(--zenith-scrollbar-thumb, rgba(255, 255, 255, 0.08));
+	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.08));
 	border-radius: 2px;
 }
 
@@ -558,7 +558,7 @@ body {
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.4));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.4));
 }
 
 /* Skeleton rows match real row geometry so the spinner-to-list swap
@@ -569,7 +569,7 @@ body {
 
 .popup-skeleton-box,
 .popup-skeleton-line {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.06));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
 	animation: popup-pulse 1.1s ease-in-out infinite;
 }
 
@@ -611,7 +611,7 @@ body {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.06));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
 	overflow: hidden;
 	flex-shrink: 0;
 }
@@ -626,14 +626,14 @@ body {
 .popup-app-initial {
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.4));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.4));
 }
 
 .popup-app-name {
 	flex: 1;
 	font-size: 14px;
 	font-weight: 500;
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -649,7 +649,7 @@ body {
 	border-radius: 7px;
 	font-size: 15px;
 	font-weight: 500;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.25));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.25));
 	opacity: 0;
 	transition: all 0.15s ease;
 	flex-shrink: 0;
@@ -662,24 +662,24 @@ body {
 /* Already on the dock: always show the check, row is inert. */
 .popup-app-row.is-pinned .popup-app-pin {
 	opacity: 1;
-	color: var(--zenith-accent, #007aff);
+	color: var(--helium-accent, #007aff);
 }
 
 .popup-app-row:hover .popup-app-pin:hover {
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.12));
-	color: var(--zenith-text, rgba(255, 255, 255, 0.9));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.12));
+	color: var(--helium-text, rgba(255, 255, 255, 0.9));
 }
 
 .popup-empty {
 	padding: 40px;
 	text-align: center;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.3));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.3));
 	font-size: 13px;
 	font-weight: 500;
 }
 
-/* Invert Zenith logo / Settings icon in light mode */
-.light-mode .zenith-icon-img {
+/* Invert Helium logo / Settings icon in light mode */
+.light-mode .helium-icon-img {
 	filter: invert(1) brightness(0.15) contrast(1.2);
 }
 
@@ -690,7 +690,7 @@ body {
 }
 
 .light-mode .dock-icon svg {
-	stroke: var(--zenith-text);
+	stroke: var(--helium-text);
 }
 
 .light-mode .dock-icon-only .dock-icon {
@@ -698,14 +698,14 @@ body {
 }
 
 .light-mode .active-indicator {
-	background: var(--zenith-text);
-	box-shadow: 0 0 3px var(--zenith-text);
+	background: var(--helium-text);
+	box-shadow: 0 0 3px var(--helium-text);
 }
 
 .light-mode .tooltip {
-	background: var(--zenith-bg-expanded);
-	color: var(--zenith-text);
-	border-color: var(--zenith-border);
+	background: var(--helium-bg-expanded);
+	color: var(--helium-text);
+	border-color: var(--helium-border);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
@@ -713,7 +713,7 @@ body {
 .light-mode .context-menu,
 .light-mode .submenu {
 	background: rgba(245, 245, 247, 0.9);
-	background: color-mix(in srgb, var(--zenith-bg-expanded, rgba(245, 245, 247, 0.92)) 96%, transparent);
+	background: color-mix(in srgb, var(--helium-bg-expanded, rgba(245, 245, 247, 0.92)) 96%, transparent);
 	border-color: rgba(0, 0, 0, 0.11);
 	box-shadow:
 		0 16px 36px rgba(15, 23, 42, 0.16),
@@ -738,37 +738,37 @@ body {
 }
 
 .light-mode .menu-divider {
-	background: var(--zenith-border);
+	background: var(--helium-border);
 }
 
 .light-mode .add-app-popup {
-	background: var(--zenith-bg-expanded);
-	border-color: var(--zenith-border);
+	background: var(--helium-bg-expanded);
+	border-color: var(--helium-border);
 	box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.1);
 }
 
 .light-mode .popup-search-icon {
-	color: var(--zenith-text-muted);
+	color: var(--helium-text-muted);
 }
 
 .light-mode .popup-search-input {
-	color: var(--zenith-text);
+	color: var(--helium-text);
 }
 
 .light-mode .popup-search-input::placeholder {
-	color: var(--zenith-text-muted);
+	color: var(--helium-text-muted);
 }
 
 .light-mode .popup-app-name {
-	color: var(--zenith-text);
+	color: var(--helium-text);
 }
 
 .light-mode .popup-app-initial {
-	color: var(--zenith-text-muted);
+	color: var(--helium-text-muted);
 }
 
 .light-mode .popup-app-pin {
-	color: var(--zenith-text-muted);
+	color: var(--helium-text-muted);
 }
 
 .light-mode .popup-app-row:hover {
@@ -829,7 +829,7 @@ body {
 	width: 1px;
 	height: 24px;
 	margin: 0 5px;
-	background: var(--zenith-border, rgba(255, 255, 255, 0.16));
+	background: var(--helium-border, rgba(255, 255, 255, 0.16));
 	align-self: center;
 	flex-shrink: 0;
 }
@@ -844,7 +844,7 @@ body {
 	height: 40px;
 	padding: 4px;
 	border-radius: 12px;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	background: rgba(255, 255, 255, 0.06);
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
@@ -870,11 +870,11 @@ body {
 	max-width: 260px;
 	padding: 8px;
 	border-radius: 14px;
-	background: var(--zenith-bg-expanded, rgba(14, 14, 18, 0.94));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	background: var(--helium-bg-expanded, rgba(14, 14, 18, 0.94));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
-	color: var(--zenith-text, #fff);
+	color: var(--helium-text, #fff);
 	z-index: 30;
 }
 
@@ -1039,7 +1039,7 @@ body {
 	border: 1px solid rgba(255, 255, 255, 0.1);
 	border-radius: 6px;
 	background: rgba(255, 255, 255, 0.05);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-size: 11px;
 	display: inline-flex;
 	align-items: center;
@@ -1063,7 +1063,7 @@ body {
 .dock.dock-floating {
 	box-shadow:
 		0 10px 30px rgba(0, 0, 0, 0.35),
-		inset 0 0 0 1px var(--zenith-border, rgba(255, 255, 255, 0.1));
+		inset 0 0 0 1px var(--helium-border, rgba(255, 255, 255, 0.1));
 }
 
 .dock.dock-adaptive::after {
@@ -1073,7 +1073,7 @@ body {
 	left: 0;
 	right: 0;
 	height: 1px;
-	background: var(--zenith-border, rgba(255, 255, 255, 0.08));
+	background: var(--helium-border, rgba(255, 255, 255, 0.08));
 	pointer-events: none;
 }
 

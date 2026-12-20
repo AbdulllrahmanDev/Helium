@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { useI18n } from "../i18n";
 import {
 	KNOWN_FOLDER_OPTIONS,
@@ -100,13 +100,13 @@ function DrivePicker({
 }
 
 const START_ICON_PRESETS = [
-	{ key: "default", src: "/zenith-white-no-bg-nosmile.svg", label: "Zenith" },
-	{ key: "zenith-holographic", src: "/zenith-color-1-holographic.svg", label: "Holographic" },
-	{ key: "zenith-emerald", src: "/zenith-color-2-emerald.svg", label: "Emerald" },
-	{ key: "zenith-gold", src: "/zenith-color-3-gold.svg", label: "Gold" },
-	{ key: "zenith-iznik-blue", src: "/zenith-color-4-iznik-blue.svg", label: "Iznik Blue" },
-	{ key: "zenith-midnight-gold", src: "/zenith-color-5-midnight-gold.svg", label: "Midnight Gold" },
-	{ key: "zenith-ivory-emerald", src: "/zenith-color-6-ivory-emerald.svg", label: "Ivory Emerald" },
+	{ key: "default", src: "/helium-white.svg", label: "Helium" },
+	{ key: "helium-cobalt-orange", src: "/helium-color-1-cobalt-orange.svg", label: "Holographic" },
+	{ key: "helium-emerald", src: "/helium-color-2-emerald.svg", label: "Emerald" },
+	{ key: "helium-gold", src: "/helium-color-3-gold.svg", label: "Gold" },
+	{ key: "helium-iznik-blue", src: "/helium-color-4-iznik-blue.svg", label: "Iznik Blue" },
+	{ key: "helium-violet-cyan", src: "/helium-color-5-violet-cyan.svg", label: "Midnight Gold" },
+	{ key: "helium-teal-coral", src: "/helium-color-6-teal-coral.svg", label: "Ivory Emerald" },
 	{ key: "windows", src: "/windows-11.png", label: "Windows" }
 ];
 
@@ -114,7 +114,7 @@ const startIconTileStyle = (active: boolean): CSSProperties => ({
 	width: "48px",
 	height: "48px",
 	borderRadius: "12px",
-	border: active ? "2px solid var(--zenith-accent, #007aff)" : "2px solid rgba(255,255,255,0.1)",
+	border: active ? "2px solid var(--helium-accent, #007aff)" : "2px solid rgba(255,255,255,0.1)",
 	background: active ? "rgba(0,122,255,0.15)" : "rgba(255,255,255,0.05)",
 	display: "flex",
 	alignItems: "center",
@@ -286,7 +286,7 @@ export function DockTab({
 							label={d.display}
 							desc={displays.length > 1 ? d.displayMultiDesc : d.displaySingleDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={displays.length <= 1 ? "primary" : dockDisplay}
 								disabled={displays.length <= 1}
@@ -302,7 +302,7 @@ export function DockTab({
 												: `${disp.name} (${disp.width}x${disp.height})`}
 										</option>
 									))}
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{displays.length > 1 && (
@@ -327,7 +327,7 @@ export function DockTab({
 							label={d.behavior}
 							desc={d.behaviorDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={dockMode}
 								onChange={(e) => setDockModeValue(e.target.value)}
@@ -336,7 +336,7 @@ export function DockTab({
 								<option value="smart">{d.modeSmart}</option>
 								<option value="work">{d.modeWork}</option>
 								<option value="peek">{d.modePeek}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{dockMode === "work" && (
@@ -361,7 +361,7 @@ export function DockTab({
 							label={d.position}
 							desc={d.positionDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={dockPosition}
 								onChange={(e) => setDockPositionValue(e.target.value as "bottom" | "left" | "right")}
@@ -369,7 +369,7 @@ export function DockTab({
 								<option value="bottom">{d.positionBottom}</option>
 								<option value="left">{d.positionLeft}</option>
 								<option value="right">{d.positionRight}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{(dockPosition === "left" || dockPosition === "right") && (
@@ -647,7 +647,7 @@ export function DockTab({
 							label={d.dockExtras}
 							desc={d.dockExtrasDesc}
 						>
-							<ZenithSelect
+							<HeliumSelect
 								className="settings-select"
 								value={dockExtrasPosition}
 								onChange={(e) => handleDockExtrasPositionChange(e.target.value)}
@@ -655,7 +655,7 @@ export function DockTab({
 								<option value="off">{d.extrasOff}</option>
 								<option value="left">{d.extrasLeft}</option>
 								<option value="right">{d.extrasRight}</option>
-							</ZenithSelect>
+							</HeliumSelect>
 						</SettingRow>
 
 						{dockExtrasPosition !== "off" && (
@@ -823,7 +823,7 @@ export function DockTab({
 											onClick={() => handleStartIconChange(icon.key)}
 											style={startIconTileStyle(
 												startIcon === icon.key ||
-												(icon.key === "default" && (!startIcon || startIcon === "default" || startIcon === "zenith-white"))
+												(icon.key === "default" && (!startIcon || startIcon === "default" || startIcon === "helium-white"))
 											)}
 											title={presetLabel}
 										>

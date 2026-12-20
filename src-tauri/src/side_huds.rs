@@ -373,7 +373,7 @@ pub fn start_side_huds_worker(app: AppHandle) {
                 break;
             }
 
-            if is_setting_enabled("zenith-keyboard-overlay-enabled") {
+            if is_setting_enabled("helium-keyboard-overlay-enabled") {
                 let caps = unsafe { (GetKeyState(VK_CAPITAL.0 as i32) & 1) != 0 };
                 if caps != prev_caps {
                     prev_caps = caps;
@@ -428,7 +428,7 @@ pub fn start_side_huds_worker(app: AppHandle) {
                 }
             }
 
-            if is_setting_enabled("zenith-mic-overlay-enabled") {
+            if is_setting_enabled("helium-mic-overlay-enabled") {
                 if mic_endpoint.is_none() {
                     mic_endpoint = default_capture_endpoint().ok();
                 }

@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
-title نقل ملفات الذكاء الاصطناعي إلى المسار الجديد - Zenith AI Migration
+title نقل ملفات الذكاء الاصطناعي إلى المسار الجديد - Helium AI Migration
 color 0A
 
 echo ======================================================================
-echo    أداة ترحيل ونقل الذكاء الاصطناعي المحلي لـ Zenith إلى المسار الجديد
+echo    أداة ترحيل ونقل الذكاء الاصطناعي المحلي لـ Helium إلى المسار الجديد
 echo ======================================================================
 echo.
 
@@ -13,10 +13,10 @@ taskkill /F /IM llama-server.exe >nul 2>&1
 echo   + تم الفحص.
 echo.
 
-set "ZENITH_BASE=%APPDATA%\io.github.abdulllrahmandev.zenith"
-set "TARGET_MODELS=%ZENITH_BASE%\ai\models"
-set "TARGET_RUNTIME=%ZENITH_BASE%\ai\runtime"
-set "OLD_TRANSLATOR=%ZENITH_BASE%\translator"
+set "HELIUM_BASE=%APPDATA%\io.github.abdulllrahmandev.helium"
+set "TARGET_MODELS=%HELIUM_BASE%\ai\models"
+set "TARGET_RUNTIME=%HELIUM_BASE%\ai\runtime"
+set "OLD_TRANSLATOR=%HELIUM_BASE%\translator"
 set "OLD_LEGACY=%APPDATA%\AntigravityTranslator"
 
 echo [2/5] تجهيز المسار الجديد الموحد للذكاء الاصطناعي...
@@ -61,13 +61,13 @@ if exist "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
         )
     )
     if not exist "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
-        if exist "%ZENITH_BASE%\models\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
+        if exist "%HELIUM_BASE%\models\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
             echo   - نقل النموذج من models الرئيسي...
-            move /Y "%ZENITH_BASE%\models\qwen2.5-1.5b-instruct-q4_k_m.gguf" "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" >nul
+            move /Y "%HELIUM_BASE%\models\qwen2.5-1.5b-instruct-q4_k_m.gguf" "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" >nul
         )
     )
     if not exist "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
-        for %%f in ("%ZENITH_BASE%\models\*.gguf") do (
+        for %%f in ("%HELIUM_BASE%\models\*.gguf") do (
             if not exist "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" (
                 echo   - نقل النموذج %%~nxf من models الرئيسي...
                 move /Y "%%f" "%TARGET_MODELS%\qwen2.5-1.5b-instruct-q4_k_m.gguf" >nul
@@ -112,7 +112,7 @@ if exist "%TARGET_RUNTIME%\llama-server.exe" (
 
 echo.
 echo ======================================================================
-echo    اكتمل الترحيل! يمكنك الآن تشغيل Zenith 1.4.1 واستخدام الذكاء
+echo    اكتمل الترحيل! يمكنك الآن تشغيل Helium 1.4.1 واستخدام الذكاء
 echo    الاصطناعي المحلي من المسار الجديد الموحد مباشرة.
 echo ======================================================================
 echo.

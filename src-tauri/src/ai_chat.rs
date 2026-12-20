@@ -761,7 +761,7 @@ pub async fn capture_screen_attachment() -> Result<ChatAttachment, String> {
             crate::translator::capture::CaptureRect { x: 0, y: 0, w, h },
         )?;
         let path = std::env::temp_dir().join(format!(
-            "zenith-screen-{}.png",
+            "helium-screen-{}.png",
             crate::utils::get_now_ms()
         ));
         rgba.save(&path).map_err(|e| format!("Failed to save screenshot: {e}"))?;
@@ -953,12 +953,12 @@ pub async fn send_message(
         });
     }
 
-    let custom_system = crate::utils::get_setting_str(&app, "zenith-ai-chat-system-prompt")
+    let custom_system = crate::utils::get_setting_str(&app, "helium-ai-chat-system-prompt")
         .unwrap_or_default()
         .trim()
         .to_string();
     let mut system_prompt = if custom_system.is_empty() {
-        "You are a helpful, concise AI assistant integrated into the Zenith desktop notch bar. Reply in the user's language (match Arabic or English naturally) and format answers clearly."
+        "You are a helpful, concise AI assistant integrated into the Helium desktop notch bar. Reply in the user's language (match Arabic or English naturally) and format answers clearly."
             .to_string()
     } else {
         custom_system
@@ -972,7 +972,7 @@ pub async fn send_message(
         .map(|r| format!("- id=\"{}\" name=\"{}\" trigger=\"{}\" enabled={}", r.id, r.name, r.trigger.kind_label(), r.enabled))
         .collect();
     system_prompt.push_str(&format!(
-        "\n\n[Zenith Automations]\nExisting rules:\n{}\nIf the user asks to run an automation rule, include a fenced ```zenith-action block with valid JSON: {{\"action\":\"run_automation\",\"rule_id\":\"...\",\"task_name\":\"...\"}}.",
+        "\n\n[Helium Automations]\nExisting rules:\n{}\nIf the user asks to run an automation rule, include a fenced ```helium-action block with valid JSON: {{\"action\":\"run_automation\",\"rule_id\":\"...\",\"task_name\":\"...\"}}.",
         if task_list_summary.is_empty() { "(none)".to_string() } else { task_list_summary.join("\n") }
     ));
 

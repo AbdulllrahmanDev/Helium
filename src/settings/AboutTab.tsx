@@ -83,7 +83,7 @@ export function AboutTab({
 	const handleCopyDiagReport = useCallback(() => {
 		if (!diag) return;
 		const report = [
-			`Zenith v${diag.version}`,
+			`Helium v${diag.version}`,
 			`Autostart: ${diag.autostart_enabled}`,
 			`Notifications: ${diag.notifications_enabled}`,
 			`MouseHook: ${diag.mouse_hook_active}`,
@@ -154,7 +154,21 @@ export function AboutTab({
 	return (
 		<div className="about-tab-container">
 			<div className="about-header">
-				<img src="/zenith-white-no-bg-nosmile.svg" className="about-logo" alt="Zenith Logo" draggable={false} />
+				<svg
+					className="about-logo"
+					viewBox="34 32 190 190"
+					fill="none"
+					xmlns="http://www.w3.org/2000/svg"
+					role="img"
+					aria-label="Helium Logo"
+				>
+					<g className="about-logo-base" fill="currentColor">
+						<path d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z" />
+						<path d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z" />
+						<circle cx="76.4" cy="179.6" r="16" />
+					</g>
+					<circle className="about-logo-orb" cx="190" cy="66" r="24" fill="currentColor" />
+				</svg>
 				<h1 className="about-title">{ab.title}</h1>
 				<p className="about-version">{ab.version(appVersion)}</p>
 				<p className="about-credit">

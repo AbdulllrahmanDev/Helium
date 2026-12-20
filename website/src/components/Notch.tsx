@@ -468,7 +468,7 @@ export default function Notch({
 	onOpenApp,
 	updateSetting
 }: NotchProps) {
-	const [notchPanelMode, setZenithMode] = useState<"music" | "calendar" | "command-center" | "status">(
+	const [notchPanelMode, setHeliumMode] = useState<"music" | "calendar" | "command-center" | "status">(
 		"status"
 	);
 	const [isHovered, setIsHovered] = useState(false);
@@ -605,7 +605,7 @@ export default function Notch({
 			(isNewTrackWhilePlaying || justStartedPlaying)
 		) {
 			manualMusicRef.current = false;
-			setZenithMode("music");
+			setHeliumMode("music");
 		}
 
 		lastTrackRef.current = title;
@@ -615,7 +615,7 @@ export default function Notch({
 	useEffect(() => {
 		let timer: number | undefined;
 		if (!isPlaying && notchPanelMode === "music" && !manualMusicRef.current) {
-			timer = window.setTimeout(() => setZenithMode("status"), 5000);
+			timer = window.setTimeout(() => setHeliumMode("status"), 5000);
 		}
 		return () => {
 			if (timer) window.clearTimeout(timer);
@@ -682,7 +682,7 @@ export default function Notch({
 			resetTimer();
 			return;
 		}
-		setZenithMode((prev) => {
+		setHeliumMode((prev) => {
 			if (prev === "calendar") {
 				return hasMedia && isPlaying ? "music" : "status";
 			}
@@ -717,13 +717,13 @@ export default function Notch({
 			const nextIndex = (currentIndex + 1) % availableModes.length;
 			const nextMode = availableModes[nextIndex];
 			manualMusicRef.current = nextMode === "music";
-			setZenithMode(nextMode);
+			setHeliumMode(nextMode);
 			lastScrollTime.current = now;
 		} else if (delta < 0) {
 			const prevIndex = (currentIndex - 1 + availableModes.length) % availableModes.length;
 			const prevMode = availableModes[prevIndex];
 			manualMusicRef.current = prevMode === "music";
-			setZenithMode(prevMode);
+			setHeliumMode(prevMode);
 			lastScrollTime.current = now;
 		}
 	};
@@ -812,25 +812,25 @@ export default function Notch({
 			)}
 
 			<motion.div
-				className={`zenith ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isCalendarMode ? "calendar-mode" : ""}`}
+				className={`helium ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isCalendarMode ? "calendar-mode" : ""}`}
 				onMouseEnter={() => setIsNotchHovered(true)}
 				onMouseLeave={() => setIsNotchHovered(false)}
 				onWheel={handleWheel}
 				onHoverStart={() => {
 					setIsHovered(true);
-					setZenithMode(hasMedia ? "music" : "status");
+					setHeliumMode(hasMedia ? "music" : "status");
 				}}
 				onHoverEnd={() => {
 					setIsHovered(false);
 					const targetMode = hasMedia && isPlaying ? "music" : "status";
 					if (notchPanelMode === "music") {
-						setZenithMode(targetMode);
+						setHeliumMode(targetMode);
 					} else if (
 						notchPanelMode === "command-center" ||
 						notchPanelMode === "calendar" ||
 						notchPanelMode === "status"
 					) {
-						setZenithMode(targetMode);
+						setHeliumMode(targetMode);
 					}
 				}}
 				onClick={(e) => e.stopPropagation()}
@@ -877,7 +877,7 @@ export default function Notch({
 				<AnimatePresence mode="wait">
 					{isReady && (
 						<motion.div
-							key="zenith-content"
+							key="helium-content"
 							initial={{ opacity: 0 }}
 							animate={{ opacity: 1 }}
 							exit={{ opacity: 0 }}
@@ -1373,7 +1373,7 @@ export default function Notch({
 													e.stopPropagation();
 													onOpenApp("settings");
 												}}
-												title="Zenith Settings"
+												title="Helium Settings"
 											>
 												<SettingsIcon />
 											</button>
@@ -1383,7 +1383,7 @@ export default function Notch({
 													e.stopPropagation();
 													window.location.reload();
 												}}
-												title="Restart Zenith"
+												title="Restart Helium"
 											>
 												<ReloadIcon />
 											</button>

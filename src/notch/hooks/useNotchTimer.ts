@@ -37,7 +37,7 @@ export function useNotchTimer({
 	const [isEditingTimer, setIsEditingTimer] = useState(false);
 	const [timerEditDigits, setTimerEditDigits] = useState("");
 	const [lastDurationSeconds, setLastDurationSeconds] = useState(() => {
-		const stored = parseInt(localStorage.getItem("zenith-timer-last-duration") || "", 10);
+		const stored = parseInt(localStorage.getItem("helium-timer-last-duration") || "", 10);
 		return Number.isFinite(stored) && stored > 0 ? stored : 25 * 60;
 	});
 	const timerInputRef = useRef<HTMLInputElement>(null);
@@ -60,7 +60,7 @@ export function useNotchTimer({
 		setIsEditingTimer(false);
 		setTimerSeconds(seconds);
 		setLastDurationSeconds(seconds);
-		localStorage.setItem("zenith-timer-last-duration", String(seconds));
+		localStorage.setItem("helium-timer-last-duration", String(seconds));
 		setIsTimerRunning(true);
 		setIsTimerFinished(false);
 	};
@@ -82,7 +82,7 @@ export function useNotchTimer({
 		const base = timerSeconds > 0 ? timerSeconds : lastDurationSeconds;
 		// A tap that changes nothing (e.g. paused timer) must not reset the state.
 		if (!start && total === base) return;
-		localStorage.setItem("zenith-timer-last-duration", String(total));
+		localStorage.setItem("helium-timer-last-duration", String(total));
 		setLastDurationSeconds(total);
 		setTimerSeconds(start ? total : 0);
 		setIsTimerRunning(start);

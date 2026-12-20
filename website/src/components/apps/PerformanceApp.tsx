@@ -104,9 +104,9 @@ export default function PerformanceMonitor() {
 	}, [cpu, ram]);
 
 	const processes = [
-		{ name: "zenith.exe", cpu: 1.2, ram: 4.1, color: "#34d399" },
-		{ name: "zenith-daemon", cpu: 0.3, ram: 1.8, color: "#60a5fa" },
-		{ name: "zenith-notch", cpu: 0.1, ram: 1.2, color: "#a78bfa" }
+		{ name: "helium.exe", cpu: 1.2, ram: 4.1, color: "#34d399" },
+		{ name: "helium-daemon", cpu: 0.3, ram: 1.8, color: "#60a5fa" },
+		{ name: "helium-notch", cpu: 0.1, ram: 1.2, color: "#a78bfa" }
 	];
 
 	return (

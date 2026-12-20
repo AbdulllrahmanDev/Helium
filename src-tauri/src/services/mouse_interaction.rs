@@ -65,7 +65,7 @@ pub(super) fn is_primary_monitor(flags: u32) -> bool {
 /// or claims cursor input — after the cursor has rested in the band for the
 /// configured delay. A pass-through to a maximized window's tab/title-bar
 /// controls never arms it. The delay is user-tunable via
-/// `zenith-notch-edge-delay` (ms); `0` restores the old instant behavior.
+/// `helium-notch-edge-delay` (ms); `0` restores the old instant behavior.
 const TOP_EDGE_BAND_PX: f64 = 8.0;
 const TOP_EDGE_DWELL_MS: i64 = 200;
 /// The mouse hook only fires on WM_MOUSEMOVE, so a pending dwell is completed
@@ -79,7 +79,7 @@ static MH_TOP_EDGE_ARMED: AtomicBool = AtomicBool::new(false);
 /// the edge is armed — and only then reveals the dock or claims cursor input —
 /// after the cursor has rested in the band for the configured delay. A
 /// pass-through along the bottom strip never arms it. The delay is user-tunable
-/// via `zenith-dock-edge-delay` (ms); `0` restores the old instant behavior.
+/// via `helium-dock-edge-delay` (ms); `0` restores the old instant behavior.
 const BOTTOM_EDGE_BAND_PX: f64 = 8.0;
 const BOTTOM_EDGE_DWELL_MS: i64 = 200;
 /// The mouse hook only fires on WM_MOUSEMOVE, so a pending dwell is completed
@@ -177,7 +177,7 @@ fn setup_overlay_cycle_key_watcher(app_handle: AppHandle) {
         let cycle_vk = if blocked {
             None
         } else {
-            match get_setting_str(&app_handle, "zenith-overlays-cycle-key")
+            match get_setting_str(&app_handle, "helium-overlays-cycle-key")
                 .as_deref()
                 .unwrap_or("alt")
             {
@@ -223,7 +223,7 @@ pub fn refresh_main_interaction(app_handle: &AppHandle) {
 }
 
 /// True while a screen-capture UI (Windows Snipping Tool) has a visible window.
-/// Zenith's notch sits exactly where that toolbar lives, so it must get out of
+/// Helium's notch sits exactly where that toolbar lives, so it must get out of
 /// the way even if the capture window isn't recognised as fullscreen.
 unsafe extern "system" fn capture_ui_enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     use windows::Win32::UI::WindowsAndMessaging::IsIconic;
@@ -322,7 +322,7 @@ pub(super) fn apply_capture_ui_state(app: &AppHandle, active: bool) {
     MH_LAST_MAIN_IGNORE.store(-1, Ordering::Relaxed);
     MH_LAST_DOCK_IGNORE.store(-1, Ordering::Relaxed);
     MH_LAST_OV_IGNORE.store(-1, Ordering::Relaxed);
-    // Cancel any pending top/bottom-edge dwell so they cannot arm while Zenith
+    // Cancel any pending top/bottom-edge dwell so they cannot arm while Helium
     // is click-through for the capture tool.
     MH_TOP_EDGE_ENTER_MS.store(0, Ordering::Relaxed);
     MH_TOP_EDGE_ARMED.store(false, Ordering::Relaxed);
@@ -773,20 +773,20 @@ impl Default for MouseHookConfig {
 
 pub fn refresh_mouse_hook_config(app: &AppHandle) {
     let blocked_raw =
-        crate::utils::get_setting_str(app, "zenith-mouse-game-mode-blocked-apps").unwrap_or_default();
+        crate::utils::get_setting_str(app, "helium-mouse-game-mode-blocked-apps").unwrap_or_default();
     let cfg = MouseHookConfig {
-        radial_enabled: crate::utils::get_setting_str(app, "zenith-mouse-radial-enabled").as_deref()
+        radial_enabled: crate::utils::get_setting_str(app, "helium-mouse-radial-enabled").as_deref()
             != Some("false"),
-        trigger_btn: crate::utils::get_setting_str(app, "zenith-mouse-trigger-button")
+        trigger_btn: crate::utils::get_setting_str(app, "helium-mouse-trigger-button")
             .unwrap_or_else(|| "middle".into()),
-        game_mode_enabled: crate::utils::get_setting_str(app, "zenith-mouse-game-mode-enabled")
+        game_mode_enabled: crate::utils::get_setting_str(app, "helium-mouse-game-mode-enabled")
             .as_deref()
             != Some("false"),
-        game_mode_scope: crate::utils::get_setting_str(app, "zenith-mouse-game-mode-scope")
+        game_mode_scope: crate::utils::get_setting_str(app, "helium-mouse-game-mode-scope")
             .unwrap_or_else(|| "all".into()),
         game_mode_auto_detect: crate::utils::get_setting_str(
             app,
-            "zenith-mouse-game-mode-auto-detect",
+            "helium-mouse-game-mode-auto-detect",
         )
         .as_deref()
             != Some("false"),
@@ -796,7 +796,7 @@ pub fn refresh_mouse_hook_config(app: &AppHandle) {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect(),
-        trigger_mode: crate::utils::get_setting_str(app, "zenith-mouse-trigger-mode")
+        trigger_mode: crate::utils::get_setting_str(app, "helium-mouse-trigger-mode")
             .unwrap_or_else(|| "hold".into()),
     };
     let lock = MOUSE_HOOK_CONFIG.get_or_init(|| std::sync::RwLock::new(MouseHookConfig::default()));
@@ -861,7 +861,7 @@ fn is_non_game_fullscreen_exe(exe_lower: &str) -> bool {
             | "explorer.exe"
             | "applicationframehost.exe"
             | "windowsterminal.exe"
-            | "zenith.exe"
+            | "helium.exe"
             | "dwm.exe"
     )
 }
@@ -933,7 +933,7 @@ pub fn setup_mouse_hook(app_handle: AppHandle) {
     setup_dock_edge_watchdog(app_handle.clone());
     setup_top_edge_watchdog(app_handle.clone());
     std::thread::Builder::new()
-        .name("zenith-cursor-worker".into())
+        .name("helium-cursor-worker".into())
         .spawn(move || {
             let mut last_processed = Instant::now() - Duration::from_millis(32);
             while !SHUTTING_DOWN.load(Ordering::Relaxed) {
@@ -958,7 +958,7 @@ pub fn setup_mouse_hook(app_handle: AppHandle) {
         })
         .expect("Failed to start cursor worker");
     std::thread::Builder::new()
-        .name("zenith-mouse-hook".into())
+        .name("helium-mouse-hook".into())
         .spawn(|| {
             while !SHUTTING_DOWN.load(Ordering::Relaxed) {
                 run_mouse_hook_thread();
@@ -1004,7 +1004,7 @@ fn run_mouse_hook_thread() {
         // wakes GetMessageW when the mouse is idle, and detects when Windows removes the hook.
         let timer = SetTimer(None, 1, 20, None);
         if timer == 0 {
-            eprintln!("Zenith mouse hook: timer creation failed; retrying");
+            eprintln!("Helium mouse hook: timer creation failed; retrying");
             return;
         }
         let mut hook = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook_proc), None, 0).ok();
@@ -1193,11 +1193,11 @@ fn resolve_active_monitors_cached(
 }
 
 pub fn get_active_dock_monitors(app: &AppHandle) -> Vec<(i32, i32, i32, i32)> {
-    resolve_active_monitors_cached(app, "zenith-dock-display", &CACHED_DOCK_MONITORS)
+    resolve_active_monitors_cached(app, "helium-dock-display", &CACHED_DOCK_MONITORS)
 }
 
 pub fn get_active_notch_monitors(app: &AppHandle) -> Vec<(i32, i32, i32, i32)> {
-    resolve_active_monitors_cached(app, "zenith-notch-display", &CACHED_NOTCH_MONITORS)
+    resolve_active_monitors_cached(app, "helium-notch-display", &CACHED_NOTCH_MONITORS)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1407,9 +1407,9 @@ fn update_main_interaction(
     };
 
     let notch_rect = NOTCH_RECT.lock().ok().and_then(|g| *g);
-    let notch_mode = get_setting_str(app_handle, "zenith-notch-mode");
-    let edge_delay = get_setting_str(app_handle, "zenith-notch-edge-delay");
-    let work_delay = get_setting_str(app_handle, "zenith-notch-work-delay");
+    let notch_mode = get_setting_str(app_handle, "helium-notch-mode");
+    let edge_delay = get_setting_str(app_handle, "helium-notch-edge-delay");
+    let work_delay = get_setting_str(app_handle, "helium-notch-work-delay");
     let top_policy = resolve_top_edge_policy(
         notch_mode.as_deref(),
         edge_delay.as_deref(),
@@ -1574,7 +1574,7 @@ fn setup_top_edge_watchdog(app_handle: AppHandle) {
 /// Bottom-edge hover-intent delay in milliseconds. `0` disables the gate so the
 /// dock reveals the moment the band is touched (the pre-fix behavior).
 fn dock_edge_dwell_ms(app_handle: &AppHandle) -> i64 {
-    crate::utils::get_setting_str(app_handle, "zenith-dock-edge-delay")
+    crate::utils::get_setting_str(app_handle, "helium-dock-edge-delay")
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(BOTTOM_EDGE_DWELL_MS)
         .clamp(0, 2000)
@@ -1594,7 +1594,7 @@ fn dock_edge_armed_for(
     now: i64,
     scale: f64,
 ) -> bool {
-    let is_work_mode = dock_mode_is_work(get_setting_str(app_handle, "zenith-dock-mode").as_deref());
+    let is_work_mode = dock_mode_is_work(get_setting_str(app_handle, "helium-dock-mode").as_deref());
     if is_work_mode && !is_vk_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_CONTROL) {
         MH_DOCK_EDGE_ENTER_MS.store(0, Ordering::Relaxed);
         MH_DOCK_EDGE_ARMED.store(false, Ordering::Relaxed);
@@ -1689,7 +1689,7 @@ fn update_dock_interaction(
         Err(_) => return,
     };
 
-    let is_work_mode = dock_mode_is_work(get_setting_str(app_handle, "zenith-dock-mode").as_deref());
+    let is_work_mode = dock_mode_is_work(get_setting_str(app_handle, "helium-dock-mode").as_deref());
 
     for (label, hwnd_val) in dock_hwnds {
         let hwnd = HWND(hwnd_val as *mut _);
@@ -2030,7 +2030,7 @@ unsafe extern "system" fn mouse_hook_proc(
                     std::thread::spawn(move || {
                         let _ = crate::commands::save_setting(
                             app_clone.clone(),
-                            "zenith-mouse-trigger-button".into(),
+                            "helium-mouse-trigger-button".into(),
                             serde_json::Value::String(recorded.clone()),
                         );
                         let _ = app_clone.emit("mouse-trigger-recorded", recorded);
@@ -2250,7 +2250,7 @@ unsafe extern "system" fn mouse_hook_proc(
     release_converter_drag_if_armed(message);
 
     // Start closes itself on the press of a click outside it, the dock's
-    // Start button included, before that click reaches Zenith. The hook sees
+    // Start button included, before that click reaches Helium. The hook sees
     // the press first, so it records whether Start was open for the click to
     // use. A cheap foreground check, and only on presses.
     if code >= 0 && wparam.0 == WM_LBUTTONDOWN as usize {
@@ -2371,7 +2371,7 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
     }
     let now = now_ms();
     {
-        // While a capture UI (Snipping Tool) is up, Zenith is fully
+        // While a capture UI (Snipping Tool) is up, Helium is fully
         // click-through and skipped entirely so the tool owns the screen.
         if CAPTURE_UI_ACTIVE.load(Ordering::Relaxed) {
             if let Some(hwnd) = app_handle
@@ -2445,7 +2445,7 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
         let radial_menu_open = MOUSE_RADIAL_MENU_OPEN.load(Ordering::Relaxed);
         let converter_open = crate::converter::CONVERTER_OVERLAY_OPEN.load(Ordering::Relaxed);
         let overlays_work_mode =
-            get_setting_str(app_handle, "zenith-overlays-work-mode").as_deref() == Some("true");
+            get_setting_str(app_handle, "helium-overlays-work-mode").as_deref() == Some("true");
         let ctrl_held = !overlays_work_mode
             || is_vk_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_CONTROL);
 
@@ -2468,10 +2468,10 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
                     .ok()
                     .flatten()
                     .is_some_and(|m| {
-                        let zenith_scale = crate::utils::get_zenith_scale(app_handle);
+                        let helium_scale = crate::utils::get_helium_scale(app_handle);
                         let ms = m.size();
                         let mp = m.position();
-                        let sc = m.scale_factor() * zenith_scale;
+                        let sc = m.scale_factor() * helium_scale;
                         let nw = (42.0 * sc) as i32;
                         let nh = (196.0 * sc) as i32;
                         let nx = mp.x;
@@ -2521,10 +2521,10 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
                     .ok()
                     .flatten()
                     .is_some_and(|m| {
-                        let zenith_scale = crate::utils::get_zenith_scale(app_handle);
+                        let helium_scale = crate::utils::get_helium_scale(app_handle);
                         let ms = m.size();
                         let mp = m.position();
-                        let sc = m.scale_factor() * zenith_scale;
+                        let sc = m.scale_factor() * helium_scale;
                         let nw = (42.0 * sc) as i32;
                         let nh = (196.0 * sc) as i32;
                         let nx = mp.x + ms.width as i32 - nw;
@@ -2593,14 +2593,14 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
                 }
                 MH_LAST_OV_IGNORE.store(1, Ordering::Relaxed);
             } else {
-                // The overlay applies `zenith-scale` as CSS zoom, so the cards
+                // The overlay applies `helium-scale` as CSS zoom, so the cards
                 // are larger than 42x196 CSS px for non-default scales.
-                let zenith_scale = crate::utils::get_zenith_scale(app_handle);
+                let helium_scale = crate::utils::get_helium_scale(app_handle);
                 let over_left = in_mixer
                     || if let Ok(Some(m)) = ov_win.primary_monitor() {
                         let ms = m.size();
                         let mp = m.position();
-                        let sc = m.scale_factor() * zenith_scale;
+                        let sc = m.scale_factor() * helium_scale;
                         let nw = (42.0 * sc) as i32;
                         let nh = (196.0 * sc) as i32;
                         let nx = mp.x;
@@ -2616,7 +2616,7 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
                 let over_right = if let Ok(Some(m)) = ov_win.primary_monitor() {
                     let ms = m.size();
                     let mp = m.position();
-                    let sc = m.scale_factor() * zenith_scale;
+                    let sc = m.scale_factor() * helium_scale;
                     let nw = (42.0 * sc) as i32;
                     let nh = (196.0 * sc) as i32;
                     let nx = mp.x + ms.width as i32 - nw;

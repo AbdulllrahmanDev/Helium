@@ -462,7 +462,7 @@ pub async fn converter_open_output(
 
 // ─── Watch Folders Supervisor, Clean Shutdown, Explorer Menu & CLI Handoff ──
 
-pub(super) const EXPLORER_FILE_SHELL_KEY: &str = r"Software\Classes\*\shell\ZenithConvert";
-pub(super) const EXPLORER_DIR_SHELL_KEY: &str = r"Software\Classes\Directory\shell\ZenithConvert";
-pub(super) const EXPLORER_MENU_LABEL: &str = "Convert with Zenith";
-pub(super) const CLI_HANDOFF_MUTEX_NAME: &str = "ZenithConverterHandoffLock";
+pub(super) const EXPLORER_FILE_SHELL_KEY: &str = r"Software\Classes\*\shell\HeliumConvert";
+pub(super) const EXPLORER_DIR_SHELL_KEY: &str = r"Software\Classes\Directory\shell\HeliumConvert";
+pub(super) const EXPLORER_MENU_LABEL: &str = "Convert with Helium";
+pub(super) const CLI_HANDOFF_MUTEX_NAME: &str = "HeliumConverterHandoffLock";

@@ -470,27 +470,27 @@ fn emit_history(app: &AppHandle, items: &[ClipboardItem]) {
 }
 
 fn is_clipboard_enabled(app: &AppHandle) -> bool {
-    crate::utils::get_setting_str(app, "zenith-clipboard-enabled").as_deref() != Some("false")
+    crate::utils::get_setting_str(app, "helium-clipboard-enabled").as_deref() != Some("false")
 }
 
 fn max_unpinned_limit(app: &AppHandle) -> usize {
-    crate::utils::get_setting_str(app, "zenith-clipboard-max-items")
+    crate::utils::get_setting_str(app, "helium-clipboard-max-items")
         .and_then(|s| s.trim().parse::<usize>().ok())
         .map(|n| n.clamp(10, 200))
         .unwrap_or(MAX_UNPINNED_ITEMS)
 }
 
 fn save_images_enabled(app: &AppHandle) -> bool {
-    crate::utils::get_setting_str(app, "zenith-clipboard-save-images").as_deref() != Some("false")
+    crate::utils::get_setting_str(app, "helium-clipboard-save-images").as_deref() != Some("false")
 }
 
 fn ignore_passwords_enabled(app: &AppHandle) -> bool {
-    crate::utils::get_setting_str(app, "zenith-clipboard-ignore-passwords").as_deref()
+    crate::utils::get_setting_str(app, "helium-clipboard-ignore-passwords").as_deref()
         != Some("false")
 }
 
 fn clear_on_exit_enabled(app: &AppHandle) -> bool {
-    crate::utils::get_setting_str(app, "zenith-clipboard-clear-on-exit").as_deref() == Some("true")
+    crate::utils::get_setting_str(app, "helium-clipboard-clear-on-exit").as_deref() == Some("true")
 }
 
 pub fn setup_clipboard_monitor(app: AppHandle) {
@@ -501,7 +501,7 @@ pub fn setup_clipboard_monitor(app: AppHandle) {
     }
 
     std::thread::Builder::new()
-        .name("zenith-clipboard-monitor".into())
+        .name("helium-clipboard-monitor".into())
         .spawn(move || {
             let mut last_seq = unsafe { GetClipboardSequenceNumber() };
             while !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
@@ -849,8 +849,8 @@ mod tests {
 
     #[test]
     fn password_filter_allows_emails_urls_paths_and_normal_text() {
-        assert!(!is_likely_password_or_secret("hello@zenith.dev"));
-        assert!(!is_likely_password_or_secret("https://github.com/AbdulllrahmanDev/Zenith"));
+        assert!(!is_likely_password_or_secret("hello@helium.dev"));
+        assert!(!is_likely_password_or_secret("https://github.com/AbdulllrahmanDev/Helium"));
         assert!(!is_likely_password_or_secret(r"C:\Users\ptdng\Documents\report.pdf"));
         assert!(!is_likely_password_or_secret("Meeting at 3pm in room 204!"));
         assert!(!is_likely_password_or_secret("السلام عليكم ورحمة الله"));

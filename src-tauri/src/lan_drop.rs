@@ -302,9 +302,9 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
     let is_ar = lang == "ar";
     let dir = if is_ar { "rtl" } else { "ltr" };
     let title = if is_ar {
-        "Zenith — مشاركة سريعة"
+        "Helium — مشاركة سريعة"
     } else {
-        "Zenith — LAN Drop"
+        "Helium — LAN Drop"
     };
     let count_badge = if is_ar {
         format!("{} ملف", entries.len())
@@ -408,7 +408,7 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
 
     let shared_header = if entries.len() >= 2 {
         format!(
-            "<div class=\"sec-head\"><h2 class=\"sec-title\">{shared_heading}</h2><div class=\"dl-actions\"><a class=\"dl-all-btn dl-zip-btn\" href=\"/{token}/all.zip\" download=\"zenith-files.zip\"><span>ZIP</span></a><button type=\"button\" class=\"dl-all-btn\" onclick=\"downloadAllFiles(this)\">{dl_svg}<span>{download_all_lbl}</span></button></div></div>"
+            "<div class=\"sec-head\"><h2 class=\"sec-title\">{shared_heading}</h2><div class=\"dl-actions\"><a class=\"dl-all-btn dl-zip-btn\" href=\"/{token}/all.zip\" download=\"helium-files.zip\"><span>ZIP</span></a><button type=\"button\" class=\"dl-all-btn\" onclick=\"downloadAllFiles(this)\">{dl_svg}<span>{download_all_lbl}</span></button></div></div>"
         )
     } else {
         format!("<h2 class=\"sec-title\">{shared_heading}</h2>")
@@ -704,7 +704,7 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
       <div class="brand-mark" aria-hidden="true">
         <svg width="30" height="30" viewBox="430 60 120 120" fill="none"><path d="M543.74 120.00 L528.00 135.74 L528.00 158.00 L505.74 158.00 L490.00 173.74 L474.26 158.00 L452.00 158.00 L452.00 135.74 L436.26 120.00 L452.00 104.26 L452.00 82.00 L474.26 82.00 L490.00 66.26 L505.74 82.00 L528.00 82.00 L528.00 104.26 Z M467 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z M499 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="currentColor" fill-rule="evenodd"/><path d="M543.74 120.00 L528.00 135.74 L528.00 158.00 L505.74 158.00 L490.00 173.74 L474.26 158.00 L452.00 158.00 L452.00 135.74 L436.26 120.00 L452.00 104.26 L452.00 82.00 L474.26 82.00 L490.00 66.26 L505.74 82.00 L528.00 82.00 L528.00 104.26 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>
       </div>
-      <h1 class="brand-title">Zenith</h1>
+      <h1 class="brand-title">Helium</h1>
     </div>
     <div class="topbar-actions">
       <span class="count-pill">{count_badge}</span>
@@ -731,10 +731,10 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
 <script>
 (function() {{
   const root = document.documentElement;
-  const saved = localStorage.getItem('zenith-lan-theme') || 'light';
+  const saved = localStorage.getItem('helium-lan-theme') || 'light';
   const apply = (mode) => {{
     root.dataset.theme = mode;
-    localStorage.setItem('zenith-lan-theme', mode);
+    localStorage.setItem('helium-lan-theme', mode);
     const icon = document.getElementById('themeIcon');
     if (icon) {{
       icon.innerHTML = mode === 'dark'
@@ -994,7 +994,7 @@ fn handle_client(
             let _ = write_http_response(&mut stream, "404 Not Found", "text/plain", b"No files");
             return;
         }
-        let zip_dir = std::env::temp_dir().join("zenith-lan-drop");
+        let zip_dir = std::env::temp_dir().join("helium-lan-drop");
         if std::fs::create_dir_all(&zip_dir).is_err() {
             let _ = write_http_response(
                 &mut stream,
@@ -1004,7 +1004,7 @@ fn handle_client(
             );
             return;
         }
-        let zip_path = unique_upload_path(&zip_dir, "zenith-bundle.zip");
+        let zip_path = unique_upload_path(&zip_dir, "helium-bundle.zip");
         let build_ok = (|| -> std::io::Result<()> {
             let out = File::create(&zip_path)?;
             let mut zw = zip::ZipWriter::new(out);
@@ -1063,7 +1063,7 @@ fn handle_client(
         if let Ok(meta) = std::fs::metadata(&zip_path) {
             if let Ok(mut file) = File::open(&zip_path) {
                 let header = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Disposition: attachment; filename=\"zenith-files.zip\"\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Disposition: attachment; filename=\"helium-files.zip\"\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
                     meta.len()
                 );
                 if stream.write_all(header.as_bytes()).is_ok() {
@@ -1080,7 +1080,7 @@ fn handle_client(
                     if let Some(app) = app {
                         let _ = app.emit(
                             "lan-drop-downloaded",
-                            serde_json::json!({ "name": "zenith-files.zip" }),
+                            serde_json::json!({ "name": "helium-files.zip" }),
                         );
                     }
                 }
@@ -1347,7 +1347,7 @@ fn start_session(
     let app_thread = app.clone();
 
     let join_handle = std::thread::Builder::new()
-        .name("zenith-lan-drop".to_string())
+        .name("helium-lan-drop".to_string())
         .spawn(move || {
             struct ConnGuard(Arc<std::sync::atomic::AtomicUsize>);
             impl Drop for ConnGuard {
@@ -1442,10 +1442,10 @@ fn received_upload_dir() -> PathBuf {
     if let Ok(profile) = std::env::var("USERPROFILE") {
         let downloads = PathBuf::from(profile).join("Downloads");
         if downloads.is_dir() {
-            return downloads.join("Zenith Drop");
+            return downloads.join("Helium Drop");
         }
     }
-    std::env::temp_dir().join("zenith-lan-drop")
+    std::env::temp_dir().join("helium-lan-drop")
 }
 
 #[tauri::command]
@@ -1504,7 +1504,7 @@ mod tests {
         let entries = vec![SharedEntry {
             name: "note.txt".to_string(),
             kind: SharedEntryKind::Text {
-                content: "hello zenith".to_string(),
+                content: "hello helium".to_string(),
             },
         }];
 
@@ -1528,7 +1528,7 @@ mod tests {
         let mut r2 = String::new();
         s2.read_to_string(&mut r2).unwrap();
         assert!(r2.starts_with("HTTP/1.1 200 OK"));
-        assert!(r2.contains("hello zenith"));
+        assert!(r2.contains("hello helium"));
 
         let mut s3 = TcpStream::connect(addr).unwrap();
         s3.write_all(b"GET /tok123/file/0 HTTP/1.1\r\nHost: localhost\r\n\r\n")
@@ -1536,7 +1536,7 @@ mod tests {
         let mut r3 = String::new();
         s3.read_to_string(&mut r3).unwrap();
         assert!(r3.starts_with("HTTP/1.1 200 OK"));
-        assert!(r3.ends_with("hello zenith"));
+        assert!(r3.ends_with("hello helium"));
 
         handle.join().unwrap();
     }

@@ -14,7 +14,7 @@ import {
 	Clock
 } from "lucide-react";
 
-const GITHUB_REPO = "AbdulllrahmanDev/Zenith";
+const GITHUB_REPO = "AbdulllrahmanDev/Helium";
 
 interface GitHubRelease {
 	tag_name: string;
@@ -237,7 +237,7 @@ export default function ChangelogApp() {
 						GitHub <ExternalLink size={10} />
 					</a>
 				</div>
-				<p className="text-[12px] text-white/35">What's new in Zenith</p>
+				<p className="text-[12px] text-white/35">What's new in Helium</p>
 			</div>
 
 			{/* Content */}

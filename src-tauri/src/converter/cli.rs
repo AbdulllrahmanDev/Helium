@@ -369,7 +369,7 @@ pub(super) fn build_cli_command(exe: &Path, args: &[String], paths: &ConverterPa
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW)
-        // Isolate all Filee state, caches, and optional engines strictly inside Zenith's converter root.
+        // Isolate all Filee state, caches, and optional engines strictly inside Helium's converter root.
         .env("FILEE_DATA_DIR", &paths.root)
         .env("FILEE_APPDATA", &paths.root)
         .env("FILEE_HOME", &paths.root)

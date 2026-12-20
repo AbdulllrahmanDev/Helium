@@ -8,11 +8,11 @@
 	gap: 8px;
 	padding: 0 12px;
 	border-radius: 14px;
-	background: var(--zenith-bg, rgba(10, 10, 12, 0.86));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	background: var(--helium-bg, rgba(10, 10, 12, 0.86));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 	backdrop-filter: blur(18px);
 	-webkit-backdrop-filter: blur(18px);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-size: 11.5px;
 	pointer-events: auto;
 	z-index: 6;
@@ -59,7 +59,7 @@
 	border: none;
 	border-radius: 7px;
 	background: transparent;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.65;
 	display: inline-flex;
 	align-items: center;
@@ -100,7 +100,7 @@
 	font-size: 11px;
 	opacity: 0.8;
 	padding-inline-start: 4px;
-	border-inline-start: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	border-inline-start: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 }
 
 .dock-wing-clock {
@@ -109,7 +109,7 @@
 	align-items: flex-end;
 	line-height: 1.15;
 	padding-inline-start: 6px;
-	border-inline-start: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	border-inline-start: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 }
 
 .dock-wing-time {
@@ -131,12 +131,12 @@
 	max-width: 240px;
 	padding: 10px;
 	border-radius: 14px;
-	background: var(--zenith-bg, rgba(16, 16, 20, 0.92));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	background: var(--helium-bg, rgba(16, 16, 20, 0.92));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
 	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	z-index: 20;
 	pointer-events: auto;
 	box-sizing: border-box;
@@ -148,7 +148,7 @@
 	opacity: 0.9;
 	padding: 0 2px 7px;
 	margin-bottom: 7px;
-	border-bottom: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	border-bottom: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -172,7 +172,7 @@
 	gap: 4px;
 	margin-top: 8px;
 	padding-top: 8px;
-	border-top: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	border-top: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 }
 
 .dock-tray-action-btn {
@@ -181,7 +181,7 @@
 	border: none;
 	border-radius: 8px;
 	background: rgba(255, 255, 255, 0.06);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-size: 11.5px;
 	font-weight: 500;
 	text-align: start;
@@ -215,7 +215,7 @@
 	border: none;
 	border-radius: 9px;
 	background: rgba(255, 255, 255, 0.05);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -259,9 +259,9 @@
 }
 
 .dock-tray-fallback-btn {
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.12));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
 	background: rgba(255, 255, 255, 0.08);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	font-size: 10.5px;
 	padding: 4px 10px;
 	border-radius: 7px;
@@ -279,12 +279,12 @@
 	width: 224px;
 	padding: 10px 12px;
 	border-radius: 14px;
-	background: var(--zenith-bg, rgba(16, 16, 20, 0.92));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	background: var(--helium-bg, rgba(16, 16, 20, 0.92));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
 	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	z-index: 20;
 	pointer-events: auto;
 	box-sizing: border-box;
@@ -306,7 +306,7 @@
 	border: none;
 	border-radius: 8px;
 	background: rgba(255, 255, 255, 0.06);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -334,7 +334,7 @@
 	border-radius: 999px;
 	background: linear-gradient(
 		to right,
-		var(--zenith-text, #ffffff) var(--vol-pct, 50%),
+		var(--helium-text, #ffffff) var(--vol-pct, 50%),
 		rgba(255, 255, 255, 0.16) var(--vol-pct, 50%)
 	);
 	outline: none;
@@ -347,7 +347,7 @@
 	width: 13px;
 	height: 13px;
 	border-radius: 50%;
-	background: var(--zenith-text, #ffffff);
+	background: var(--helium-text, #ffffff);
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 	cursor: pointer;
 	transition: transform 0.1s ease;
@@ -373,7 +373,7 @@
 	border: none;
 	border-radius: 8px;
 	background: rgba(255, 255, 255, 0.05);
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.8;
 	font-size: 11px;
 	text-align: center;
@@ -395,7 +395,7 @@
 	max-height: 112px;
 	overflow-y: auto;
 	padding-top: 2px;
-	border-top: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	border-top: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 }
 
 .dock-volume-device-btn {
@@ -407,7 +407,7 @@
 	border: none;
 	border-radius: 7px;
 	background: transparent;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.72;
 	font-size: 11px;
 	text-align: start;

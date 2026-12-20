@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Power, Download, Clock, BatteryWarning, RefreshCw, RotateCcw, LogOut, Languages, Keyboard } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { AppRulesSection } from "./AppRulesSection";
 import { useI18n, type AppLanguage } from "../i18n";
@@ -20,9 +20,9 @@ interface GeneralTabProps {
 	onOpenSettingsHotkeyChange: (combo: string) => void;
 	appRulesJson: string;
 	onAppRulesChange: (val: string) => void;
-	restartZenith: () => void;
+	restartHelium: () => void;
 	resetToDefaults: () => void;
-	quitZenith: () => void;
+	quitHelium: () => void;
 }
 
 export function GeneralTab({
@@ -38,9 +38,9 @@ export function GeneralTab({
 	onOpenSettingsHotkeyChange,
 	appRulesJson,
 	onAppRulesChange,
-	restartZenith,
+	restartHelium,
 	resetToDefaults,
-	quitZenith
+	quitHelium
 }: GeneralTabProps) {
 	const { lang, setLanguage, t } = useI18n();
 	const g = t.general;
@@ -56,14 +56,14 @@ export function GeneralTab({
 					desc={g.languageDesc}
 					divider={false}
 				>
-					<ZenithSelect
+					<HeliumSelect
 						className="settings-select"
 						value={lang}
 						onChange={(e) => setLanguage(e.target.value as AppLanguage)}
 					>
 						<option value="en">{g.langEnglish}</option>
 						<option value="ar">{g.langArabic}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 				</SettingRow>
 			</div>
 
@@ -143,18 +143,18 @@ export function GeneralTab({
 				/>
 				<SettingRow
 					icon={RefreshCw}
-					label={g.restartZenith}
-					desc={g.restartZenithDesc}
+					label={g.restartHelium}
+					desc={g.restartHeliumDesc}
 					action
-					onClick={restartZenith}
+					onClick={restartHelium}
 				/>
 				<SettingRow
 					icon={LogOut}
-					label={g.quitZenith}
-					desc={g.quitZenithDesc}
+					label={g.quitHelium}
+					desc={g.quitHeliumDesc}
 					action
 					danger
-					onClick={quitZenith}
+					onClick={quitHelium}
 					divider={false}
 				/>
 			</div>

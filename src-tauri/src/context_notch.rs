@@ -456,7 +456,7 @@ fn poll_meeting_state() -> MeetingState {
 
 pub fn setup_context_monitor(app: AppHandle) {
     std::thread::Builder::new()
-        .name("zenith-context-monitor".into())
+        .name("helium-context-monitor".into())
         .spawn(move || {
             while !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
                 let next = poll_meeting_state();
@@ -608,7 +608,7 @@ pub fn classify_clipboard_pulse(
 }
 
 pub fn maybe_emit_clipboard_pulse(app: &AppHandle, item: &crate::clipboard::ClipboardItem) {
-    let ui_lang = crate::utils::get_setting_str(app, "zenith-language")
+    let ui_lang = crate::utils::get_setting_str(app, "helium-language")
         .unwrap_or_else(|| "en".to_string());
     if let Some(payload) = classify_clipboard_pulse(item, &ui_lang) {
         let _ = app.emit("context-clipboard-pulse", &payload);
@@ -636,7 +636,7 @@ pub fn context_toggle_mic_mute(app: AppHandle) -> Result<bool, String> {
 
 #[tauri::command]
 pub async fn context_ocr_image(app: AppHandle, path: String) -> Result<String, String> {
-    let ui_lang = crate::utils::get_setting_str(&app, "zenith-language")
+    let ui_lang = crate::utils::get_setting_str(&app, "helium-language")
         .unwrap_or_else(|| "en".to_string());
     let prefer_arabic = ui_lang.eq_ignore_ascii_case("ar");
     tokio::task::spawn_blocking(move || {
@@ -719,7 +719,7 @@ mod tests {
 
         let long_url = make_item(
             ClipboardItemKind::Link,
-            "https://github.com/AbdulllrahmanDev/Zenith/pull/123/files",
+            "https://github.com/AbdulllrahmanDev/Helium/pull/123/files",
             None,
         );
         assert_eq!(

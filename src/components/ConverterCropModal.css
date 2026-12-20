@@ -1,4 +1,4 @@
-/* ══ Zenith Converter Image Crop-Before-Convert Modal ═════════════════════════ */
+/* ══ Helium Converter Image Crop-Before-Convert Modal ═════════════════════════ */
 
 .zn-crop-backdrop {
 	position: fixed;
@@ -28,9 +28,9 @@
 	display: flex;
 	flex-direction: column;
 	gap: 14px;
-	background: var(--zenith-bg-expanded, rgba(18, 19, 24, 0.96));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.16));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-bg-expanded, rgba(18, 19, 24, 0.96));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.16));
+	color: var(--helium-text, #ffffff);
 	backdrop-filter: blur(26px);
 	-webkit-backdrop-filter: blur(26px);
 	box-shadow:
@@ -89,7 +89,7 @@
 	font-size: 13.5px;
 	font-weight: 700;
 	line-height: 1.2;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 }
 
 .zn-crop-queue-pill {
@@ -100,14 +100,14 @@
 	font-size: 10.5px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.75));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.75));
 }
 
 .zn-crop-filename {
 	font-size: 11px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.65));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.65));
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -129,9 +129,9 @@
 	font-size: 11px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.08));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.16));
-	color: var(--zenith-text, #ffffff);
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.16));
+	color: var(--helium-text, #ffffff);
 }
 
 /* ── Crop Stage ── */
@@ -155,7 +155,7 @@
 		8px -8px,
 		-8px 0;
 	background-color: rgba(0, 0, 0, 0.28);
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 }
 
 .light-mode .zn-crop-stage {
@@ -168,7 +168,7 @@
 	align-items: center;
 	gap: 8px;
 	font-size: 12px;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.72));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.72));
 }
 
 .zn-crop-status.is-error {
@@ -198,7 +198,7 @@
 .zn-crop-frame {
 	position: absolute;
 	box-sizing: border-box;
-	border: 2px solid var(--zenith-accent, #007aff);
+	border: 2px solid var(--helium-accent, #007aff);
 	box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56);
 	cursor: move;
 	touch-action: none;
@@ -246,7 +246,7 @@
 	padding: 0;
 	border-radius: 4px;
 	background: #ffffff;
-	border: 2px solid var(--zenith-accent, #007aff);
+	border: 2px solid var(--helium-accent, #007aff);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 	touch-action: none;
 }
@@ -295,7 +295,7 @@
 .zn-crop-control-label {
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.68));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.68));
 }
 
 .zn-crop-aspect-pills,
@@ -315,9 +315,9 @@
 	font-size: 11px;
 	font-weight: 600;
 	cursor: pointer;
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.14));
-	background: var(--zenith-group-bg, rgba(255, 255, 255, 0.06));
-	color: var(--zenith-text, #ffffff);
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
+	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
+	color: var(--helium-text, #ffffff);
 	transition:
 		background-color 130ms ease,
 		border-color 130ms ease,
@@ -357,7 +357,7 @@
 .zn-crop-orig-size {
 	font-size: 11px;
 	font-variant-numeric: tabular-nums;
-	color: var(--zenith-text-muted, rgba(255, 255, 255, 0.6));
+	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
 }
 
 .zn-crop-footer-actions {

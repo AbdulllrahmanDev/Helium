@@ -23,8 +23,8 @@ import {
 	X
 } from "lucide-react";
 import { useI18n } from "../i18n";
-import { ZenithAiIcon } from "../icons/ZenithAiIcon";
-import { ZenithSelect } from "./ZenithSelect";
+import { HeliumAiIcon } from "../icons/HeliumAiIcon";
+import { HeliumSelect } from "./HeliumSelect";
 import type {
 	AiChatNotchConfig,
 	AiChatProviderChoice,
@@ -377,7 +377,7 @@ export function AiChatNotchPanel({
 				<div className="ai-chat-header-start">
 					<div className="ai-chat-title-wrap">
 						<span className="ai-chat-title-icon">
-							<ZenithAiIcon size={14} />
+							<HeliumAiIcon size={14} />
 						</span>
 						<span className="ai-chat-title-text">
 							{activeConversation?.title || ac.title}
@@ -386,7 +386,7 @@ export function AiChatNotchPanel({
 				</div>
 
 				<div className="ai-chat-header-end">
-					<ZenithSelect
+					<HeliumSelect
 						className="ai-chat-provider-select"
 						value={providerChoice}
 						onChange={(e) => setProviderChoice(e.target.value as AiChatProviderChoice)}
@@ -405,7 +405,7 @@ export function AiChatNotchPanel({
 						<option value="openai">{ac.providerOpenai}</option>
 						<option value="custom">{ac.providerCustom}</option>
 						<option value="local">{ac.providerLocal}</option>
-					</ZenithSelect>
+					</HeliumSelect>
 
 					<button
 						type="button"
@@ -445,7 +445,7 @@ export function AiChatNotchPanel({
 					{activeMessages.length === 0 ? (
 						<div className="ai-chat-empty">
 							<div className="ai-chat-empty-badge">
-								<ZenithAiIcon size={20} strokeWidth={1.4} />
+								<HeliumAiIcon size={20} strokeWidth={1.4} />
 							</div>
 							<div className="ai-chat-empty-title">{ac.emptyTitle}</div>
 							<div className="ai-chat-empty-desc">{ac.emptyDesc}</div>
@@ -472,10 +472,10 @@ export function AiChatNotchPanel({
 											))}
 										</div>
 									)}
-									{msg.text.replace(/```zenith-action[\s\S]*?```/g, "").trim()}
+									{msg.text.replace(/```helium-action[\s\S]*?```/g, "").trim()}
 									{(() => {
 										if (msg.role !== "assistant") return null;
-										const m = msg.text.match(/```zenith-action\s*([\s\S]*?)```/);
+										const m = msg.text.match(/```helium-action\s*([\s\S]*?)```/);
 										if (!m) return null;
 										let parsed: Record<string, any> | null = null;
 										try {
@@ -767,7 +767,7 @@ export function AiChatNotchPanel({
 			{/* Drag Overlay */}
 			{isDragHovering && (
 				<div className="ai-chat-drop-overlay">
-					<UploadCloud size={22} color="var(--zenith-text, #ffffff)" />
+					<UploadCloud size={22} color="var(--helium-text, #ffffff)" />
 					<div className="ai-chat-drop-title">{ac.dropHintTitle}</div>
 					<div className="ai-chat-drop-sub">{ac.dropHintSub}</div>
 				</div>

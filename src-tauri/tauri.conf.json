@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "zenith",
+  "productName": "Helium",
   "version": "1.8.2",
-  "identifier": "io.github.abdulllrahmandev.zenith",
+  "identifier": "io.github.abdulllrahmandev.helium",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Zenith",
+        "title": "Helium",
         "width": 1920,
         "height": 420,
         "x": 0,
@@ -55,7 +55,7 @@
       },
       {
         "label": "dock",
-        "title": "Zenith Dock",
+        "title": "Helium Dock",
         "url": "dock.html",
         "width": 1920,
         "height": 600,
@@ -87,7 +87,7 @@
     "copyright": "Copyright © 2026 AbdulllrahmanDev. Portions © 2026 Sehajveer Singh (GPL-3.0, see NOTICE)",
     "category": "Utility",
     "shortDescription": "A notch and dock for Windows",
-    "longDescription": "Zenith replaces the Windows taskbar with a dock and adds a notch for media, quick controls and status.",
+    "longDescription": "Helium replaces the Windows taskbar with a dock and adds a notch for media, quick controls and status.",
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper"
@@ -108,7 +108,7 @@
     "updater": {
       "active": true,
       "endpoints": [
-        "https://github.com/AbdulllrahmanDev/Zenith/releases/latest/download/latest.json"
+        "https://github.com/AbdulllrahmanDev/Helium/releases/latest/download/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIwNDcxMzg1NDc4QUY3QUMKUldTczk0cEhoUk5Ic0g1aFQxUjRZOXdoUGZuTFhlWGNHR3ZObEsxaTRlYW44QWZJUmtSTlNzdHUK"
     }

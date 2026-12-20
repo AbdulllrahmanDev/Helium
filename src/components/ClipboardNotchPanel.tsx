@@ -233,7 +233,7 @@ export function ClipboardNotchPanel({
 					input: { items: payload }
 				});
 				setShareResult(res);
-				const autoCopy = localStorage.getItem("zenith-share-auto-copy") !== "false";
+				const autoCopy = localStorage.getItem("helium-share-auto-copy") !== "false";
 				if (autoCopy) {
 					void writeText(res.url);
 					setShareCopied(true);

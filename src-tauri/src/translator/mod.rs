@@ -207,10 +207,10 @@ fn ensure_translator_window(app: &AppHandle, label: &str) -> Option<tauri::Webvi
         return Some(win);
     }
     let (url, title, w, h, focused, closable) = match label {
-        "translator-card" => ("translator-card.html", "Zenith Translator Card", 464.0, 232.0, false, true),
-        "translator-overlay" => ("translator-overlay.html", "Zenith Translator Overlay", 1280.0, 720.0, true, true),
-        "translator-region" => ("translator-region.html", "Zenith Translator Region", 1280.0, 720.0, true, true),
-        "translator-spinner" => ("translator-spinner.html", "Zenith Translator Status", 196.0, 78.0, false, false),
+        "translator-card" => ("translator-card.html", "Helium Translator Card", 464.0, 232.0, false, true),
+        "translator-overlay" => ("translator-overlay.html", "Helium Translator Overlay", 1280.0, 720.0, true, true),
+        "translator-region" => ("translator-region.html", "Helium Translator Region", 1280.0, 720.0, true, true),
+        "translator-spinner" => ("translator-spinner.html", "Helium Translator Status", 196.0, 78.0, false, false),
         _ => return None,
     };
 

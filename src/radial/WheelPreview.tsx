@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useI18n } from "../i18n";
 import { radialScrimGradient } from "./radialScrim";
-import { ZenithLogo } from "./ZenithLogo";
+import { HeliumLogo } from "./HeliumLogo";
 import { SmartIcon } from "./SmartIcon";
 import {
   computeRadialLayout,
@@ -206,7 +206,7 @@ export const WheelPreview: React.FC<WheelPreviewProps> = ({
             zIndex: 10,
           }}
         >
-          <ZenithLogo size={Math.max(16, Math.round(hubDiameter * 0.44))} />
+          <HeliumLogo size={Math.max(16, Math.round(hubDiameter * 0.44))} />
         </div>
 
         {/* Wedge tiles & outer labels */}

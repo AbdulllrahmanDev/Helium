@@ -24,10 +24,12 @@ pub fn persist_setting_and_emit(
     }
     let mut settings = crate::utils::save_setting_file(&path, key.clone(), value.clone())?;
 
-    let alt_key = if let Some(rest) = key.strip_prefix("zenith-") {
-        Some(format!("bloom-{rest}"))
+    let alt_key = if let Some(rest) = key.strip_prefix("helium-") {
+        Some(format!("zenith-{rest}"))
+    } else if let Some(rest) = key.strip_prefix("zenith-") {
+        Some(format!("helium-{rest}"))
     } else {
-        key.strip_prefix("bloom-").map(|rest| format!("zenith-{rest}"))
+        key.strip_prefix("bloom-").map(|rest| format!("helium-{rest}"))
     };
 
     // If an alternate prefix key already exists in settings, keep it synchronized
@@ -67,24 +69,24 @@ pub fn save_setting(app: AppHandle, key: String, value: serde_json::Value) -> Re
         crate::diagnostics::rotate_auto_backup(&dir.join("settings.json"));
     }
 
-    if key == "zenith-language" || key == "bloom-language" {
+    if key == "helium-language" || key == "bloom-language" {
         apply_language(&app, value.as_str());
-    } else if key == "zenith-scale"
+    } else if key == "helium-scale"
         || key == "bloom-scale"
-        || key == "zenith-notch-floating"
-        || key == "zenith-notch-fixed-wings"
-        || key == "zenith-dock-full-width"
-        || key == "zenith-dock-fixed-wings"
-        || key == "zenith-dock-adaptive"
-        || key == "zenith-dock-scale"
-        || key == "zenith-dock-icon-size"
-        || key == "zenith-dock-floating"
-        || key == "zenith-dock-bottom-offset"
+        || key == "helium-notch-floating"
+        || key == "helium-notch-fixed-wings"
+        || key == "helium-dock-full-width"
+        || key == "helium-dock-fixed-wings"
+        || key == "helium-dock-adaptive"
+        || key == "helium-dock-scale"
+        || key == "helium-dock-icon-size"
+        || key == "helium-dock-floating"
+        || key == "helium-dock-bottom-offset"
     {
         re_register_appbars(&app, &settings);
-    } else if key == "zenith-notch-mode" || key == "bloom-notch-mode" {
+    } else if key == "helium-notch-mode" || key == "bloom-notch-mode" {
         let mode_val = settings
-            .get("zenith-notch-mode")
+            .get("helium-notch-mode")
             .or_else(|| settings.get("bloom-notch-mode"))
             .and_then(|v| v.as_str());
         let reserve = crate::services::notch_mode_reserves_work_area(mode_val);
@@ -92,9 +94,9 @@ pub fn save_setting(app: AppHandle, key: String, value: serde_json::Value) -> Re
         tauri::async_runtime::spawn_blocking(move || {
             crate::services::apply_main_appbar_mode(&app_clone, reserve);
         });
-    } else if key == "zenith-dock-mode" || key == "bloom-dock-mode" {
+    } else if key == "helium-dock-mode" || key == "bloom-dock-mode" {
         let is_fixed = settings
-            .get("zenith-dock-mode")
+            .get("helium-dock-mode")
             .or_else(|| settings.get("bloom-dock-mode"))
             .and_then(|v| v.as_str())
             == Some("fixed");
@@ -106,13 +108,13 @@ pub fn save_setting(app: AppHandle, key: String, value: serde_json::Value) -> Re
                 crate::services::unregister_all_dock_appbars(&app_clone);
             }
         });
-    } else if key == "zenith-dock-position" {
+    } else if key == "helium-dock-position" {
         crate::services::unregister_all_dock_appbars(&app);
         reposition_displays(app.clone());
         re_register_appbars(&app, &settings);
-    } else if key == "zenith-notch-display"
+    } else if key == "helium-notch-display"
         || key == "bloom-notch-display"
-        || key == "zenith-dock-display"
+        || key == "helium-dock-display"
         || key == "bloom-dock-display"
     {
         if let Some(main_win) = app.get_webview_window("main") {
@@ -123,17 +125,17 @@ pub fn save_setting(app: AppHandle, key: String, value: serde_json::Value) -> Re
         }
         reposition_displays(app.clone());
         re_register_appbars(&app, &settings);
-    } else if key == "zenith-translator-enabled" || key.starts_with("zenith-translator-hotkey-") {
+    } else if key == "helium-translator-enabled" || key.starts_with("helium-translator-hotkey-") {
         crate::translator::sync_hotkeys_from_settings(&app);
-    } else if key.starts_with("zenith-notifications-") || key.starts_with("bloom-notifications-") {
+    } else if key.starts_with("helium-notifications-") || key.starts_with("bloom-notifications-") {
         crate::notifications::sync_notifications_settings_from_map(&settings);
-    } else if key.starts_with("zenith-mouse-") {
+    } else if key.starts_with("helium-mouse-") {
         crate::services::refresh_mouse_hook_config(&app);
-    } else if key.starts_with("zenith-voice-") {
+    } else if key.starts_with("helium-voice-") {
         crate::voice::sync_hotkey_from_settings(&app);
-    } else if key == "zenith-converter-explorer-menu" {
+    } else if key == "helium-converter-explorer-menu" {
         crate::converter::sync_explorer_menu_from_settings(&app);
-    } else if key.starts_with("zenith-converter-") {
+    } else if key.starts_with("helium-converter-") {
         crate::converter::sync_trigger_config_from_settings(&app);
     }
     Ok(())
@@ -708,7 +710,7 @@ pub fn get_system_accent_color() -> Result<String, String> {
 
 /// Export and import both pick their file in a native dialog opened from
 /// Rust, so the path a webview can influence never reaches the filesystem
-/// commands. A script injection in any Zenith window would otherwise turn
+/// commands. A script injection in any Helium window would otherwise turn
 /// these into arbitrary file read/write as the user.
 #[tauri::command]
 pub async fn export_settings_to_file(
@@ -735,8 +737,8 @@ pub async fn export_settings_to_file(
         app.dialog()
             .file()
             .set_parent(&window)
-            .set_title("Export Zenith Settings")
-            .set_file_name("zenith-settings.json")
+            .set_title("Export Helium Settings")
+            .set_file_name("helium-settings.json")
             .add_filter("JSON", &["json"])
             .blocking_save_file()
     })
@@ -766,7 +768,7 @@ pub async fn import_settings_from_file(
             app.dialog()
                 .file()
                 .set_parent(&window)
-                .set_title("Import Zenith Settings")
+                .set_title("Import Helium Settings")
                 .add_filter("JSON", &["json"])
                 .blocking_pick_file()
         }
@@ -840,9 +842,9 @@ pub(super) fn apply_imported_settings(app: &AppHandle, settings: &str) -> Result
     // Keys the imported file doesn't have must leave each window's localStorage
     // mirror too, or they come back from it on the next start. Same sentinels
     // as reset_settings are kept.
-    let keep = ["zenith-first-run", "zenith-app-version"];
+    let keep = ["helium-first-run", "helium-app-version"];
     for key in previous.keys().filter(|key| {
-        key.starts_with("zenith-") && !keep.contains(&key.as_str()) && !imported.contains_key(*key)
+        key.starts_with("helium-") && !keep.contains(&key.as_str()) && !imported.contains_key(*key)
     }) {
         let _ = app.emit(
             "settings-external-changed",
@@ -850,15 +852,15 @@ pub(super) fn apply_imported_settings(app: &AppHandle, settings: &str) -> Result
         );
     }
 
-    if imported.contains_key("zenith-scale")
+    if imported.contains_key("helium-scale")
         || imported.contains_key("bloom-scale")
-        || imported.contains_key("zenith-notch-floating")
-        || imported.contains_key("zenith-dock-floating")
-        || imported.contains_key("zenith-dock-bottom-offset")
-        || imported.contains_key("zenith-dock-position")
-        || imported.contains_key("zenith-notch-display")
+        || imported.contains_key("helium-notch-floating")
+        || imported.contains_key("helium-dock-floating")
+        || imported.contains_key("helium-dock-bottom-offset")
+        || imported.contains_key("helium-dock-position")
+        || imported.contains_key("helium-notch-display")
         || imported.contains_key("bloom-notch-display")
-        || imported.contains_key("zenith-dock-display")
+        || imported.contains_key("helium-dock-display")
         || imported.contains_key("bloom-dock-display")
     {
         re_register_appbars(app, &imported);
@@ -885,16 +887,16 @@ pub fn reset_settings(app: AppHandle) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
 
-    // Keep non-Zenith keys (the file is user-editable) and the first-run/version
+    // Keep non-Helium keys (the file is user-editable) and the first-run/version
     // sentinels (lifecycle markers, not preferences — keeping them avoids
     // replaying the splash after a reset). Everything else falls back to
     // defaults in both the backend and the frontends.
-    let keep = ["zenith-first-run", "zenith-app-version"];
+    let keep = ["helium-first-run", "helium-app-version"];
     let _guard = SETTINGS_FILE_LOCK.lock().map_err(|e| e.to_string())?;
     let mut settings = crate::utils::read_settings_file(&path)?;
     let removed: Vec<String> = settings
         .keys()
-        .filter(|key| key.starts_with("zenith-") && !keep.contains(&key.as_str()))
+        .filter(|key| key.starts_with("helium-") && !keep.contains(&key.as_str()))
         .cloned()
         .collect();
     for key in &removed {
@@ -914,7 +916,7 @@ pub fn reset_settings(app: AppHandle) -> Result<(), String> {
     crate::converter::sync_trigger_config_from_settings(&app);
     crate::converter::sync_explorer_menu_from_settings(&app);
     // Mirror the external-edit watcher so every open window drops the removed
-    // keys from localStorage. The caller restarts Zenith right after, but this
+    // keys from localStorage. The caller restarts Helium right after, but this
     // keeps the reset correct even if a window lingers.
     for key in removed {
         let _ = app.emit(
@@ -1074,34 +1076,34 @@ pub fn setup_settings_watcher(app: AppHandle) {
                     let mut mouse_changed = false;
                     let mut appbar_changed = false;
                     for (key, value) in &changed {
-                        if key == "zenith-language" || key == "bloom-language" {
+                        if key == "helium-language" || key == "bloom-language" {
                             apply_language(&app, value.as_str());
                         }
-                        if key == "zenith-converter-explorer-menu" {
+                        if key == "helium-converter-explorer-menu" {
                             explorer_menu_changed = true;
-                        } else if key.starts_with("zenith-converter-") {
+                        } else if key.starts_with("helium-converter-") {
                             converter_changed = true;
-                        } else if key.starts_with("zenith-voice-") {
+                        } else if key.starts_with("helium-voice-") {
                             voice_changed = true;
-                        } else if key == "zenith-translator-enabled" || key.starts_with("zenith-translator-hotkey-") {
+                        } else if key == "helium-translator-enabled" || key.starts_with("helium-translator-hotkey-") {
                             translator_changed = true;
-                        } else if key.starts_with("zenith-notifications-") || key.starts_with("bloom-notifications-") {
+                        } else if key.starts_with("helium-notifications-") || key.starts_with("bloom-notifications-") {
                             notifications_changed = true;
-                        } else if key.starts_with("zenith-mouse-") {
+                        } else if key.starts_with("helium-mouse-") {
                             mouse_changed = true;
                         } else if matches!(
                             key.as_str(),
-                            "zenith-scale"
+                            "helium-scale"
                                 | "bloom-scale"
-                                | "zenith-notch-floating"
-                                | "zenith-dock-floating"
-                                | "zenith-dock-bottom-offset"
-                                | "zenith-dock-position"
-                                | "zenith-notch-mode"
+                                | "helium-notch-floating"
+                                | "helium-dock-floating"
+                                | "helium-dock-bottom-offset"
+                                | "helium-dock-position"
+                                | "helium-notch-mode"
                                 | "bloom-notch-mode"
-                                | "zenith-notch-display"
+                                | "helium-notch-display"
                                 | "bloom-notch-display"
-                                | "zenith-dock-display"
+                                | "helium-dock-display"
                                 | "bloom-dock-display"
                         ) {
                             appbar_changed = true;
@@ -1120,34 +1122,34 @@ pub fn setup_settings_watcher(app: AppHandle) {
                         }
                     }
                     for key in removed {
-                        if key == "zenith-language" || key == "bloom-language" {
+                        if key == "helium-language" || key == "bloom-language" {
                             apply_language(&app, None);
                         }
-                        if key == "zenith-converter-explorer-menu" {
+                        if key == "helium-converter-explorer-menu" {
                             explorer_menu_changed = true;
-                        } else if key.starts_with("zenith-converter-") {
+                        } else if key.starts_with("helium-converter-") {
                             converter_changed = true;
-                        } else if key.starts_with("zenith-voice-") {
+                        } else if key.starts_with("helium-voice-") {
                             voice_changed = true;
-                        } else if key == "zenith-translator-enabled" || key.starts_with("zenith-translator-hotkey-") {
+                        } else if key == "helium-translator-enabled" || key.starts_with("helium-translator-hotkey-") {
                             translator_changed = true;
-                        } else if key.starts_with("zenith-notifications-") || key.starts_with("bloom-notifications-") {
+                        } else if key.starts_with("helium-notifications-") || key.starts_with("bloom-notifications-") {
                             notifications_changed = true;
-                        } else if key.starts_with("zenith-mouse-") {
+                        } else if key.starts_with("helium-mouse-") {
                             mouse_changed = true;
                         } else if matches!(
                             key.as_str(),
-                            "zenith-scale"
+                            "helium-scale"
                                 | "bloom-scale"
-                                | "zenith-notch-floating"
-                                | "zenith-dock-floating"
-                                | "zenith-dock-bottom-offset"
-                                | "zenith-dock-position"
-                                | "zenith-notch-mode"
+                                | "helium-notch-floating"
+                                | "helium-dock-floating"
+                                | "helium-dock-bottom-offset"
+                                | "helium-dock-position"
+                                | "helium-notch-mode"
                                 | "bloom-notch-mode"
-                                | "zenith-notch-display"
+                                | "helium-notch-display"
                                 | "bloom-notch-display"
-                                | "zenith-dock-display"
+                                | "helium-dock-display"
                                 | "bloom-dock-display"
                         ) {
                             appbar_changed = true;
@@ -1190,8 +1192,8 @@ pub fn setup_settings_watcher(app: AppHandle) {
 const AUTOSTART_RUN_SUBKEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const AUTOSTART_APPROVED_SUBKEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
-const AUTOSTART_VALUE_NAME: &str = "zenith";
-const AUTOSTART_SETTING_KEY: &str = "zenith-autostart";
+const AUTOSTART_VALUE_NAME: &str = "helium";
+const AUTOSTART_SETTING_KEY: &str = "helium-autostart";
 const STARTUP_APPROVED_ENABLED: [u8; 12] = [0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 pub fn format_autostart_command(exe_path: &std::path::Path) -> String {
@@ -1558,12 +1560,12 @@ mod autostart_tests {
     #[test]
     fn autostart_command_quotes_paths_with_spaces_and_strips_verbatim_prefix() {
         assert_eq!(
-            format_autostart_command(Path::new(r"C:\Users\Dev - 000\AppData\Local\zenith\zenith.exe")),
-            r#""C:\Users\Dev - 000\AppData\Local\zenith\zenith.exe""#
+            format_autostart_command(Path::new(r"C:\Users\Dev - 000\AppData\Local\helium\helium.exe")),
+            r#""C:\Users\Dev - 000\AppData\Local\helium\helium.exe""#
         );
         assert_eq!(
-            format_autostart_command(Path::new(r"\\?\C:\Users\Dev - 000\zenith.exe")),
-            r#""C:\Users\Dev - 000\zenith.exe""#
+            format_autostart_command(Path::new(r"\\?\C:\Users\Dev - 000\helium.exe")),
+            r#""C:\Users\Dev - 000\helium.exe""#
         );
     }
 
@@ -1580,13 +1582,13 @@ mod autostart_tests {
 
     #[test]
     fn autostart_validation_rejects_unquoted_path_with_spaces() {
-        let exe = Path::new(r"C:\Users\Dev - 000\AppData\Local\zenith\zenith.exe");
+        let exe = Path::new(r"C:\Users\Dev - 000\AppData\Local\helium\helium.exe");
         assert!(!is_valid_autostart_command(
-            r"C:\Users\Dev - 000\AppData\Local\zenith\zenith.exe ",
+            r"C:\Users\Dev - 000\AppData\Local\helium\helium.exe ",
             exe
         ));
         assert!(is_valid_autostart_command(
-            r#""c:\users\dev - 000\appdata\local\zenith\zenith.exe""#,
+            r#""c:\users\dev - 000\appdata\local\helium\helium.exe""#,
             exe
         ));
     }
@@ -1599,7 +1601,7 @@ mod settings_import_tests {
 
     #[test]
     fn accepts_utf8_settings_at_the_size_limit() {
-        let mut content = String::from("{\"zenith-weather-city\":\"Montréal\"}");
+        let mut content = String::from("{\"helium-weather-city\":\"Montréal\"}");
         content.extend(std::iter::repeat_n(
             ' ',
             MAX_SETTINGS_IMPORT_BYTES as usize - content.len(),
@@ -1730,16 +1732,16 @@ mod pwa_icon_tests {
     use crate::types::AppInfo;
 
     #[test]
-    fn zenith_launch_targets_reuse_the_running_settings_window() {
-        let identifier = "io.github.abdulllrahmandev.zenith";
-        assert!(is_zenith_launch_target(identifier, identifier));
-        assert!(is_zenith_launch_target("zenith-settings", identifier));
-        assert!(is_zenith_launch_target(
-            "C:\\Users\\test\\AppData\\Local\\zenith\\zenith.exe",
+    fn helium_launch_targets_reuse_the_running_settings_window() {
+        let identifier = "io.github.abdulllrahmandev.helium";
+        assert!(is_helium_launch_target(identifier, identifier));
+        assert!(is_helium_launch_target("helium-settings", identifier));
+        assert!(is_helium_launch_target(
+            "C:\\Users\\test\\AppData\\Local\\helium\\helium.exe",
             identifier
         ));
-        assert!(!is_zenith_launch_target("C:\\Apps\\Discord.exe", identifier));
-        assert!(!is_zenith_launch_target("com.other.app", identifier));
+        assert!(!is_helium_launch_target("C:\\Apps\\Discord.exe", identifier));
+        assert!(!is_helium_launch_target("com.other.app", identifier));
     }
 
     #[test]

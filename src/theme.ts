@@ -107,6 +107,22 @@ function hslToHex(h: number, s: number, l: number): string {
 	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
+function resolveOrbGlow(hsl: HSL | null) {
+	// Switch to complementary sky-cyan glow when the theme background is warm orange/amber/red-orange.
+	if (hsl && (hsl.h <= 52 || hsl.h >= 345) && hsl.s >= 22) {
+		return {
+			color: "#38BDF8",
+			glowStrong: "rgba(56, 189, 248, 0.9)",
+			glowSoft: "rgba(56, 189, 248, 0.45)"
+		};
+	}
+	return {
+		color: "#F97316",
+		glowStrong: "rgba(249, 115, 22, 0.85)",
+		glowSoft: "rgba(249, 115, 22, 0.42)"
+	};
+}
+
 export async function applyTheme(
 	mode: string,
 	customColor: string,
@@ -117,17 +133,17 @@ export async function applyTheme(
 	const root = document.documentElement;
 
 	if (opacity === undefined || opacity === null) {
-		const cachedOpacity = localStorage.getItem("zenith-theme-opacity");
+		const cachedOpacity = localStorage.getItem("helium-theme-opacity");
 		opacity = cachedOpacity !== null ? parseFloat(cachedOpacity) : 0.8;
 	}
 
 	if (saturation === undefined || saturation === null) {
-		const cachedSaturation = localStorage.getItem("zenith-theme-saturation");
+		const cachedSaturation = localStorage.getItem("helium-theme-saturation");
 		saturation = cachedSaturation !== null ? parseFloat(cachedSaturation) : 0.5;
 	}
 
 	if (brightness === undefined || brightness === null) {
-		const cachedBrightness = localStorage.getItem("zenith-theme-brightness");
+		const cachedBrightness = localStorage.getItem("helium-theme-brightness");
 		brightness = cachedBrightness !== null ? parseFloat(cachedBrightness) : 0.15;
 	}
 
@@ -135,8 +151,14 @@ export async function applyTheme(
 	const opExpanded = op;
 
 	const setVar = (key: string, val: string) => {
-		root.style.setProperty(`--zenith-${key}`, val);
-		root.style.setProperty(`--zenith-${key}`, val);
+		root.style.setProperty(`--helium-${key}`, val);
+	};
+
+	const setOrbGlow = (hsl: HSL | null) => {
+		const glow = resolveOrbGlow(hsl);
+		setVar("orb-glow", glow.color);
+		setVar("orb-glow-strong", glow.glowStrong);
+		setVar("orb-glow-soft", glow.glowSoft);
 	};
 
 	if (mode === "light") {
@@ -149,6 +171,7 @@ export async function applyTheme(
 		setVar("accent", "#007aff");
 		setVar("bg-solid", "#ffffff");
 		setVar("scrollbar-thumb", "rgba(0, 0, 0, 0.15)");
+		setOrbGlow(null);
 		root.classList.add("light-mode");
 		root.classList.remove("dark-mode");
 		root.classList.add("theme-light");
@@ -169,6 +192,7 @@ export async function applyTheme(
 		setVar("accent", customColor);
 		setVar("bg-solid", isLight ? "#ffffff" : "#111113");
 		setVar("scrollbar-thumb", isLight ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.15)");
+		setOrbGlow(hsl);
 		root.classList.add("theme-custom");
 		root.classList.remove("theme-light", "theme-dark", "theme-adaptive");
 		if (isLight) {
@@ -196,6 +220,7 @@ export async function applyTheme(
 			setVar("accent", accentHex);
 			setVar("bg-solid", isLight ? "#ffffff" : "#111113");
 			setVar("scrollbar-thumb", isLight ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.15)");
+			setOrbGlow(hsl);
 			root.classList.add("theme-adaptive");
 			root.classList.remove("theme-light", "theme-dark", "theme-custom");
 			if (isLight) {
@@ -220,6 +245,7 @@ export async function applyTheme(
 		setVar("accent", "#007aff");
 		setVar("bg-solid", "#111113");
 		setVar("scrollbar-thumb", "rgba(255, 255, 255, 0.1)");
+		setOrbGlow(null);
 		root.classList.add("dark-mode");
 		root.classList.remove("light-mode");
 		root.classList.add("theme-dark");
@@ -228,13 +254,13 @@ export async function applyTheme(
 }
 
 export function initTheme() {
-	const syncMode = localStorage.getItem("zenith-theme-mode") || "dark";
-	const syncColor = localStorage.getItem("zenith-theme-color") || "#007aff";
-	const syncOpacityVal = localStorage.getItem("zenith-theme-opacity");
+	const syncMode = localStorage.getItem("helium-theme-mode") || "dark";
+	const syncColor = localStorage.getItem("helium-theme-color") || "#007aff";
+	const syncOpacityVal = localStorage.getItem("helium-theme-opacity");
 	const syncOpacity = syncOpacityVal !== null ? parseFloat(syncOpacityVal) : 0.8;
-	const syncSaturationVal = localStorage.getItem("zenith-theme-saturation");
+	const syncSaturationVal = localStorage.getItem("helium-theme-saturation");
 	const syncSaturation = syncSaturationVal !== null ? parseFloat(syncSaturationVal) : 0.5;
-	const syncBrightnessVal = localStorage.getItem("zenith-theme-brightness");
+	const syncBrightnessVal = localStorage.getItem("helium-theme-brightness");
 	const syncBrightness = syncBrightnessVal !== null ? parseFloat(syncBrightnessVal) : 0.15;
 
 	// Fast synchronous draw using cached localStorage
@@ -245,18 +271,18 @@ export function initTheme() {
 		.then(async (settings) => {
 			// Don't write a stale mirror value back while the window reloads.
 			if (await reloadIfMirrorWasStale(settings)) return;
-			const mode = settings["zenith-theme-mode"] ? String(settings["zenith-theme-mode"]) : syncMode;
-			const color = settings["zenith-theme-color"]
-				? String(settings["zenith-theme-color"])
+			const mode = settings["helium-theme-mode"] ? String(settings["helium-theme-mode"]) : syncMode;
+			const color = settings["helium-theme-color"]
+				? String(settings["helium-theme-color"])
 				: syncColor;
-			const opacityVal = settings["zenith-theme-opacity"]
-				? parseFloat(String(settings["zenith-theme-opacity"]))
+			const opacityVal = settings["helium-theme-opacity"]
+				? parseFloat(String(settings["helium-theme-opacity"]))
 				: syncOpacity;
-			const saturationVal = settings["zenith-theme-saturation"]
-				? parseFloat(String(settings["zenith-theme-saturation"]))
+			const saturationVal = settings["helium-theme-saturation"]
+				? parseFloat(String(settings["helium-theme-saturation"]))
 				: syncSaturation;
-			const brightnessVal = settings["zenith-theme-brightness"]
-				? parseFloat(String(settings["zenith-theme-brightness"]))
+			const brightnessVal = settings["helium-theme-brightness"]
+				? parseFloat(String(settings["helium-theme-brightness"]))
 				: syncBrightness;
 
 			if (
@@ -266,11 +292,11 @@ export function initTheme() {
 				saturationVal !== syncSaturation ||
 				brightnessVal !== syncBrightness
 			) {
-				localStorage.setItem("zenith-theme-mode", mode);
-				localStorage.setItem("zenith-theme-color", color);
-				localStorage.setItem("zenith-theme-opacity", String(opacityVal));
-				localStorage.setItem("zenith-theme-saturation", String(saturationVal));
-				localStorage.setItem("zenith-theme-brightness", String(brightnessVal));
+				localStorage.setItem("helium-theme-mode", mode);
+				localStorage.setItem("helium-theme-color", color);
+				localStorage.setItem("helium-theme-opacity", String(opacityVal));
+				localStorage.setItem("helium-theme-saturation", String(saturationVal));
+				localStorage.setItem("helium-theme-brightness", String(brightnessVal));
 				applyTheme(mode, color, opacityVal, saturationVal, brightnessVal);
 			}
 		})
@@ -295,37 +321,37 @@ export function initTheme() {
 			const parsed = parseFloat(raw);
 			return Number.isFinite(parsed) ? parsed : parseFloat(fallback);
 		};
-		const mode = resolveStr("zenith-theme-mode", "dark");
-		const color = resolveStr("zenith-theme-color", "#007aff");
-		const opacity = resolveNum("zenith-theme-opacity", "0.80");
-		const saturation = resolveNum("zenith-theme-saturation", "0.50");
-		const brightness = resolveNum("zenith-theme-brightness", "0.15");
+		const mode = resolveStr("helium-theme-mode", "dark");
+		const color = resolveStr("helium-theme-color", "#007aff");
+		const opacity = resolveNum("helium-theme-opacity", "0.80");
+		const saturation = resolveNum("helium-theme-saturation", "0.50");
+		const brightness = resolveNum("helium-theme-brightness", "0.15");
 		applyTheme(mode, color, opacity, saturation, brightness);
 	};
 
-	const zenithThemeKeys = [
-		"zenith-theme-mode",
-		"zenith-theme-color",
-		"zenith-theme-opacity",
-		"zenith-theme-saturation",
-		"zenith-theme-brightness"
+	const heliumThemeKeys = [
+		"helium-theme-mode",
+		"helium-theme-color",
+		"helium-theme-opacity",
+		"helium-theme-saturation",
+		"helium-theme-brightness"
 	];
 
 	// Listen to setting changes broadcasted from settings window
 	const settingsPromise = listen<{ key: string; value: any }>("settings-changed", (event) => {
 		const { key, value } = event.payload;
-		if (zenithThemeKeys.includes(key)) {
+		if (heliumThemeKeys.includes(key)) {
 			applyThemeWithOverride(key, value);
 		}
 	});
 
 	// Listen to system accent color updates in case of adaptive theme
 	const accentPromise = listen<string>("system-accent-changed", (event) => {
-		const currentMode = localStorage.getItem("zenith-theme-mode") || "dark";
+		const currentMode = localStorage.getItem("helium-theme-mode") || "dark";
 		if (currentMode === "adaptive") {
-			const opacity = parseFloat(localStorage.getItem("zenith-theme-opacity") || "0.80");
-			const saturation = parseFloat(localStorage.getItem("zenith-theme-saturation") || "0.50");
-			const brightness = parseFloat(localStorage.getItem("zenith-theme-brightness") || "0.15");
+			const opacity = parseFloat(localStorage.getItem("helium-theme-opacity") || "0.80");
+			const saturation = parseFloat(localStorage.getItem("helium-theme-saturation") || "0.50");
+			const brightness = parseFloat(localStorage.getItem("helium-theme-brightness") || "0.15");
 			applyTheme("adaptive", event.payload, opacity, saturation, brightness);
 		}
 	});
@@ -335,7 +361,7 @@ export function initTheme() {
 		"settings-external-changed",
 		(event) => {
 			const { key, value } = event.payload;
-			if (zenithThemeKeys.includes(key)) {
+			if (heliumThemeKeys.includes(key)) {
 				applyThemeWithOverride(key, value);
 			}
 		}

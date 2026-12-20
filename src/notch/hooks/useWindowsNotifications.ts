@@ -111,7 +111,7 @@ export function useWindowsNotifications({
 	triggerEventPeekRef.current = triggerEventPeek;
 	const notchModeRef = useRef(notchMode);
 	notchModeRef.current = notchMode;
-	const mutedAppsJson = useSetting("zenith-notifications-muted-apps");
+	const mutedAppsJson = useSetting("helium-notifications-muted-apps");
 	const mutedAppsSet = useMemo(() => {
 		try {
 			const parsed = JSON.parse(mutedAppsJson);
@@ -340,7 +340,7 @@ export function useWindowsNotifications({
 		async (item: WindowsNotificationItem, action?: WindowsNotificationAction) => {
 			if (
 				action &&
-				(action.activationType === "dismiss" || action.arguments === "zenith:dismiss")
+				(action.activationType === "dismiss" || action.arguments === "helium:dismiss")
 			) {
 				await dismissNotification(item.id);
 				return;

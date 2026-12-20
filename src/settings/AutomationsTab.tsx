@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, Pencil, Play, Plus, Search, Trash2, Workflow, X } from "lucide-react";
 import { SettingRow } from "./SettingRow";
-import { ZenithSelect } from "../components/ZenithSelect";
+import { HeliumSelect } from "../components/HeliumSelect";
 import { useI18n } from "../i18n";
 import type {
 	AutomationAction,
@@ -78,7 +78,7 @@ function defaultAction(kind: ActionKind): AutomationAction {
 		case "set_dnd":
 			return { kind: "set_dnd", enabled: true };
 		case "notify_notch":
-			return { kind: "notify_notch", title: "Zenith", message: "Automation ran" };
+			return { kind: "notify_notch", title: "Helium", message: "Automation ran" };
 		case "open_url":
 			return { kind: "open_url", url: "https://" };
 		case "webhook_post":
@@ -130,7 +130,7 @@ export function AutomationsTab({
 				const merged: InstalledAppItem[] = [];
 				for (const app of [...activeApps, ...installed]) {
 					const exe = exeFromPath(app.executable || app.path);
-					if (!exe || exe === "zenith.exe" || seen.has(exe)) continue;
+					if (!exe || exe === "helium.exe" || seen.has(exe)) continue;
 					seen.add(exe);
 					merged.push({ name: app.name || exe, path: app.path, executable: exe });
 				}
@@ -346,8 +346,8 @@ export function AutomationsTab({
 					label={isAr ? "تفعيل الأتمتة المحلية" : "Enable Local Automations"}
 					desc={
 						isAr
-							? "تشغيل القواعد تلقائياً داخل Zenith بدون خوادم خارجية"
-							: "Run local rules automatically inside Zenith with no external servers"
+							? "تشغيل القواعد تلقائياً داخل Helium بدون خوادم خارجية"
+							: "Run local rules automatically inside Helium with no external servers"
 					}
 					divider={automationsEnabled}
 				>
@@ -620,7 +620,7 @@ export function AutomationsTab({
 										value={name}
 										onChange={(e) => setName(e.target.value)}
 									/>
-									<ZenithSelect
+									<HeliumSelect
 										className="settings-select"
 										value={trigger.kind}
 										onChange={(e) => setTrigger(defaultTrigger(e.target.value as TriggerKind))}
@@ -638,7 +638,7 @@ export function AutomationsTab({
 										<option value="pomodoro_complete">{isAr ? "انتهاء التركيز" : "Pomodoro End"}</option>
 										<option value="low_battery">{isAr ? "انخفاض البطارية" : "Low Battery"}</option>
 										<option value="prayer_time">{isAr ? "وقت الصلاة" : "Prayer Time"}</option>
-									</ZenithSelect>
+									</HeliumSelect>
 									{(trigger.kind === "app_focused" || trigger.kind === "app_closed") && (
 										<>
 											<input
@@ -724,7 +724,7 @@ export function AutomationsTab({
 								<div className="local-auto-actions-list">
 									{actions.map((act, idx) => (
 										<div key={idx} className="local-auto-action-row">
-											<ZenithSelect
+											<HeliumSelect
 												className="settings-select"
 												value={act.kind}
 												onChange={(e) => {
@@ -745,7 +745,7 @@ export function AutomationsTab({
 												<option value="notify_notch">{isAr ? "تنبيه النوتش" : "Notch Alert"}</option>
 												<option value="open_url">{isAr ? "فتح رابط HTTPS" : "Open HTTPS URL"}</option>
 												<option value="webhook_post">Webhook POST</option>
-											</ZenithSelect>
+											</HeliumSelect>
 
 											{(act.kind === "set_volume" ||
 												act.kind === "set_brightness" ||
@@ -768,7 +768,7 @@ export function AutomationsTab({
 											)}
 
 											{(act.kind === "set_keep_awake" || act.kind === "set_dnd") && (
-												<ZenithSelect
+												<HeliumSelect
 													className="settings-select"
 													value={act.enabled ? "true" : "false"}
 													onChange={(e) => {
@@ -779,7 +779,7 @@ export function AutomationsTab({
 												>
 													<option value="true">{isAr ? "تشغيل" : "On"}</option>
 													<option value="false">{isAr ? "إيقاف" : "Off"}</option>
-												</ZenithSelect>
+												</HeliumSelect>
 											)}
 
 											{act.kind === "notify_notch" && (

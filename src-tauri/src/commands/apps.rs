@@ -18,7 +18,7 @@ pub async fn open_app(app: AppHandle, app_name: String) {
         return;
     }
 
-    if is_zenith_launch_target(&app_name, &app.config().identifier) {
+    if is_helium_launch_target(&app_name, &app.config().identifier) {
         open_settings_window(app);
         return;
     }
@@ -27,12 +27,12 @@ pub async fn open_app(app: AppHandle, app_name: String) {
     tauri::async_runtime::spawn_blocking(move || launch_path(Some(&app_handle), &app_name));
 }
 
-pub(super) fn is_zenith_launch_target(target: &str, identifier: &str) -> bool {
-    target == "zenith-settings"
+pub(super) fn is_helium_launch_target(target: &str, identifier: &str) -> bool {
+    target == "helium-settings"
         || target.eq_ignore_ascii_case(identifier)
         || std::path::Path::new(target)
             .file_name()
-            .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("zenith.exe"))
+            .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("helium.exe"))
 }
 
 /// Launches another instance of an app instead of focusing an existing window.
@@ -422,7 +422,7 @@ pub(super) fn restore_rect_on_monitor(
     shift_rect(on_screen_restore_rect(on_screen, target.rcWork), (-dx, -dy))
 }
 
-/// The window outside Zenith that most recently became the foreground window.
+/// The window outside Helium that most recently became the foreground window.
 pub(super) fn last_focused_window() -> Option<HWND> {
     let map = crate::state::FOCUS_TIMESTAMPS.get()?.lock().ok()?;
     let (&last, _) = map.iter().max_by_key(|(_, &at)| at)?;
@@ -1364,7 +1364,7 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
         },
         AppInfo {
             name: "Settings".into(),
-            path: "zenith-settings".into(),
+            path: "helium-settings".into(),
             icon: None,
             is_running: false,
             hwnd: None,

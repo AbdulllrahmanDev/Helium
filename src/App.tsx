@@ -150,7 +150,7 @@ function App() {
 	isOpenRef.current = isOpen;
 	const [isReady, setIsReady] = useState(false);
 	const [userScale, setScale] = useState(() =>
-		parseFloat(localStorage.getItem("zenith-scale") || "1.0")
+		parseFloat(localStorage.getItem("helium-scale") || "1.0")
 	);
 	// The notch grows and shrinks with its display on top of the user's
 	// scale; the backend sizes the window with the same factor.
@@ -166,7 +166,7 @@ function App() {
 	}, []);
 	const scale = userScale * screenFactor;
 	const [timeFormat24h, setTimeFormat24h] = useState(
-		() => localStorage.getItem("zenith-time-format-24h") === "true"
+		() => localStorage.getItem("helium-time-format-24h") === "true"
 	);
 
 	const [batteryLevel, setBatteryLevel] = useState(100);
@@ -186,7 +186,7 @@ function App() {
 	const [showPowerPulse, setShowPowerPulse] = useState(false);
 	const [showLowBatteryPulse, setShowLowBatteryPulse] = useState(false);
 	const [lowBatteryThreshold, setLowBatteryThreshold] = useState(() =>
-		parseInt(localStorage.getItem("zenith-low-battery-threshold") || "20")
+		parseInt(localStorage.getItem("helium-low-battery-threshold") || "20")
 	);
 	const prevChargingRef = useRef<boolean | null>(null);
 	const powerPulseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,18 +202,18 @@ function App() {
 	}, []);
 
 	const [notchMode, setNotchMode] = useState(() => {
-		const raw = localStorage.getItem("zenith-notch-mode") || "fixed";
+		const raw = localStorage.getItem("helium-notch-mode") || "fixed";
 		if (raw === "auto-hide") return "smart";
 		return raw;
 	});
 	const [notchWorkDelay, setNotchWorkDelay] = useState(() => {
-		const val = localStorage.getItem("zenith-notch-work-delay");
+		const val = localStorage.getItem("helium-notch-work-delay");
 		if (val && val.trim().toLowerCase() === "never") return "never";
 		const parsed = val !== null ? parseInt(val, 10) : 0;
 		return Number.isFinite(parsed) ? String(Math.min(10000, Math.max(0, parsed))) : "0";
 	});
 	const [notchPosition, setNotchPosition] = useState<NotchPosition>(() => {
-		const val = localStorage.getItem("zenith-notch-position");
+		const val = localStorage.getItem("helium-notch-position");
 		return val === "left" || val === "right" ? val : "center";
 	});
 	const notchWorkDelayRef = useRef(notchWorkDelay);
@@ -307,7 +307,7 @@ function App() {
 	// Update state
 	const [updateAvailable, setUpdateAvailable] = useState(false);
 	const [showUpdateIndicator, setShowUpdateIndicator] = useState(
-		() => localStorage.getItem("zenith-show-update-indicator") !== "false"
+		() => localStorage.getItem("helium-show-update-indicator") !== "false"
 	);
 	const [showUpdatePulse, setShowUpdatePulse] = useState(false);
 
@@ -381,7 +381,7 @@ function App() {
 	const [startupAnimating, setStartupAnimating] = useState(false);
 
 	const [dockMode, setDockMode] = useState(() => {
-		const raw = localStorage.getItem("zenith-dock-mode") || "smart";
+		const raw = localStorage.getItem("helium-dock-mode") || "smart";
 		if (raw === "auto-hide") return "smart";
 		return raw;
 	});
@@ -389,7 +389,7 @@ function App() {
 	const notificationBannerOpenRef = useRef(false);
 	notificationBannerOpenRef.current = notificationBannerOpen;
 	const [dockEnabled, setDockEnabled] = useState(
-		() => localStorage.getItem("zenith-dock-enabled") === "true"
+		() => localStorage.getItem("helium-dock-enabled") === "true"
 	);
 	const [isNotchHovered, setIsNotchHovered] = useState(false);
 
@@ -406,7 +406,7 @@ function App() {
 	const musicBubbleRef = useRef<HTMLButtonElement>(null);
 	const shelfBubbleRef = useRef<HTMLButtonElement>(null);
 	const navRailRef = useRef<HTMLDivElement>(null);
-	const notchEnabled = useSetting("zenith-notch-enabled");
+	const notchEnabled = useSetting("helium-notch-enabled");
 	const notchEnabledRef = useRef(notchEnabled);
 	notchEnabledRef.current = notchEnabled;
 	const showFixedWingsRef = useRef(false);
@@ -420,11 +420,11 @@ function App() {
 			setRightCcClosing(false);
 		}, 240);
 	};
-	const notchFixedWings = useSetting("zenith-notch-fixed-wings");
-	const notchWingActiveApp = useSetting("zenith-notch-wing-active-app");
-	const notchWingWindowControls = useSetting("zenith-notch-wing-window-controls");
-	const notchWingStatus = useSetting("zenith-notch-wing-status");
-	const notchNavPosition = useSetting("zenith-notch-nav-position");
+	const notchFixedWings = useSetting("helium-notch-fixed-wings");
+	const notchWingActiveApp = useSetting("helium-notch-wing-active-app");
+	const notchWingWindowControls = useSetting("helium-notch-wing-window-controls");
+	const notchWingStatus = useSetting("helium-notch-wing-status");
+	const notchNavPosition = useSetting("helium-notch-nav-position");
 	const reportNotchRect = useRef<() => void>(() => {});
 	const lastReportedNotchRectRef = useRef("");
 	const targetBoxRef = useRef({ width: 34, height: 34, y: 250, visible: false });
@@ -701,8 +701,8 @@ function App() {
 		// Overlay always emits splash-done, but on a normal relaunch it emits it near-instantly
 		// (after one async getVersion() call) — before this listener would be registered.
 		// By making the same decision here we avoid a race and avoid any unnecessary delay.
-		const firstRun = localStorage.getItem("zenith-first-run") === null;
-		const storedVersion = localStorage.getItem("zenith-app-version");
+		const firstRun = localStorage.getItem("helium-first-run") === null;
+		const storedVersion = localStorage.getItem("helium-app-version");
 
 		const waitForSplash = () => {
 			// Splash is definitely coming — register listener now (2800ms animation gives us plenty of time)
@@ -755,41 +755,41 @@ function App() {
 
 	// Settings state
 	const [settingsWeatherEnabled, setSettingsWeatherEnabled] = useState(
-		() => localStorage.getItem("zenith-weather-enabled") !== "false"
+		() => localStorage.getItem("helium-weather-enabled") !== "false"
 	);
 	const [settingsCalendarEnabled, setSettingsCalendarEnabled] = useState(
-		() => localStorage.getItem("zenith-calendar-enabled") !== "false"
+		() => localStorage.getItem("helium-calendar-enabled") !== "false"
 	);
 	const [settingsPrayerEnabled, setSettingsPrayerEnabled] = useState(
-		() => localStorage.getItem("zenith-prayer-enabled") !== "false"
+		() => localStorage.getItem("helium-prayer-enabled") !== "false"
 	);
 	const [tasksConfig, setTasksConfig] = useState<TasksNotchConfig>(() => ({
-		enabled: localStorage.getItem("zenith-tasks-enabled") !== "false",
+		enabled: localStorage.getItem("helium-tasks-enabled") !== "false",
 		defaultTab:
-			localStorage.getItem("zenith-tasks-default-tab") === "notes"
+			localStorage.getItem("helium-tasks-default-tab") === "notes"
 				? "notes"
-				: localStorage.getItem("zenith-tasks-default-tab") === "remember"
+				: localStorage.getItem("helium-tasks-default-tab") === "remember"
 					? "remember"
 					: "tasks",
-		lastTab: localStorage.getItem("zenith-tasks-last-tab") === "notes" ? "notes" : "tasks",
-		showTasksTab: localStorage.getItem("zenith-tasks-show-tasks") !== "false",
-		showNotesTab: localStorage.getItem("zenith-tasks-show-notes") !== "false",
-		showCompleted: localStorage.getItem("zenith-tasks-show-completed") !== "false",
-		showTaskNotes: localStorage.getItem("zenith-tasks-show-task-notes") !== "false",
-		showSourceBadge: localStorage.getItem("zenith-tasks-show-source-badge") !== "false",
-		showQuickAdd: localStorage.getItem("zenith-tasks-show-quick-add") !== "false",
-		density: localStorage.getItem("zenith-tasks-density") === "compact" ? "compact" : "comfortable",
+		lastTab: localStorage.getItem("helium-tasks-last-tab") === "notes" ? "notes" : "tasks",
+		showTasksTab: localStorage.getItem("helium-tasks-show-tasks") !== "false",
+		showNotesTab: localStorage.getItem("helium-tasks-show-notes") !== "false",
+		showCompleted: localStorage.getItem("helium-tasks-show-completed") !== "false",
+		showTaskNotes: localStorage.getItem("helium-tasks-show-task-notes") !== "false",
+		showSourceBadge: localStorage.getItem("helium-tasks-show-source-badge") !== "false",
+		showQuickAdd: localStorage.getItem("helium-tasks-show-quick-add") !== "false",
+		density: localStorage.getItem("helium-tasks-density") === "compact" ? "compact" : "comfortable",
 		defaultSource:
-			localStorage.getItem("zenith-tasks-default-source") === "local" ||
-			localStorage.getItem("zenith-tasks-default-source") === "google" ||
-			localStorage.getItem("zenith-tasks-default-source") === "notion"
-				? (localStorage.getItem("zenith-tasks-default-source") as "local" | "google" | "notion")
+			localStorage.getItem("helium-tasks-default-source") === "local" ||
+			localStorage.getItem("helium-tasks-default-source") === "google" ||
+			localStorage.getItem("helium-tasks-default-source") === "notion"
+				? (localStorage.getItem("helium-tasks-default-source") as "local" | "google" | "notion")
 				: "auto",
-		autoSync: localStorage.getItem("zenith-tasks-auto-sync") !== "false",
-		syncIntervalSec: parseInt(localStorage.getItem("zenith-tasks-sync-interval") || "120", 10) || 120
+		autoSync: localStorage.getItem("helium-tasks-auto-sync") !== "false",
+		syncIntervalSec: parseInt(localStorage.getItem("helium-tasks-sync-interval") || "120", 10) || 120
 	}));
 	const [aiChatConfig, setAiChatConfig] = useState<AiChatNotchConfig>(() => {
-		const rawProv = localStorage.getItem("zenith-ai-chat-provider");
+		const rawProv = localStorage.getItem("helium-ai-chat-provider");
 		const defaultProvider: AiChatProviderChoice =
 			rawProv === "gemini" ||
 			rawProv === "groq" ||
@@ -798,15 +798,15 @@ function App() {
 			rawProv === "local"
 				? rawProv
 				: "inherit";
-		const rawSharedProv = localStorage.getItem("zenith-translator-provider");
+		const rawSharedProv = localStorage.getItem("helium-translator-provider");
 		const sharedProvider =
 			rawSharedProv === "groq" || rawSharedProv === "openai" || rawSharedProv === "custom"
 				? rawSharedProv
 				: "gemini";
 		return {
-			enabled: localStorage.getItem("zenith-ai-chat-enabled") !== "false",
+			enabled: localStorage.getItem("helium-ai-chat-enabled") !== "false",
 			defaultProvider,
-			sharedEngine: localStorage.getItem("zenith-translator-engine") === "local" ? "local" : "cloud",
+			sharedEngine: localStorage.getItem("helium-translator-engine") === "local" ? "local" : "cloud",
 			sharedProvider
 		};
 	});
@@ -819,40 +819,40 @@ function App() {
 	const [pendingAiCaptureScreen, setPendingAiCaptureScreen] = useState(false);
 	const consumePendingAiCaptureScreen = useCallback(() => setPendingAiCaptureScreen(false), []);
 	const [settingsClipboardEnabled, setSettingsClipboardEnabled] = useState(
-		() => localStorage.getItem("zenith-clipboard-enabled") !== "false"
+		() => localStorage.getItem("helium-clipboard-enabled") !== "false"
 	);
 	const [settingsAutomationsEnabled, setSettingsAutomationsEnabled] = useState(
-		() => localStorage.getItem("zenith-automations-enabled") !== "false"
+		() => localStorage.getItem("helium-automations-enabled") !== "false"
 	);
 	const [settingsPaletteEnabled, setSettingsPaletteEnabled] = useState(
-		() => localStorage.getItem("zenith-notch-palette-enabled") !== "false"
+		() => localStorage.getItem("helium-notch-palette-enabled") !== "false"
 	);
 	const settingsPaletteEnabledRef = useRef(settingsPaletteEnabled);
 	settingsPaletteEnabledRef.current = settingsPaletteEnabled;
 
 	const [notificationsEnabled, setNotificationsEnabled] = useState(
-		() => localStorage.getItem("zenith-notifications-enabled") !== "false"
+		() => localStorage.getItem("helium-notifications-enabled") !== "false"
 	);
 	const [notificationsSilent, setNotificationsSilent] = useState(
-		() => localStorage.getItem("zenith-notifications-silent") === "true"
+		() => localStorage.getItem("helium-notifications-silent") === "true"
 	);
 	const [notificationsNotchEnabled, setNotificationsNotchEnabled] = useState(
-		() => localStorage.getItem("zenith-notifications-notch-enabled") !== "false"
+		() => localStorage.getItem("helium-notifications-notch-enabled") !== "false"
 	);
 
 	const toggleNotificationsSetting = () => {
 		setNotificationsEnabled((prev) => {
 			const next = !prev;
-			localStorage.setItem("zenith-notifications-enabled", String(next));
-			invoke("save_setting", { key: "zenith-notifications-enabled", value: String(next) }).catch(console.error);
+			localStorage.setItem("helium-notifications-enabled", String(next));
+			invoke("save_setting", { key: "helium-notifications-enabled", value: String(next) }).catch(console.error);
 			return next;
 		});
 	};
 
 	const setNotificationsSilentValue = useCallback((silent: boolean) => {
 		setNotificationsSilent(silent);
-		localStorage.setItem("zenith-notifications-silent", String(silent));
-		invoke("save_setting", { key: "zenith-notifications-silent", value: String(silent) }).catch(console.error);
+		localStorage.setItem("helium-notifications-silent", String(silent));
+		invoke("save_setting", { key: "helium-notifications-silent", value: String(silent) }).catch(console.error);
 	}, []);
 
 	const toggleNotificationsSilentSetting = () => {
@@ -862,65 +862,65 @@ function App() {
 	const toggleNotificationsNotchSetting = () => {
 		setNotificationsNotchEnabled((prev) => {
 			const next = !prev;
-			localStorage.setItem("zenith-notifications-notch-enabled", String(next));
-			invoke("save_setting", { key: "zenith-notifications-notch-enabled", value: String(next) }).catch(console.error);
+			localStorage.setItem("helium-notifications-notch-enabled", String(next));
+			invoke("save_setting", { key: "helium-notifications-notch-enabled", value: String(next) }).catch(console.error);
 			return next;
 		});
 	};
 
 	const [settingsTimerSoundEnabled, setSettingsTimerSoundEnabled] = useState(
-		() => localStorage.getItem("zenith-timer-sound-enabled") !== "false"
+		() => localStorage.getItem("helium-timer-sound-enabled") !== "false"
 	);
 	const [settingsTimerAutoDnd, setSettingsTimerAutoDnd] = useState(
-		() => localStorage.getItem("zenith-timer-auto-dnd") === "true"
+		() => localStorage.getItem("helium-timer-auto-dnd") === "true"
 	);
 	const [settingsMusicModeEnabled, setSettingsMusicModeEnabled] = useState(
-		() => localStorage.getItem("zenith-music-mode-enabled") !== "false"
+		() => localStorage.getItem("helium-music-mode-enabled") !== "false"
 	);
 	const [rememberPanelEnabled, setRememberPanelEnabled] = useState(
-		() => (localStorage.getItem("zenith-notch-remember-panel") ??
-			localStorage.getItem("zenith-notch-click-to-open")) !== "false"
+		() => (localStorage.getItem("helium-notch-remember-panel") ??
+			localStorage.getItem("helium-notch-click-to-open")) !== "false"
 	);
 	const rememberPanelEnabledRef = useRef(rememberPanelEnabled);
 	rememberPanelEnabledRef.current = rememberPanelEnabled;
 	const [defaultPanel, setDefaultPanel] = useState<NotchPanel>(() =>
-		asNotchPanel(localStorage.getItem("zenith-notch-default-panel")) ?? "calendar"
+		asNotchPanel(localStorage.getItem("helium-notch-default-panel")) ?? "calendar"
 	);
 	// The panel the open notch was last left on. Opening the notch returns to it,
-	// across restarts too (zenith-notch-last-panel).
+	// across restarts too (helium-notch-last-panel).
 	const [lastPanel, setLastPanel] = useState<NotchPanel | null>(() =>
-		asNotchPanel(localStorage.getItem("zenith-notch-last-panel"))
+		asNotchPanel(localStorage.getItem("helium-notch-last-panel"))
 	);
 	const lastPanelRef = useRef<NotchPanel | null>(lastPanel);
 	lastPanelRef.current = lastPanel;
 	const [settingsMusicCompactNotch, setSettingsMusicCompactNotch] = useState(
-		() => localStorage.getItem("zenith-music-compact-notch") !== "false"
+		() => localStorage.getItem("helium-music-compact-notch") !== "false"
 	);
 	const [shelfPersist, setShelfPersist] = useState(
-		() => localStorage.getItem("zenith-shelf-persist") === "true"
+		() => localStorage.getItem("helium-shelf-persist") === "true"
 	);
 	const [settingsVisualizerEnabled, setSettingsVisualizerEnabled] = useState(
-		() => localStorage.getItem("zenith-visualizer-enabled") !== "false"
+		() => localStorage.getItem("helium-visualizer-enabled") !== "false"
 	);
 	const [settingsAlbumArtEnabled, setSettingsAlbumArtEnabled] = useState(
-		() => localStorage.getItem("zenith-media-album-art-enabled") !== "false"
+		() => localStorage.getItem("helium-media-album-art-enabled") !== "false"
 	);
 	const [settingsAmbienceEnabled, setSettingsAmbienceEnabled] = useState(
-		() => localStorage.getItem("zenith-media-ambience-enabled") !== "false"
+		() => localStorage.getItem("helium-media-ambience-enabled") !== "false"
 	);
 	const [settingsCompactGlowEnabled, setSettingsCompactGlowEnabled] = useState(
-		() => localStorage.getItem("zenith-media-compact-glow-enabled") !== "false"
+		() => localStorage.getItem("helium-media-compact-glow-enabled") !== "false"
 	);
 	const [settingsCornersEnabled, setSettingsCornersEnabled] = useState(
-		() => localStorage.getItem("zenith-corners-enabled") === "true"
+		() => localStorage.getItem("helium-corners-enabled") === "true"
 	);
 	// Floating notch: an island detached from the top edge (like the
 	// iPhone's Dynamic Island) instead of hanging from it with flares.
 	const [notchFloating, setNotchFloating] = useState(
-		() => localStorage.getItem("zenith-notch-floating") !== "false"
+		() => localStorage.getItem("helium-notch-floating") !== "false"
 	);
 	const [mediaLayout, setMediaLayout] = useState<"classic" | "compact">(
-		() => (localStorage.getItem("zenith-media-layout") as "classic" | "compact") || "classic"
+		() => (localStorage.getItem("helium-media-layout") as "classic" | "compact") || "classic"
 	);
 	const [compactVolumeExpanded, setCompactVolumeExpanded] = useState(false);
 
@@ -944,9 +944,9 @@ function App() {
 				if (cancelled) return;
 				const getVal = (key: string, fallback: string | null = null) => {
 					const altKey = key.startsWith("bloom-")
-						? "zenith-" + key.slice("bloom-".length)
-						: key.startsWith("zenith-")
-						? "bloom-" + key.slice("zenith-".length)
+						? "helium-" + key.slice("bloom-".length)
+						: key.startsWith("helium-")
+						? "bloom-" + key.slice("helium-".length)
 						: key;
 					const val = settings[key] ?? settings[altKey];
 					if (val !== undefined && val !== null) return String(val);
@@ -955,54 +955,54 @@ function App() {
 					return fallback;
 				};
 
-				setSettingsWeatherEnabled(getVal("zenith-weather-enabled", "true") !== "false");
-				setSettingsCalendarEnabled(getVal("zenith-calendar-enabled", "true") !== "false");
-				setSettingsPrayerEnabled(getVal("zenith-prayer-enabled", "true") !== "false");
-				setNotificationsEnabled(getVal("zenith-notifications-enabled", "true") !== "false");
-				setNotificationsSilent(getVal("zenith-notifications-silent", "false") === "true");
-				setNotificationsNotchEnabled(getVal("zenith-notifications-notch-enabled", "true") !== "false");
+				setSettingsWeatherEnabled(getVal("helium-weather-enabled", "true") !== "false");
+				setSettingsCalendarEnabled(getVal("helium-calendar-enabled", "true") !== "false");
+				setSettingsPrayerEnabled(getVal("helium-prayer-enabled", "true") !== "false");
+				setNotificationsEnabled(getVal("helium-notifications-enabled", "true") !== "false");
+				setNotificationsSilent(getVal("helium-notifications-silent", "false") === "true");
+				setNotificationsNotchEnabled(getVal("helium-notifications-notch-enabled", "true") !== "false");
 				setTasksConfig({
-					enabled: getVal("zenith-tasks-enabled", "true") !== "false",
+					enabled: getVal("helium-tasks-enabled", "true") !== "false",
 					defaultTab:
-						getVal("zenith-tasks-default-tab", "tasks") === "notes"
+						getVal("helium-tasks-default-tab", "tasks") === "notes"
 							? "notes"
-							: getVal("zenith-tasks-default-tab", "tasks") === "remember"
+							: getVal("helium-tasks-default-tab", "tasks") === "remember"
 								? "remember"
 								: "tasks",
-					lastTab: getVal("zenith-tasks-last-tab", "tasks") === "notes" ? "notes" : "tasks",
-					showTasksTab: getVal("zenith-tasks-show-tasks", "true") !== "false",
-					showNotesTab: getVal("zenith-tasks-show-notes", "true") !== "false",
-					showCompleted: getVal("zenith-tasks-show-completed", "true") !== "false",
-					showTaskNotes: getVal("zenith-tasks-show-task-notes", "true") !== "false",
-					showSourceBadge: getVal("zenith-tasks-show-source-badge", "true") !== "false",
-					showQuickAdd: getVal("zenith-tasks-show-quick-add", "true") !== "false",
-					density: getVal("zenith-tasks-density", "comfortable") === "compact" ? "compact" : "comfortable",
+					lastTab: getVal("helium-tasks-last-tab", "tasks") === "notes" ? "notes" : "tasks",
+					showTasksTab: getVal("helium-tasks-show-tasks", "true") !== "false",
+					showNotesTab: getVal("helium-tasks-show-notes", "true") !== "false",
+					showCompleted: getVal("helium-tasks-show-completed", "true") !== "false",
+					showTaskNotes: getVal("helium-tasks-show-task-notes", "true") !== "false",
+					showSourceBadge: getVal("helium-tasks-show-source-badge", "true") !== "false",
+					showQuickAdd: getVal("helium-tasks-show-quick-add", "true") !== "false",
+					density: getVal("helium-tasks-density", "comfortable") === "compact" ? "compact" : "comfortable",
 					defaultSource:
-						getVal("zenith-tasks-default-source") === "local" ||
-						getVal("zenith-tasks-default-source") === "google" ||
-						getVal("zenith-tasks-default-source") === "notion"
-							? (getVal("zenith-tasks-default-source") as "local" | "google" | "notion")
+						getVal("helium-tasks-default-source") === "local" ||
+						getVal("helium-tasks-default-source") === "google" ||
+						getVal("helium-tasks-default-source") === "notion"
+							? (getVal("helium-tasks-default-source") as "local" | "google" | "notion")
 							: "auto",
-					autoSync: getVal("zenith-tasks-auto-sync", "true") !== "false",
-					syncIntervalSec: parseInt(getVal("zenith-tasks-sync-interval", "120") || "120", 10) || 120
+					autoSync: getVal("helium-tasks-auto-sync", "true") !== "false",
+					syncIntervalSec: parseInt(getVal("helium-tasks-sync-interval", "120") || "120", 10) || 120
 				});
-				setSettingsTimerSoundEnabled(getVal("zenith-timer-sound-enabled", "true") !== "false");
-				setSettingsTimerAutoDnd(getVal("zenith-timer-auto-dnd", "false") === "true");
-				setSettingsMusicModeEnabled(getVal("zenith-music-mode-enabled", "true") !== "false");
+				setSettingsTimerSoundEnabled(getVal("helium-timer-sound-enabled", "true") !== "false");
+				setSettingsTimerAutoDnd(getVal("helium-timer-auto-dnd", "false") === "true");
+				setSettingsMusicModeEnabled(getVal("helium-music-mode-enabled", "true") !== "false");
 				setRememberPanelEnabled(
-					(getVal("zenith-notch-remember-panel") ?? getVal("zenith-notch-click-to-open", "true")) !== "false"
+					(getVal("helium-notch-remember-panel") ?? getVal("helium-notch-click-to-open", "true")) !== "false"
 				);
-				setDefaultPanel(asNotchPanel(getVal("zenith-notch-default-panel")) ?? "calendar");
-				setShelfPersist(getVal("zenith-shelf-persist", "false") === "true");
-				setSettingsClipboardEnabled(getVal("zenith-clipboard-enabled", "true") !== "false");
-				setSettingsAutomationsEnabled(getVal("zenith-automations-enabled", "true") !== "false");
-				setSettingsPaletteEnabled(getVal("zenith-notch-palette-enabled", "true") !== "false");
-				setSettingsMusicCompactNotch(getVal("zenith-music-compact-notch", "true") !== "false");
-				setLastPanel(asNotchPanel(getVal("zenith-notch-last-panel")));
+				setDefaultPanel(asNotchPanel(getVal("helium-notch-default-panel")) ?? "calendar");
+				setShelfPersist(getVal("helium-shelf-persist", "false") === "true");
+				setSettingsClipboardEnabled(getVal("helium-clipboard-enabled", "true") !== "false");
+				setSettingsAutomationsEnabled(getVal("helium-automations-enabled", "true") !== "false");
+				setSettingsPaletteEnabled(getVal("helium-notch-palette-enabled", "true") !== "false");
+				setSettingsMusicCompactNotch(getVal("helium-music-compact-notch", "true") !== "false");
+				setLastPanel(asNotchPanel(getVal("helium-notch-last-panel")));
 				setAiChatConfig({
-					enabled: getVal("zenith-ai-chat-enabled", "true") !== "false",
+					enabled: getVal("helium-ai-chat-enabled", "true") !== "false",
 					defaultProvider: (() => {
-						const p = getVal("zenith-ai-chat-provider", "inherit");
+						const p = getVal("helium-ai-chat-provider", "inherit");
 						return p === "gemini" ||
 							p === "groq" ||
 							p === "openai" ||
@@ -1012,35 +1012,35 @@ function App() {
 							: "inherit";
 					})(),
 					sharedEngine:
-						getVal("zenith-translator-engine", "cloud") === "local" ? "local" : "cloud",
+						getVal("helium-translator-engine", "cloud") === "local" ? "local" : "cloud",
 					sharedProvider: (() => {
-						const p = getVal("zenith-translator-provider", "gemini");
+						const p = getVal("helium-translator-provider", "gemini");
 						return p === "groq" || p === "openai" || p === "custom" ? p : "gemini";
 					})()
 				});
 				const viz =
-					getVal("zenith-media-visualizer-enabled") ?? getVal("zenith-visualizer-enabled", "true");
+					getVal("helium-media-visualizer-enabled") ?? getVal("helium-visualizer-enabled", "true");
 				setSettingsVisualizerEnabled(viz !== "false");
-				setSettingsAlbumArtEnabled(getVal("zenith-media-album-art-enabled", "true") !== "false");
-				setSettingsAmbienceEnabled(getVal("zenith-media-ambience-enabled", "true") !== "false");
+				setSettingsAlbumArtEnabled(getVal("helium-media-album-art-enabled", "true") !== "false");
+				setSettingsAmbienceEnabled(getVal("helium-media-ambience-enabled", "true") !== "false");
 				setSettingsCompactGlowEnabled(
-					getVal("zenith-media-compact-glow-enabled", "true") !== "false"
+					getVal("helium-media-compact-glow-enabled", "true") !== "false"
 				);
-				setSettingsCornersEnabled(getVal("zenith-corners-enabled", "false") === "true");
-				setNotchFloating(getVal("zenith-notch-floating", "true") !== "false");
-				setMediaLayout(getVal("zenith-media-layout", "classic") === "compact" ? "compact" : "classic");
-				setTimeFormat24h(getVal("zenith-time-format-24h") === "true");
+				setSettingsCornersEnabled(getVal("helium-corners-enabled", "false") === "true");
+				setNotchFloating(getVal("helium-notch-floating", "true") !== "false");
+				setMediaLayout(getVal("helium-media-layout", "classic") === "compact" ? "compact" : "classic");
+				setTimeFormat24h(getVal("helium-time-format-24h") === "true");
 
-				const thresholdStr = getVal("zenith-low-battery-threshold", "20");
+				const thresholdStr = getVal("helium-low-battery-threshold", "20");
 				if (thresholdStr) setLowBatteryThreshold(parseInt(thresholdStr as string));
 
-				const nMode = getVal("zenith-notch-mode", "fixed");
+				const nMode = getVal("helium-notch-mode", "fixed");
 				if (nMode) {
 					const mapped = nMode === "auto-hide" ? "smart" : nMode;
 					setNotchMode(mapped);
 				}
 
-				const nWorkDelay = getVal("zenith-notch-work-delay", "0");
+				const nWorkDelay = getVal("helium-notch-work-delay", "0");
 				if (nWorkDelay) {
 					if (nWorkDelay.trim().toLowerCase() === "never") {
 						setNotchWorkDelay("never");
@@ -1052,11 +1052,11 @@ function App() {
 					}
 				}
 
-				const nPos = getVal("zenith-notch-position", "center");
+				const nPos = getVal("helium-notch-position", "center");
 				setNotchPosition(nPos === "left" || nPos === "right" ? nPos : "center");
 
 				if (windowLabel === "main") {
-					const firstRun = localStorage.getItem("zenith-first-run") === null;
+					const firstRun = localStorage.getItem("helium-first-run") === null;
 					if (firstRun) {
 						if (!import.meta.env.DEV) {
 							invoke<boolean>("get_autostart_enabled")
@@ -1067,13 +1067,13 @@ function App() {
 								})
 								.catch(() => {});
 						}
-						localStorage.setItem("zenith-first-run", "done");
+						localStorage.setItem("helium-first-run", "done");
 					}
-					const rawDockMode = getVal("zenith-dock-mode", "smart") as string;
+					const rawDockMode = getVal("helium-dock-mode", "smart") as string;
 					const dockMode = rawDockMode === "auto-hide" ? "smart" : rawDockMode;
 					setDockMode(dockMode);
-					setDockEnabled(getVal("zenith-dock-enabled", "false") === "true");
-					const storedVersion = localStorage.getItem("zenith-app-version");
+					setDockEnabled(getVal("helium-dock-enabled", "false") === "true");
+					const storedVersion = localStorage.getItem("helium-app-version");
 					let waitForSplash = firstRun || storedVersion === null;
 					if (!waitForSplash) {
 						try {
@@ -1087,10 +1087,10 @@ function App() {
 					setSystemSettingsReady(true);
 				}
 
-				const scaleVal = getVal("zenith-scale");
+				const scaleVal = getVal("helium-scale");
 				if (scaleVal !== null) setScale(parseFloat(scaleVal));
 
-				const widgetsVal = getVal("zenith-status-widgets");
+				const widgetsVal = getVal("helium-status-widgets");
 				if (widgetsVal) {
 					try {
 						const parsed = JSON.parse(widgetsVal);
@@ -1180,35 +1180,35 @@ function App() {
 	// Settings sync — consolidated dispatch for all settings events
 	useSettingsSync(
 		{
-			"zenith-weather-enabled": setSettingsWeatherEnabled,
-			"zenith-calendar-enabled": setSettingsCalendarEnabled,
-			"zenith-prayer-enabled": setSettingsPrayerEnabled,
-			"zenith-notifications-enabled": (v: unknown) => setNotificationsEnabled(v !== false && v !== "false"),
-			"zenith-notifications-silent": (v: unknown) => setNotificationsSilent(v === true || v === "true"),
-			"zenith-notifications-notch-enabled": (v: unknown) => setNotificationsNotchEnabled(v !== false && v !== "false"),
-			"zenith-timer-sound-enabled": setSettingsTimerSoundEnabled,
-			"zenith-timer-auto-dnd": (v: unknown) => setSettingsTimerAutoDnd(v === true || v === "true"),
-			"zenith-music-mode-enabled": setSettingsMusicModeEnabled,
-			"zenith-notch-remember-panel": setRememberPanelEnabled,
-			"zenith-notch-default-panel": (v: unknown) =>
+			"helium-weather-enabled": setSettingsWeatherEnabled,
+			"helium-calendar-enabled": setSettingsCalendarEnabled,
+			"helium-prayer-enabled": setSettingsPrayerEnabled,
+			"helium-notifications-enabled": (v: unknown) => setNotificationsEnabled(v !== false && v !== "false"),
+			"helium-notifications-silent": (v: unknown) => setNotificationsSilent(v === true || v === "true"),
+			"helium-notifications-notch-enabled": (v: unknown) => setNotificationsNotchEnabled(v !== false && v !== "false"),
+			"helium-timer-sound-enabled": setSettingsTimerSoundEnabled,
+			"helium-timer-auto-dnd": (v: unknown) => setSettingsTimerAutoDnd(v === true || v === "true"),
+			"helium-music-mode-enabled": setSettingsMusicModeEnabled,
+			"helium-notch-remember-panel": setRememberPanelEnabled,
+			"helium-notch-default-panel": (v: unknown) =>
 				setDefaultPanel(asNotchPanel(v) ?? "calendar"),
-			"zenith-shelf-persist": setShelfPersist,
-			"zenith-music-compact-notch": setSettingsMusicCompactNotch,
-			"zenith-notch-last-panel": (v: unknown) => setLastPanel(asNotchPanel(v)),
-			"zenith-media-visualizer-enabled": setSettingsVisualizerEnabled,
-			"zenith-visualizer-enabled": setSettingsVisualizerEnabled,
-			"zenith-media-album-art-enabled": setSettingsAlbumArtEnabled,
-			"zenith-media-ambience-enabled": setSettingsAmbienceEnabled,
-			"zenith-media-compact-glow-enabled": setSettingsCompactGlowEnabled,
-			"zenith-media-layout": setMediaLayout,
-			"zenith-corners-enabled": setSettingsCornersEnabled,
-			"zenith-notch-floating": setNotchFloating,
-			"zenith-scale": setScale,
-			"zenith-low-battery-threshold": setLowBatteryThreshold,
-			"zenith-dock-enabled": setDockEnabled,
-			"zenith-dock-mode": setDockMode,
-			"zenith-notch-mode": setNotchMode,
-			"zenith-notch-work-delay": (v: unknown) => {
+			"helium-shelf-persist": setShelfPersist,
+			"helium-music-compact-notch": setSettingsMusicCompactNotch,
+			"helium-notch-last-panel": (v: unknown) => setLastPanel(asNotchPanel(v)),
+			"helium-media-visualizer-enabled": setSettingsVisualizerEnabled,
+			"helium-visualizer-enabled": setSettingsVisualizerEnabled,
+			"helium-media-album-art-enabled": setSettingsAlbumArtEnabled,
+			"helium-media-ambience-enabled": setSettingsAmbienceEnabled,
+			"helium-media-compact-glow-enabled": setSettingsCompactGlowEnabled,
+			"helium-media-layout": setMediaLayout,
+			"helium-corners-enabled": setSettingsCornersEnabled,
+			"helium-notch-floating": setNotchFloating,
+			"helium-scale": setScale,
+			"helium-low-battery-threshold": setLowBatteryThreshold,
+			"helium-dock-enabled": setDockEnabled,
+			"helium-dock-mode": setDockMode,
+			"helium-notch-mode": setNotchMode,
+			"helium-notch-work-delay": (v: unknown) => {
 				if (typeof v === "string" && v.trim().toLowerCase() === "never") {
 					setNotchWorkDelay("never");
 					return;
@@ -1218,9 +1218,9 @@ function App() {
 					Number.isFinite(parsed) ? String(Math.min(10000, Math.max(0, Math.round(parsed)))) : "0"
 				);
 			},
-			"zenith-notch-position": (v: unknown) =>
+			"helium-notch-position": (v: unknown) =>
 				setNotchPosition(v === "left" || v === "right" ? v : "center"),
-			"zenith-status-widgets": (value) => {
+			"helium-status-widgets": (value) => {
 				try {
 					const parsed = JSON.parse(value);
 					if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
@@ -1228,47 +1228,47 @@ function App() {
 					}
 				} catch {}
 			},
-			"zenith-show-update-indicator": (value) => setShowUpdateIndicator(String(value) === "true"),
-			"zenith-time-format-24h": setTimeFormat24h,
-			"zenith-tasks-enabled": (v) => setTasksConfig((prev) => ({ ...prev, enabled: v !== false && v !== "false" })),
-			"zenith-tasks-default-tab": (v) =>
+			"helium-show-update-indicator": (value) => setShowUpdateIndicator(String(value) === "true"),
+			"helium-time-format-24h": setTimeFormat24h,
+			"helium-tasks-enabled": (v) => setTasksConfig((prev) => ({ ...prev, enabled: v !== false && v !== "false" })),
+			"helium-tasks-default-tab": (v) =>
 				setTasksConfig((prev) => ({
 					...prev,
 					defaultTab: v === "notes" || v === "remember" ? v : "tasks"
 				})),
-			"zenith-tasks-last-tab": (v) =>
+			"helium-tasks-last-tab": (v) =>
 				setTasksConfig((prev) => ({
 					...prev,
 					lastTab: v === "notes" ? "notes" : "tasks"
 				})),
-			"zenith-tasks-show-tasks": (v) => setTasksConfig((prev) => ({ ...prev, showTasksTab: v !== false && v !== "false" })),
-			"zenith-tasks-show-notes": (v) => setTasksConfig((prev) => ({ ...prev, showNotesTab: v !== false && v !== "false" })),
-			"zenith-tasks-show-completed": (v) => setTasksConfig((prev) => ({ ...prev, showCompleted: v !== false && v !== "false" })),
-			"zenith-tasks-show-task-notes": (v) => setTasksConfig((prev) => ({ ...prev, showTaskNotes: v !== false && v !== "false" })),
-			"zenith-tasks-show-source-badge": (v) => setTasksConfig((prev) => ({ ...prev, showSourceBadge: v !== false && v !== "false" })),
-			"zenith-tasks-show-quick-add": (v) => setTasksConfig((prev) => ({ ...prev, showQuickAdd: v !== false && v !== "false" })),
-			"zenith-tasks-density": (v) =>
+			"helium-tasks-show-tasks": (v) => setTasksConfig((prev) => ({ ...prev, showTasksTab: v !== false && v !== "false" })),
+			"helium-tasks-show-notes": (v) => setTasksConfig((prev) => ({ ...prev, showNotesTab: v !== false && v !== "false" })),
+			"helium-tasks-show-completed": (v) => setTasksConfig((prev) => ({ ...prev, showCompleted: v !== false && v !== "false" })),
+			"helium-tasks-show-task-notes": (v) => setTasksConfig((prev) => ({ ...prev, showTaskNotes: v !== false && v !== "false" })),
+			"helium-tasks-show-source-badge": (v) => setTasksConfig((prev) => ({ ...prev, showSourceBadge: v !== false && v !== "false" })),
+			"helium-tasks-show-quick-add": (v) => setTasksConfig((prev) => ({ ...prev, showQuickAdd: v !== false && v !== "false" })),
+			"helium-tasks-density": (v) =>
 				setTasksConfig((prev) => ({
 					...prev,
 					density: v === "compact" ? "compact" : "comfortable"
 				})),
-			"zenith-tasks-default-source": (v) =>
+			"helium-tasks-default-source": (v) =>
 				setTasksConfig((prev) => ({
 					...prev,
 					defaultSource: v === "local" || v === "google" || v === "notion" ? v : "auto"
 				})),
-			"zenith-tasks-auto-sync": (v) => setTasksConfig((prev) => ({ ...prev, autoSync: v !== false && v !== "false" })),
-			"zenith-tasks-sync-interval": (v) =>
+			"helium-tasks-auto-sync": (v) => setTasksConfig((prev) => ({ ...prev, autoSync: v !== false && v !== "false" })),
+			"helium-tasks-sync-interval": (v) =>
 				setTasksConfig((prev) => ({ ...prev, syncIntervalSec: Number(v) || 120 })),
-			"zenith-ai-chat-enabled": (v) =>
+			"helium-ai-chat-enabled": (v) =>
 				setAiChatConfig((prev) => ({ ...prev, enabled: v !== false && v !== "false" })),
-			"zenith-clipboard-enabled": (v) =>
+			"helium-clipboard-enabled": (v) =>
 				setSettingsClipboardEnabled(v !== false && v !== "false"),
-			"zenith-automations-enabled": (v) =>
+			"helium-automations-enabled": (v) =>
 				setSettingsAutomationsEnabled(v !== false && v !== "false"),
-			"zenith-notch-palette-enabled": (v) =>
+			"helium-notch-palette-enabled": (v) =>
 				setSettingsPaletteEnabled(v !== false && v !== "false"),
-			"zenith-ai-chat-provider": (v) =>
+			"helium-ai-chat-provider": (v) =>
 				setAiChatConfig((prev) => ({
 					...prev,
 					defaultProvider:
@@ -1276,12 +1276,12 @@ function App() {
 							? v
 							: "inherit"
 				})),
-			"zenith-translator-engine": (v) =>
+			"helium-translator-engine": (v) =>
 				setAiChatConfig((prev) => ({
 					...prev,
 					sharedEngine: v === "local" ? "local" : "cloud"
 				})),
-			"zenith-translator-provider": (v) =>
+			"helium-translator-provider": (v) =>
 				setAiChatConfig((prev) => ({
 					...prev,
 					sharedProvider:
@@ -1416,11 +1416,11 @@ function App() {
 
 	// Shelf: files and selected text stashed in the notch via drag-and-drop.
 	// Files are stored as plain paths (references, never copies). Session-scoped
-	// by default; the zenith-shelf-persist setting keeps items across restarts.
+	// by default; the helium-shelf-persist setting keeps items across restarts.
 	const [shelfItems, setShelfItems] = useState<ShelfItem[]>(() => {
-		if (localStorage.getItem("zenith-shelf-persist") !== "true") return [];
+		if (localStorage.getItem("helium-shelf-persist") !== "true") return [];
 		try {
-			const saved = localStorage.getItem("zenith-shelf-items");
+			const saved = localStorage.getItem("helium-shelf-items");
 			const parsed = saved ? JSON.parse(saved) : [];
 			if (!Array.isArray(parsed)) return [];
 			return parsed
@@ -1438,9 +1438,9 @@ function App() {
 	useEffect(() => {
 		try {
 			if (shelfPersist) {
-				localStorage.setItem("zenith-shelf-items", JSON.stringify(shelfItems));
+				localStorage.setItem("helium-shelf-items", JSON.stringify(shelfItems));
 			} else {
-				localStorage.removeItem("zenith-shelf-items");
+				localStorage.removeItem("helium-shelf-items");
 			}
 		} catch {
 			/* storage full or unavailable — shelf just won't persist */
@@ -2366,8 +2366,8 @@ function App() {
 	const rememberPanel = (panel: NotchPanel) => {
 		if (panel === lastPanel) return;
 		setLastPanel(panel);
-		localStorage.setItem("zenith-notch-last-panel", panel);
-		invoke("save_setting", { key: "zenith-notch-last-panel", value: panel }).catch(console.error);
+		localStorage.setItem("helium-notch-last-panel", panel);
+		invoke("save_setting", { key: "helium-notch-last-panel", value: panel }).catch(console.error);
 	};
 	rememberPanelRef.current = rememberPanel;
 
@@ -2456,8 +2456,8 @@ function App() {
 
 	const rememberTasksSubTab = useCallback((tab: TasksSubTab) => {
 		setTasksConfig((prev) => ({ ...prev, lastTab: tab }));
-		localStorage.setItem("zenith-tasks-last-tab", tab);
-		invoke("save_setting", { key: "zenith-tasks-last-tab", value: tab }).catch(() => {});
+		localStorage.setItem("helium-tasks-last-tab", tab);
+		invoke("save_setting", { key: "helium-tasks-last-tab", value: tab }).catch(() => {});
 	}, []);
 
 	// Reset notch panel mode when prayer setting is disabled
@@ -2679,7 +2679,7 @@ function App() {
 	}, [refreshBluetoothState]);
 
 	// Refresh Wi-Fi status while the command center is open so changes made
-	// outside Zenith (keyboard toggle, Windows quick settings) show up.
+	// outside Helium (keyboard toggle, Windows quick settings) show up.
 	useEffect(() => {
 		if (notchPanelMode !== "command-center") return;
 		void refreshWifiStatus();
@@ -2735,10 +2735,10 @@ function App() {
 			const info = event.payload;
 			if (!info) return;
 
-			// Ignore Zenith's internal sounds (e.g. Athan audio from webview)
+			// Ignore Helium's internal sounds (e.g. Athan audio from webview)
 			const titleLower = (info.title || "").toLowerCase();
 			const artistLower = (info.artist || "").toLowerCase();
-			if (titleLower.includes("zenith") || titleLower.includes("athan") || artistLower.includes("zenith")) {
+			if (titleLower.includes("helium") || titleLower.includes("zenith") || titleLower.includes("athan") || artistLower.includes("helium") || artistLower.includes("zenith")) {
 				return;
 			}
 
@@ -3050,8 +3050,8 @@ function App() {
 			e.stopPropagation();
 			const nextMode = dockMode === "fixed" ? "smart" : dockMode === "smart" ? "peek" : "fixed";
 			setDockMode(nextMode);
-			localStorage.setItem("zenith-dock-mode", nextMode);
-			invoke("save_setting", { key: "zenith-dock-mode", value: nextMode }).catch(console.error);
+			localStorage.setItem("helium-dock-mode", nextMode);
+			invoke("save_setting", { key: "helium-dock-mode", value: nextMode }).catch(console.error);
 			try {
 				await invoke("change_dock_mode", { mode: nextMode });
 			} catch (err) {
@@ -3073,8 +3073,8 @@ function App() {
 							? "peek"
 							: "fixed";
 			setNotchMode(nextMode);
-			localStorage.setItem("zenith-notch-mode", nextMode);
-			invoke("save_setting", { key: "zenith-notch-mode", value: nextMode }).catch(console.error);
+			localStorage.setItem("helium-notch-mode", nextMode);
+			invoke("save_setting", { key: "helium-notch-mode", value: nextMode }).catch(console.error);
 		},
 		[notchMode]
 	);
@@ -3633,6 +3633,7 @@ function App() {
 		notchPanelMode !== "converter" &&
 		notchPanelMode !== "screen-recorder" &&
 		notchPanelMode !== "meeting-ai" &&
+		notchPanelMode !== "palette" &&
 		!(isMusicMode && !isCalendarMode);
 
 	const isIntegratedNav = showNotchNav && notchNavPosition === "integrated";
@@ -3696,10 +3697,11 @@ function App() {
 		notchPanelMode === "clipboard" ||
 		notchPanelMode === "shelf" ||
 		notchPanelMode === "translator" ||
+		notchPanelMode === "palette" ||
 		(showAthanBanner && isOpen)
-			? 26
+			? 18
 			: notchPanelMode === "converter" || notchPanelMode === "voice" || showNotificationBanner
-				? 22
+				? 16
 				: 18;
 	targetBoxRef.current = {
 		width: pillTargetWidth,
@@ -3951,7 +3953,7 @@ function App() {
 				>
 				<motion.div
 					ref={notchRef}
-					className={`zenith-notch ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isDragHovering ? "drag-hover" : ""} ${showFixedWings ? "is-topbar-merged" : ""} ${holdRightAnchor ? "is-right-cc" : ""} ${isOpen ? "is-open" : ""} ${showNotchNav && notchNavPosition === "integrated" ? "has-integrated-nav" : ""} ${notchPanelMode === "translator" && notchTranslation ? "is-translator" : ""} ${notchPanelMode === "converter" && notchConverterToast ? `is-converter is-converter-${notchConverterToast.status}` : ""} ${showNotificationBanner ? "is-notification-banner" : ""}`}
+					className={`helium-notch ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isDragHovering ? "drag-hover" : ""} ${showFixedWings ? "is-topbar-merged" : ""} ${holdRightAnchor ? "is-right-cc" : ""} ${isOpen ? "is-open" : ""} ${showNotchNav && notchNavPosition === "integrated" ? "has-integrated-nav" : ""} ${notchPanelMode === "translator" && notchTranslation ? "is-translator" : ""} ${notchPanelMode === "converter" && notchConverterToast ? `is-converter is-converter-${notchConverterToast.status}` : ""} ${showNotificationBanner ? "is-notification-banner" : ""}`}
 					onMouseEnter={() => {
 						if (!notchEnabled || (notchMode === "work" && isHidden)) return;
 						setIsNotchHovered(true);
@@ -4049,7 +4051,7 @@ function App() {
 					<AnimatePresence mode="wait">
 						{isExpanded && (
 							<motion.div
-								key="zenith-content"
+								key="helium-content"
 								initial={{ opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}
@@ -4205,9 +4207,9 @@ function App() {
 													onAnimateNext={animateNext}
 													onLayoutChange={(layout) => {
 														setMediaLayout(layout);
-														localStorage.setItem("zenith-media-layout", layout);
+														localStorage.setItem("helium-media-layout", layout);
 														invoke("save_setting", {
-															key: "zenith-media-layout",
+															key: "helium-media-layout",
 															value: layout
 														}).catch(console.error);
 														window.dispatchEvent(
@@ -4227,9 +4229,9 @@ function App() {
 															onClick={(e) => {
 																e.stopPropagation();
 																setMediaLayout("compact");
-																localStorage.setItem("zenith-media-layout", "compact");
+																localStorage.setItem("helium-media-layout", "compact");
 																invoke("save_setting", {
-																	key: "zenith-media-layout",
+																	key: "helium-media-layout",
 																	value: "compact"
 																}).catch(console.error);
 																window.dispatchEvent(
@@ -5105,7 +5107,7 @@ function App() {
 										!showAthanBanner && (
 											<motion.div
 												key="palette-view"
-												style={{ width: "100%", height: "100%" }}
+												style={{ width: "100%", flex: 1, minHeight: 0, overflow: "hidden" }}
 												initial={{ opacity: 0, y: -4 }}
 												animate={{ opacity: 1, y: 0 }}
 												exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}

@@ -2005,6 +2005,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "helium"
+version = "1.8.2"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "image",
+ "reqwest",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tauri-plugin-drag",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "tokio",
+ "webview2-com",
+ "windows 0.61.3",
+ "windows-collections",
+ "windows-core 0.61.2",
+ "wmi",
+ "zip",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7339,35 +7368,6 @@ dependencies = [
  "serde",
  "winnow 0.7.15",
  "zvariant",
-]
-
-[[package]]
-name = "zenith"
-version = "1.8.2"
-dependencies = [
- "base64 0.22.1",
- "futures-util",
- "image",
- "reqwest",
- "rustfft",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tauri-plugin-drag",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
- "tokio",
- "webview2-com",
- "windows 0.61.3",
- "windows-collections",
- "windows-core 0.61.2",
- "wmi",
- "zip",
 ]
 
 [[package]]

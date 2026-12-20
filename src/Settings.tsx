@@ -4,7 +4,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard, SlidersHorizontal, Video, Moon, Music, Bell, Clipboard } from "lucide-react";
-import { ZenithAiIcon } from "./icons/ZenithAiIcon";
+import { HeliumAiIcon } from "./icons/HeliumAiIcon";
 import { useSettings, GeneralTab } from "./settings/index";
 import type { SettingsTab } from "./settings/index";
 import { searchSettingsIndex } from "./settings/settingsSearchIndex";
@@ -51,7 +51,7 @@ const SIDEBAR_ENTRIES: SidebarEntry[] = [
 	{ kind: "notch-group", icon: PanelTop },
 	{ kind: "tab", id: "dock", labelKey: "dock", icon: PanelBottom },
 	{ kind: "tab", id: "tasks", labelKey: "tasks", icon: CheckSquare },
-	{ kind: "tab", id: "ai", labelKey: "ai", icon: ZenithAiIcon },
+	{ kind: "tab", id: "ai", labelKey: "ai", icon: HeliumAiIcon },
 	{ kind: "tab", id: "automations", labelKey: "automations", icon: Workflow },
 	{ kind: "tab", id: "overlays", labelKey: "overlays", icon: PanelRight },
 	{ kind: "mouse-group", icon: MousePointer },
@@ -598,13 +598,13 @@ function SettingsApp() {
 							handleThresholdChange={settings.handleThresholdChange}
 							openSettingsHotkey={settings.translatorHotkeyToggle}
 							onOpenSettingsHotkeyChange={(combo) =>
-								settings.handleTranslatorHotkeyChange("zenith-translator-hotkey-toggle", combo)
+								settings.handleTranslatorHotkeyChange("helium-translator-hotkey-toggle", combo)
 							}
 							appRulesJson={settings.appRulesJson}
 							onAppRulesChange={settings.handleAppRulesChange}
-							restartZenith={settings.restartZenith}
+							restartHelium={settings.restartHelium}
 							resetToDefaults={settings.resetToDefaults}
-							quitZenith={settings.quitZenith}
+							quitHelium={settings.quitHelium}
 						/>
 					)}
 					{activeTab === "appearance" && (

@@ -78,19 +78,19 @@ export function ScreenRecorderPanel({
 	const [sources, setSources] = useState<ScreenRecordSources | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [mode, setMode] = useState<"monitor" | "window">(() =>
-		localStorage.getItem("zenith-screen-rec-mode") === "window" ? "window" : "monitor"
+		localStorage.getItem("helium-screen-rec-mode") === "window" ? "window" : "monitor"
 	);
 	const [selectedMonitor, setSelectedMonitor] = useState<number>(0);
 	const [selectedWindow, setSelectedWindow] = useState<string>("");
 	const [selectedWindowHwnd, setSelectedWindowHwnd] = useState<number | null>(null);
 	const [fps, setFps] = useState<number>(() =>
-		localStorage.getItem("zenith-screen-rec-fps") === "30" ? 30 : 60
+		localStorage.getItem("helium-screen-rec-fps") === "30" ? 30 : 60
 	);
 	const [includeSystemAudio, setIncludeSystemAudio] = useState(
-		() => localStorage.getItem("zenith-screen-rec-system-audio") !== "false"
+		() => localStorage.getItem("helium-screen-rec-system-audio") !== "false"
 	);
 	const [includeMic, setIncludeMic] = useState(
-		() => localStorage.getItem("zenith-screen-rec-mic") === "true"
+		() => localStorage.getItem("helium-screen-rec-mic") === "true"
 	);
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const [previewError, setPreviewError] = useState<string | null>(null);

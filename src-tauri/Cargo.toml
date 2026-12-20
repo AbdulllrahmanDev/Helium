@@ -1,5 +1,5 @@
 [package]
-name = "zenith"
+name = "helium"
 version = "1.8.2"
 description = ""
 authors = ["AbdulllrahmanDev"]
@@ -12,7 +12,7 @@ license = "GPL-3.0-only"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "zenith_lib"
+name = "helium_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

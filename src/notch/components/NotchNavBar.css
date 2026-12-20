@@ -11,13 +11,13 @@
 	justify-content: center;
 	gap: 14px;
 	z-index: 6;
-	border-bottom: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.08));
+	border-bottom: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
 	pointer-events: auto;
 }
 
 .notch-nav-rail {
-	background: var(--zenith-bg, rgba(10, 10, 12, 0.88));
-	border: 1px solid var(--zenith-border, rgba(255, 255, 255, 0.1));
+	background: var(--helium-bg, rgba(10, 10, 12, 0.88));
+	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
 	backdrop-filter: blur(18px);
 	-webkit-backdrop-filter: blur(18px);
 	border-radius: 14px;
@@ -53,7 +53,7 @@
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
-	color: var(--zenith-text, #ffffff);
+	color: var(--helium-text, #ffffff);
 	opacity: 0.42;
 	cursor: pointer;
 	display: inline-flex;
@@ -98,7 +98,7 @@
 .notch-nav-btn.active::after {
 	content: "";
 	position: absolute;
-	background: var(--zenith-text, #ffffff);
+	background: var(--helium-text, #ffffff);
 	border-radius: 2px;
 }
 
@@ -140,15 +140,15 @@
 }
 
 /* Offset all expanded Notch panels cleanly below the 36px clock row + 30px integrated nav bar */
-.zenith-notch.has-integrated-nav .qp,
-.zenith-notch.has-integrated-nav .calendar-timer-content,
-.zenith-notch.has-integrated-nav .command-center-content-minimal,
-.zenith-notch.has-integrated-nav .prayer-content-wrapper,
-.zenith-notch.has-integrated-nav .tasks-notch-wrapper,
-.zenith-notch.has-integrated-nav .ai-chat-notch-wrapper,
-.zenith-notch.has-integrated-nav .auto-notch-wrapper,
-.zenith-notch.has-integrated-nav .shelf-content,
-.zenith-notch.has-integrated-nav .clipboard-panel-wrapper {
+.helium-notch.has-integrated-nav .qp,
+.helium-notch.has-integrated-nav .calendar-timer-content,
+.helium-notch.has-integrated-nav .command-center-content-minimal,
+.helium-notch.has-integrated-nav .prayer-content-wrapper,
+.helium-notch.has-integrated-nav .tasks-notch-wrapper,
+.helium-notch.has-integrated-nav .ai-chat-notch-wrapper,
+.helium-notch.has-integrated-nav .auto-notch-wrapper,
+.helium-notch.has-integrated-nav .shelf-content,
+.helium-notch.has-integrated-nav .clipboard-panel-wrapper {
 	position: absolute;
 	top: 66px;
 	left: 0;
