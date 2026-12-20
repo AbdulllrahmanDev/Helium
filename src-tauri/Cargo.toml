@@ -1,6 +1,6 @@
 [package]
 name = "helium"
-version = "1.8.2"
+version = "1.8.4"
 description = ""
 authors = ["AbdulllrahmanDev"]
 edition = "2021"

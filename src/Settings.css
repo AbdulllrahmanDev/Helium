@@ -4157,6 +4157,353 @@ input:checked + .slider:before {
 	max-height: 480px;
 }
 
+/* ── Light Mode Overrides for Radial / Mouse Settings (`zn-*`) ── */
+.light-mode .zn-mouse-header-card {
+	background: rgba(255, 255, 255, 0.72);
+	border-color: rgba(0, 0, 0, 0.1);
+	box-shadow:
+		0 4px 16px rgba(15, 23, 42, 0.06),
+		inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.light-mode .zn-mouse-logo-badge {
+	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.1);
+	color: #1c1c1e;
+	box-shadow: none;
+}
+
+.light-mode .zn-mouse-logo-badge:hover {
+	background: rgba(0, 0, 0, 0.09);
+	border-color: rgba(0, 0, 0, 0.16);
+}
+
+.light-mode .zn-mouse-header-title {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-mouse-trigger-pill {
+	background: rgba(0, 0, 0, 0.06);
+	border-color: rgba(0, 0, 0, 0.1);
+	color: rgba(28, 28, 30, 0.82);
+}
+
+.light-mode .zn-mouse-header-sub {
+	color: rgba(28, 28, 30, 0.62);
+}
+
+.light-mode .zn-mouse-subnav {
+	background: rgba(0, 0, 0, 0.045);
+	border-color: rgba(0, 0, 0, 0.09);
+}
+
+.light-mode .zn-mouse-subnav-btn {
+	color: rgba(28, 28, 30, 0.65);
+}
+
+.light-mode .zn-mouse-subnav-btn:hover {
+	color: #1c1c1e;
+	background: rgba(0, 0, 0, 0.05);
+}
+
+.light-mode .zn-mouse-subnav-btn.active {
+	background: #ffffff;
+	color: #1c1c1e;
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09);
+}
+
+.light-mode .zn-ws-manager-top,
+.light-mode .zn-appearance-split {
+	border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+.light-mode .zn-ws-pill-btn {
+	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.1);
+	color: rgba(28, 28, 30, 0.8);
+}
+
+.light-mode .zn-ws-pill-btn:hover {
+	background: rgba(0, 0, 0, 0.09);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-ws-pill-btn.active {
+	background: #1c1c1e;
+	border-color: #1c1c1e;
+	color: #ffffff;
+}
+
+.light-mode .zn-ws-pill-add {
+	border-color: rgba(0, 0, 0, 0.24);
+	color: rgba(28, 28, 30, 0.72);
+}
+
+.light-mode .zn-ws-pill-add:hover {
+	border-color: rgba(0, 0, 0, 0.45);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-icon-action-btn {
+	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.1);
+	color: rgba(28, 28, 30, 0.75);
+}
+
+.light-mode .zn-icon-action-btn:hover:not(:disabled) {
+	background: rgba(0, 0, 0, 0.1);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-submenu-breadcrumb {
+	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.1);
+}
+
+.light-mode .zn-submenu-back-btn {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-submenu-title {
+	color: rgba(28, 28, 30, 0.7);
+}
+
+.light-mode .zn-slice-list,
+.light-mode .zn-ws-icons-grid,
+.light-mode .zn-installed-apps-grid,
+.light-mode .zn-system-presets-grid {
+	scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+
+.light-mode .zn-slice-list::-webkit-scrollbar-thumb,
+.light-mode .zn-ws-icons-grid::-webkit-scrollbar-thumb,
+.light-mode .zn-installed-apps-grid::-webkit-scrollbar-thumb,
+.light-mode .zn-system-presets-grid::-webkit-scrollbar-thumb {
+	background: rgba(0, 0, 0, 0.2);
+}
+
+.light-mode .zn-slice-list::-webkit-scrollbar-thumb:hover,
+.light-mode .zn-ws-icons-grid::-webkit-scrollbar-thumb:hover,
+.light-mode .zn-installed-apps-grid::-webkit-scrollbar-thumb:hover,
+.light-mode .zn-system-presets-grid::-webkit-scrollbar-thumb:hover {
+	background: rgba(0, 0, 0, 0.36);
+}
+
+.light-mode .zn-slice-empty {
+	color: rgba(28, 28, 30, 0.55);
+	border-color: rgba(0, 0, 0, 0.16);
+}
+
+.light-mode .zn-slice-row {
+	background: rgba(255, 255, 255, 0.65);
+	border-color: rgba(0, 0, 0, 0.09);
+}
+
+.light-mode .zn-slice-row:hover {
+	background: rgba(255, 255, 255, 0.92);
+}
+
+.light-mode .zn-slice-index {
+	color: rgba(28, 28, 30, 0.48);
+}
+
+.light-mode .zn-slice-name {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-slice-target {
+	color: rgba(28, 28, 30, 0.56);
+}
+
+.light-mode .zn-slice-open-folder-btn {
+	background: rgba(0, 0, 0, 0.08);
+	border-color: rgba(0, 0, 0, 0.14);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-quick-add-btn {
+	background: rgba(0, 0, 0, 0.055);
+	border-color: rgba(0, 0, 0, 0.11);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-quick-add-btn:hover {
+	background: rgba(0, 0, 0, 0.1);
+	color: #000000;
+}
+
+.light-mode .zn-quick-add-btn.primary {
+	background: #1c1c1e;
+	border-color: #1c1c1e;
+	color: #ffffff;
+}
+
+.light-mode .zn-add-drawer {
+	background: rgba(255, 255, 255, 0.78);
+	border-color: rgba(0, 0, 0, 0.1);
+	box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+}
+
+.light-mode .zn-ws-icon-modal {
+	background: rgba(250, 250, 252, 0.98);
+	border-color: rgba(0, 0, 0, 0.12);
+	box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+}
+
+.light-mode .zn-ws-icon-modal-header {
+	border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+.light-mode .zn-ws-icon-modal-title,
+.light-mode .zn-ws-custom-img-title,
+.light-mode .zn-app-chip-title,
+.light-mode .zn-folder-action-title,
+.light-mode .zn-quick-url-title,
+.light-mode .zn-submenu-intro-title,
+.light-mode .zn-drawer-preview-label {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-ws-custom-img-desc,
+.light-mode .zn-app-chip-path,
+.light-mode .zn-folder-action-desc,
+.light-mode .zn-picker-subtitle,
+.light-mode .zn-quick-url-domain,
+.light-mode .zn-submenu-intro-desc,
+.light-mode .zn-drawer-preview-target,
+.light-mode .zn-field-label,
+.light-mode .zn-control-val {
+	color: rgba(28, 28, 30, 0.6);
+}
+
+.light-mode .zn-ws-custom-img-row,
+.light-mode .zn-submenu-intro-card,
+.light-mode .zn-drawer-config-panel,
+.light-mode .zn-drawer-preview-box {
+	background: rgba(0, 0, 0, 0.035);
+	border-color: rgba(0, 0, 0, 0.08);
+}
+
+.light-mode .zn-ws-icon-btn,
+.light-mode .zn-installed-app-chip,
+.light-mode .zn-folder-action-card,
+.light-mode .zn-quick-folder-chip,
+.light-mode .zn-quick-url-chip,
+.light-mode .zn-system-preset-chip {
+	background: rgba(0, 0, 0, 0.04);
+	border-color: rgba(0, 0, 0, 0.09);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-ws-icon-btn:hover,
+.light-mode .zn-installed-app-chip:hover,
+.light-mode .zn-folder-action-card:hover,
+.light-mode .zn-quick-folder-chip:hover,
+.light-mode .zn-quick-url-chip:hover,
+.light-mode .zn-system-preset-chip:hover {
+	background: rgba(0, 0, 0, 0.08);
+	border-color: rgba(0, 0, 0, 0.16);
+}
+
+.light-mode .zn-ws-icon-btn.selected,
+.light-mode .zn-installed-app-chip.selected,
+.light-mode .zn-quick-folder-chip.selected,
+.light-mode .zn-quick-url-chip.selected,
+.light-mode .zn-system-preset-chip.selected {
+	background: rgba(0, 0, 0, 0.11);
+	border-color: #1c1c1e;
+	color: #000000;
+}
+
+.light-mode .zn-add-drawer-tabs {
+	background: rgba(0, 0, 0, 0.05);
+	border-color: rgba(0, 0, 0, 0.08);
+}
+
+.light-mode .zn-add-kind-btn {
+	color: rgba(28, 28, 30, 0.68);
+}
+
+.light-mode .zn-add-kind-btn:hover {
+	background: rgba(0, 0, 0, 0.06);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-add-kind-btn.active {
+	background: #1c1c1e;
+	color: #ffffff;
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+.light-mode .zn-app-search-box,
+.light-mode .zn-input-styled,
+.light-mode .zn-select-styled {
+	background: rgba(0, 0, 0, 0.045);
+	border-color: rgba(0, 0, 0, 0.12);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-app-search-box input {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-app-search-box input::placeholder {
+	color: rgba(28, 28, 30, 0.45);
+}
+
+.light-mode .zn-select-styled option {
+	background: #ffffff;
+	color: #1c1c1e;
+}
+
+.light-mode .zn-drawer-badge,
+.light-mode .zn-app-search-count,
+.light-mode .zn-custom-icon-pick-btn,
+.light-mode .zn-drawer-cancel-btn,
+.light-mode .zn-color-custom-picker {
+	background: rgba(0, 0, 0, 0.06);
+	border-color: rgba(0, 0, 0, 0.12);
+	color: #1c1c1e;
+}
+
+.light-mode .zn-mouse-save-btn {
+	background: #1c1c1e;
+	border-color: #1c1c1e;
+	color: #ffffff;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+}
+
+.light-mode .zn-control-block-header {
+	color: #1c1c1e;
+}
+
+.light-mode .zn-color-swatch {
+	border-color: rgba(0, 0, 0, 0.2);
+}
+
+.light-mode .zn-color-swatch.active {
+	border-color: #1c1c1e;
+	box-shadow:
+		0 0 0 2px #ffffff,
+		0 0 0 3.5px #1c1c1e;
+}
+
+.light-mode .zn-folder-action-icon.folder,
+.light-mode .zn-folder-action-icon.file,
+.light-mode .zn-submenu-intro-icon {
+	color: #1c1c1e;
+	background: rgba(0, 0, 0, 0.06);
+	border-color: rgba(0, 0, 0, 0.1);
+}
+
+.light-mode .zn-quick-folder-icon,
+.light-mode .zn-quick-url-icon,
+.light-mode .zn-system-preset-icon {
+	color: #1c1c1e;
+	background: transparent;
+	border: none;
+}
+
 /* ── Translator Tab (Helium-themed, zero hardcoded blue) ── */
 .translator-tab {
 	font-family: "Segoe UI", "Tahoma", system-ui, sans-serif;
