@@ -1025,8 +1025,8 @@ fn handle_client(
         return;
     }
 
-    if method == "GET" && (sub_path == "/list" || sub_path.starts_with("/list?")) {
-        let client_ver = sub_path
+    if method == "GET" && sub_path == "/list" {
+        let client_ver = raw_target
             .split_once('?')
             .and_then(|(_, q)| {
                 q.split('&').find_map(|pair| {
