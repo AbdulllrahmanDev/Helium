@@ -51,6 +51,7 @@ import {
 import { useWindowsNotifications } from "./notch/hooks/useWindowsNotifications";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
+import { buildShelfDragCardPng } from "./utils/shelfDragCard";
 import type { WidgetConfig } from "./components/StatusWidgetConfig";
 import { EdgeSurface } from "./components/EdgeSurface";
 import { WifiPanel } from "./components/WifiPanel";
@@ -1567,12 +1568,28 @@ function App() {
 	shelfShareViewRef.current = shelfShareView;
 	const shelfDragPrevShareViewRef = useRef<"qr" | "files">("qr");
 
-	// Picking a file back up is a drag-out gesture: press, move past a small
-	// threshold, and the OS takes over the drag. A press without movement is a
-	// plain click that opens the file (or copies text items).
-	const shelfPointerRef = useRef<{ id: string; x: number; y: number; dragging: boolean } | null>(
-		null
-	);
+	// Picking a tile up supports clean horizontal reordering inside the shelf
+	// and dragging a file tile outside the notch to copy it onto the desktop/apps.
+	const [shelfDraggingId, setShelfDraggingId] = useState<string | null>(null);
+	const [shelfCopiedOutId, setShelfCopiedOutId] = useState<string | null>(null);
+	const shelfCopyFadeTimerRef = useRef<number | null>(null);
+	useEffect(() => {
+		return () => {
+			if (shelfCopyFadeTimerRef.current !== null) {
+				window.clearTimeout(shelfCopyFadeTimerRef.current);
+			}
+		};
+	}, []);
+	const shelfPointerRef = useRef<{
+		id: string;
+		startX: number;
+		startY: number;
+		notchRect: DOMRect | null;
+		slots: Array<{ left: number; right: number }>;
+		currentIndex: number;
+		mode: "pending" | "reorder" | "native";
+		moved: boolean;
+	} | null>(null);
 	// Timestamp of the last drop onto the notch. A drop recorded during our
 	// own drag-out means the item came back to the notch (pointer still over
 	// it), which decides whether the drag cleanup clears the hover flags.
@@ -1582,45 +1599,134 @@ function App() {
 	const shelfSelfDragRef = useRef(false);
 	const handleShelfPointerDown = (e: React.PointerEvent<HTMLDivElement>, item: ShelfItem) => {
 		if (e.button !== 0) return;
-		// Text items have no native drag-out; a click copies them.
-		if (item.type !== "file" || !item.path) return;
-		// The remove button must keep receiving its own click; capturing the
-		// pointer on the tile would retarget it.
-		if ((e.target as HTMLElement).closest(".shelf-tile-remove")) return;
+		if ((e.target as HTMLElement).closest(".shelf-tile-remove, .shelf-tile-reveal")) return;
 		e.stopPropagation();
+		const notchRect = notchRef.current?.getBoundingClientRect() ?? null;
+		const slots: Array<{ left: number; right: number }> = [];
+		const grid = shelfGridRef.current;
+		if (grid) {
+			const itemsNow = shelfItemsRef.current;
+			for (let i = 0; i < itemsNow.length; i++) {
+				const tileEl = grid.querySelector<HTMLElement>(`[data-shelf-id="${itemsNow[i].id}"]`);
+				if (tileEl) {
+					const r = tileEl.getBoundingClientRect();
+					slots.push({ left: r.left, right: r.right });
+				}
+			}
+		}
+		const currentIndex = Math.max(0, shelfItemsRef.current.findIndex((i) => i.id === item.id));
 		e.currentTarget.setPointerCapture(e.pointerId);
-		shelfPointerRef.current = { id: item.id, x: e.clientX, y: e.clientY, dragging: false };
+		shelfPointerRef.current = {
+			id: item.id,
+			startX: e.clientX,
+			startY: e.clientY,
+			notchRect,
+			slots,
+			currentIndex,
+			mode: "pending",
+			moved: false
+		};
 	};
 	const handleShelfPointerMove = (e: React.PointerEvent<HTMLDivElement>, item: ShelfItem) => {
 		const st = shelfPointerRef.current;
-		if (!st || st.id !== item.id || st.dragging) return;
-		if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
-		if (!item.path) return;
-		const path = item.path;
-		const icon = shelfThumbs[path]?.thumb ?? shelfDragIcon;
-		if (!icon) return;
-		st.dragging = true;
-		// Picking an item up is a deliberate act; don't let the post-drop
-		// auto-close fire mid-drag.
-		clearShelfCollapse();
-		shelfSelfDragRef.current = true;
-		const dragStartedAt = Date.now();
-		startDrag({ item: [path], icon })
-			.catch((err) => console.error("[shelf] drag out failed:", path, err))
-			.finally(() => {
-				shelfSelfDragRef.current = false;
-				// A drop recorded during this drag means it landed back on the
-				// notch, so the pointer is still over it. Otherwise the native
-				// drag owned the pointer and the webview never saw it leave —
-				// release the hover state (flags AND the resting mode) or the
-				// shelf panel stays expanded. The command also makes the
-				// backend re-evaluate its edge-hover state immediately.
-				const droppedOnSelf = shelfSelfDropAtRef.current >= dragStartedAt;
-				if (!droppedOnSelf) {
-					releaseNotchHover();
-					invoke("set_notch_hovered", { hovered: false }).catch(() => {});
+		if (!st || st.id !== item.id || st.mode === "native") return;
+
+		if (st.mode === "pending") {
+			if (Math.hypot(e.clientX - st.startX, e.clientY - st.startY) < 6) return;
+			st.mode = "reorder";
+			st.moved = true;
+			clearShelfCollapse();
+			setShelfDraggingId(item.id);
+		}
+
+		// Dragging a file tile outside the notch bounds hands off immediately to OS copy-drag.
+		if (item.type === "file" && item.path) {
+			const nr = st.notchRect;
+			if (
+				nr &&
+				(e.clientY > nr.bottom + 16 ||
+					e.clientY < nr.top - 16 ||
+					e.clientX < nr.left - 16 ||
+					e.clientX > nr.right + 16)
+			) {
+				const path = item.path;
+				st.mode = "native";
+				setShelfDraggingId(null);
+				try {
+					e.currentTarget.releasePointerCapture(e.pointerId);
+				} catch {}
+				shelfSelfDragRef.current = true;
+				const dragStartedAt = Date.now();
+				const isDark =
+					!document.documentElement.classList.contains("light-mode") &&
+					!document.body.classList.contains("light-mode");
+				void buildShelfDragCardPng({
+					name: item.name,
+					thumb: shelfThumbs[path]?.thumb ?? null,
+					isDark
+				})
+					.then((cardPng) => cardPng ?? shelfThumbs[path]?.thumb ?? shelfDragIcon)
+					.then((icon) => {
+						if (!icon) return;
+						return startDrag({ item: [path], icon, mode: "copy" });
+					})
+					.catch((err) => console.error("[shelf] drag out failed:", path, err))
+					.finally(() => {
+						shelfSelfDragRef.current = false;
+						const droppedOnSelf = shelfSelfDropAtRef.current >= dragStartedAt;
+						if (!droppedOnSelf) {
+							setShelfCopiedOutId(item.id);
+							if (shelfCopyFadeTimerRef.current !== null) {
+								window.clearTimeout(shelfCopyFadeTimerRef.current);
+							}
+							shelfCopyFadeTimerRef.current = window.setTimeout(() => {
+								setShelfCopiedOutId((prev) => (prev === item.id ? null : prev));
+								shelfCopyFadeTimerRef.current = null;
+							}, 650);
+							releaseNotchHover();
+							invoke("set_notch_hovered", { hovered: false }).catch(() => {});
+						}
+					});
+				return;
+			}
+		}
+
+		// Lightweight oscillation-free horizontal reorder using static slot rects.
+		if (st.slots.length > 1) {
+			let targetIndex = st.currentIndex;
+			for (let i = 0; i < st.slots.length; i++) {
+				const slot = st.slots[i];
+				if (e.clientX >= slot.left && e.clientX <= slot.right) {
+					targetIndex = i;
+					break;
 				}
-			});
+			}
+			if (targetIndex !== st.currentIndex && targetIndex >= 0 && targetIndex < st.slots.length) {
+				const fromIdx = st.currentIndex;
+				const toIdx = targetIndex;
+				st.currentIndex = toIdx;
+				setShelfItems((prev) => {
+					if (fromIdx < 0 || fromIdx >= prev.length || toIdx < 0 || toIdx >= prev.length) {
+						return prev;
+					}
+					const next = [...prev];
+					const [movedItem] = next.splice(fromIdx, 1);
+					next.splice(toIdx, 0, movedItem);
+					return next;
+				});
+			}
+		}
+	};
+	const handleShelfPointerUp = (e: React.PointerEvent<HTMLDivElement>, item: ShelfItem) => {
+		const st = shelfPointerRef.current;
+		if (!st || st.id !== item.id) return;
+		try {
+			e.currentTarget.releasePointerCapture(e.pointerId);
+		} catch {}
+		if (st.mode === "reorder") {
+			st.mode = "pending";
+			setShelfDraggingId(null);
+		}
 	};
 	const handleShelfTileClick = (e: React.MouseEvent<HTMLDivElement>, item: ShelfItem) => {
 		e.stopPropagation();
@@ -1628,7 +1734,7 @@ function App() {
 		shelfPointerRef.current = null;
 		// Only this tile's own drag suppresses the click; a stale flag from a
 		// previous tile's drag-out must not swallow it.
-		if (st && st.id === item.id && st.dragging) return;
+		if (st && st.id === item.id && st.moved) return;
 		openShelfItem(item);
 	};
 
@@ -5228,7 +5334,10 @@ function App() {
 											shelfNewIdsRef={shelfNewIdsRef}
 											handleShelfPointerDown={handleShelfPointerDown}
 											handleShelfPointerMove={handleShelfPointerMove}
+											handleShelfPointerUp={handleShelfPointerUp}
 											handleShelfTileClick={handleShelfTileClick}
+											shelfDraggingId={shelfDraggingId}
+											shelfCopiedOutId={shelfCopiedOutId}
 											removeShelfItem={removeShelfItem}
 										/>
 									)}

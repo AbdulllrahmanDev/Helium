@@ -2103,6 +2103,27 @@ img {
 	opacity: 1;
 }
 
+.shelf-tile.is-dragging {
+	opacity: 0.72;
+	transform: scale(1.03);
+	cursor: grabbing;
+}
+
+@keyframes shelfCopyFade {
+	0% {
+		opacity: 0.28;
+		transform: scale(0.92);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.shelf-tile.is-copied-out {
+	animation: shelfCopyFade 620ms ease-out;
+}
+
 .shelf-tile-received-badge {
 	position: absolute;
 	top: 4px;

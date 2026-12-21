@@ -46,7 +46,10 @@ export interface NotchShelfPanelProps {
 	shelfNewIdsRef: MutableRefObject<Set<string>>;
 	handleShelfPointerDown: (e: ReactPointerEvent<HTMLDivElement>, item: ShelfItem) => void;
 	handleShelfPointerMove: (e: ReactPointerEvent<HTMLDivElement>, item: ShelfItem) => void;
+	handleShelfPointerUp: (e: ReactPointerEvent<HTMLDivElement>, item: ShelfItem) => void;
 	handleShelfTileClick: (e: ReactPointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>, item: ShelfItem) => void;
+	shelfDraggingId: string | null;
+	shelfCopiedOutId: string | null;
 	removeShelfItem: (id: string) => void;
 }
 
@@ -84,7 +87,10 @@ export function NotchShelfPanel({
 	shelfNewIdsRef,
 	handleShelfPointerDown,
 	handleShelfPointerMove,
+	handleShelfPointerUp,
 	handleShelfTileClick,
+	shelfDraggingId,
+	shelfCopiedOutId,
 	removeShelfItem
 }: NotchShelfPanelProps) {
 	const { t } = useI18n();
@@ -462,10 +468,13 @@ export function NotchShelfPanel({
 											damping: 38,
 											mass: 0.7
 										}}
-										className={`shelf-tile ${item.type === "text" || (!thumb && preview?.text) ? "is-text" : ""} ${item.source === "lan-drop" ? "is-received" : ""}`}
+										data-shelf-id={item.id}
+										className={`shelf-tile ${item.type === "text" || (!thumb && preview?.text) ? "is-text" : ""} ${item.source === "lan-drop" ? "is-received" : ""}${shelfDraggingId === item.id ? " is-dragging" : ""}${shelfCopiedOutId === item.id ? " is-copied-out" : ""}`}
 										title={item.type === "text" ? item.text?.slice(0, 1000) : item.path}
 										onPointerDown={(e) => handleShelfPointerDown(e, item)}
 										onPointerMove={(e) => handleShelfPointerMove(e, item)}
+										onPointerUp={(e) => handleShelfPointerUp(e, item)}
+										onPointerCancel={(e) => handleShelfPointerUp(e, item)}
 										onClick={(e) => handleShelfTileClick(e, item)}
 									>
 										<div className="shelf-tile-preview">
