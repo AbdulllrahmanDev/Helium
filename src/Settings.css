@@ -106,6 +106,24 @@ body {
 	color: #ffffff;
 }
 
+.light-mode .win-control-btn {
+	background: rgba(0, 0, 0, 0.08);
+	border-color: rgba(0, 0, 0, 0.1);
+	color: #1c1c1e;
+}
+
+.light-mode .win-control-btn:hover {
+	background: rgba(0, 0, 0, 0.16);
+	border-color: rgba(0, 0, 0, 0.18);
+	color: #000000;
+}
+
+.light-mode .win-control-btn.close-btn:hover {
+	background: rgba(239, 68, 68, 0.9);
+	border-color: rgba(239, 68, 68, 1);
+	color: #ffffff;
+}
+
 .close-btn {
 	-webkit-app-region: no-drag; /* Exclude from drag */
 	background: rgba(255, 255, 255, 0.08);

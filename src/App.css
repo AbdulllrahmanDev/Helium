@@ -2074,6 +2074,96 @@ img {
 	opacity: 1;
 }
 
+/* Light mode overrides for Shelf & Share panel */
+.light-mode .shelf-content {
+	color: rgba(15, 23, 42, 0.92);
+}
+
+.light-mode .shelf-empty {
+	border-color: rgba(15, 23, 42, 0.22);
+	color: rgba(15, 23, 42, 0.78);
+}
+
+.light-mode .shelf-landrop-trigger {
+	border-color: rgba(15, 23, 42, 0.14);
+	background: rgba(15, 23, 42, 0.055);
+	color: rgba(15, 23, 42, 0.88);
+}
+
+.light-mode .shelf-landrop-trigger:hover:not(:disabled) {
+	background: rgba(15, 23, 42, 0.12);
+	border-color: rgba(15, 23, 42, 0.24);
+	color: #0f172a;
+}
+
+.light-mode .shelf-landrop-card {
+	background: rgba(15, 23, 42, 0.045);
+	border-color: rgba(15, 23, 42, 0.1);
+}
+
+.light-mode .shelf-landrop-title {
+	color: #0f172a;
+}
+
+.light-mode .shelf-landrop-sub {
+	color: rgba(15, 23, 42, 0.68);
+}
+
+.light-mode .shelf-landrop-url {
+	border-color: rgba(15, 23, 42, 0.14);
+	background: rgba(15, 23, 42, 0.05);
+	color: #1e293b;
+}
+
+.light-mode .shelf-landrop-url:hover {
+	background: rgba(15, 23, 42, 0.1);
+	color: #0f172a;
+}
+
+.light-mode .shelf-landrop-btn {
+	color: #0f172a;
+}
+
+.light-mode .shelf-landrop-btn.is-primary {
+	background: #2563eb;
+	color: #ffffff;
+}
+
+.light-mode .shelf-landrop-btn.is-stop {
+	background: rgba(15, 23, 42, 0.06);
+	border-color: rgba(15, 23, 42, 0.14);
+	color: rgba(15, 23, 42, 0.85);
+}
+
+.light-mode .shelf-landrop-btn.is-stop:hover {
+	background: rgba(220, 38, 38, 0.1);
+	border-color: rgba(220, 38, 38, 0.28);
+	color: #dc2626;
+}
+
+.light-mode .shelf-tile {
+	background: rgba(15, 23, 42, 0.055);
+	color: #0f172a;
+}
+
+.light-mode .shelf-tile:hover {
+	background: rgba(15, 23, 42, 0.1);
+}
+
+.light-mode .shelf-tile-preview {
+	background: rgba(15, 23, 42, 0.045);
+}
+
+.light-mode .shelf-tile.is-text .shelf-tile-preview {
+	background: rgba(15, 23, 42, 0.06);
+	box-shadow: inset 2px 0 0 rgba(15, 23, 42, 0.18);
+}
+
+.light-mode .shelf-tile-name,
+.light-mode .shelf-tile-text-body {
+	color: rgba(15, 23, 42, 0.88);
+}
+
 .context-notch-wrapper {
 	position: absolute;
 	inset: 0;

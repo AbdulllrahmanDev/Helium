@@ -385,3 +385,152 @@
 	padding: 2px;
 	display: inline-flex;
 }
+
+/* Light mode overrides */
+.light-mode .clipboard-panel {
+	color: rgba(15, 23, 42, 0.92);
+}
+
+.light-mode .clipboard-shield {
+	color: #0d9488;
+}
+
+.light-mode .clipboard-search-icon {
+	color: rgba(15, 23, 42, 0.45);
+}
+
+.light-mode .clipboard-search-input {
+	border-color: rgba(15, 23, 42, 0.14);
+	background: rgba(15, 23, 42, 0.05);
+	color: #0f172a;
+}
+
+.light-mode .clipboard-search-input::placeholder {
+	color: rgba(15, 23, 42, 0.46);
+}
+
+.light-mode .clipboard-search-input:focus {
+	border-color: rgba(37, 99, 235, 0.45);
+	background: rgba(15, 23, 42, 0.07);
+}
+
+.light-mode .clipboard-search-clear {
+	color: rgba(15, 23, 42, 0.52);
+}
+
+.light-mode .clipboard-clear-btn {
+	border-color: rgba(15, 23, 42, 0.14);
+	background: rgba(15, 23, 42, 0.05);
+	color: rgba(15, 23, 42, 0.8);
+}
+
+.light-mode .clipboard-clear-btn:hover {
+	background: rgba(239, 68, 68, 0.12);
+	border-color: rgba(220, 38, 38, 0.35);
+	color: #b91c1c;
+}
+
+.light-mode .clipboard-filter-chip {
+	border-color: rgba(15, 23, 42, 0.12);
+	background: rgba(15, 23, 42, 0.045);
+	color: rgba(15, 23, 42, 0.72);
+}
+
+.light-mode .clipboard-filter-chip.active {
+	background: rgba(15, 23, 42, 0.12);
+	border-color: rgba(15, 23, 42, 0.24);
+	color: #0f172a;
+}
+
+.light-mode .clipboard-list::-webkit-scrollbar-thumb {
+	background: rgba(15, 23, 42, 0.2);
+}
+
+.light-mode .clipboard-item {
+	background: rgba(15, 23, 42, 0.045);
+	border-color: rgba(15, 23, 42, 0.09);
+}
+
+.light-mode .clipboard-item:hover {
+	background: rgba(15, 23, 42, 0.08);
+	border-color: rgba(15, 23, 42, 0.15);
+}
+
+.light-mode .clipboard-item.is-pinned {
+	border-color: rgba(217, 119, 6, 0.35);
+	background: rgba(245, 158, 11, 0.1);
+}
+
+.light-mode .clipboard-item-image {
+	background: rgba(15, 23, 42, 0.05);
+	border-color: rgba(15, 23, 42, 0.1);
+}
+
+.light-mode .clipboard-item-preview {
+	color: rgba(15, 23, 42, 0.92);
+}
+
+.light-mode .clipboard-item-meta {
+	color: rgba(15, 23, 42, 0.55);
+}
+
+.light-mode .clipboard-pin-tag {
+	color: #b45309;
+}
+
+.light-mode .clipboard-act-btn {
+	background: rgba(15, 23, 42, 0.06);
+	color: rgba(15, 23, 42, 0.78);
+}
+
+.light-mode .clipboard-act-btn:hover {
+	background: rgba(15, 23, 42, 0.14);
+	color: #0f172a;
+}
+
+.light-mode .clipboard-act-btn.is-active {
+	background: rgba(245, 158, 11, 0.2);
+	color: #b45309;
+}
+
+.light-mode .clipboard-act-btn.is-done {
+	background: rgba(22, 163, 74, 0.16);
+	color: #15803d;
+}
+
+.light-mode .clipboard-act-btn.is-danger:hover {
+	background: rgba(220, 38, 38, 0.14);
+	color: #b91c1c;
+}
+
+.light-mode .clipboard-empty {
+	color: rgba(15, 23, 42, 0.55);
+}
+
+.light-mode .clipboard-empty-title {
+	color: rgba(15, 23, 42, 0.82);
+}
+
+.light-mode .clipboard-share-banner {
+	border-color: rgba(13, 148, 136, 0.32);
+	background: rgba(13, 148, 136, 0.09);
+}
+
+.light-mode .clipboard-share-meta {
+	color: #0f766e;
+}
+
+.light-mode .clipboard-share-badge {
+	background: rgba(15, 23, 42, 0.09);
+	color: rgba(15, 23, 42, 0.85);
+}
+
+.light-mode .clipboard-share-url {
+	color: rgba(15, 23, 42, 0.88);
+}
+
+.light-mode .clipboard-share-error {
+	background: rgba(220, 38, 38, 0.1);
+	border-color: rgba(220, 38, 38, 0.26);
+	color: #b91c1c;
+}
