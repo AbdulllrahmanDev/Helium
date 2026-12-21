@@ -194,11 +194,40 @@
 	color: var(--p-muted);
 }
 
+.prayer-footer-location.is-error {
+	color: #f59e0b;
+}
+
+.prayer-footer-location.is-loading {
+	color: var(--p-text);
+	opacity: 0.85;
+}
+
 .prayer-location-text {
 	max-width: 140px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.prayer-location-text-btn {
+	max-width: 140px;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-color: rgba(245, 158, 11, 0.45);
+	text-underline-offset: 2px;
+}
+
+.prayer-location-text-btn:hover {
+	text-decoration-color: currentColor;
 }
 
 .prayer-refresh-btn {
@@ -221,8 +250,21 @@
 }
 
 .prayer-refresh-btn:disabled {
-	opacity: 0.3;
+	opacity: 0.6;
 	cursor: default;
+}
+
+@keyframes heliumSpin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.animate-spin {
+	animation: heliumSpin 0.85s linear infinite;
 }
 
 /* ---- End: Prayers List ----------------------------------------------- */
@@ -365,6 +407,9 @@
 		transition: none;
 	}
 	.prayer-athan-icon {
+		animation: none;
+	}
+	.animate-spin {
 		animation: none;
 	}
 }

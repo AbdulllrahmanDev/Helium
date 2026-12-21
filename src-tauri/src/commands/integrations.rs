@@ -479,6 +479,12 @@ pub fn ai_chat_open_settings(app: AppHandle) {
     let _ = app.emit_to("settings", "open-settings-tab", "ai");
 }
 
+#[tauri::command]
+pub fn prayer_open_settings(app: AppHandle) {
+    open_settings_window(app.clone());
+    let _ = app.emit_to("settings", "open-settings-tab", "notch-prayer");
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalizedUiStrings {
     pub settings_window_title: &'static str,

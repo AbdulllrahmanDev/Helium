@@ -701,6 +701,8 @@ function SettingsApp() {
 							setPrayerAlertTypeValue={settings.setPrayerAlertTypeValue}
 							prayerPreAlert={settings.prayerPreAlert}
 							togglePrayerPreAlert={settings.togglePrayerPreAlert}
+							prayerLat={settings.prayerLat}
+							prayerLon={settings.prayerLon}
 							setPrayerCoordsValue={settings.setPrayerCoordsValue}
 							notchRememberPanel={settings.notchRememberPanel}
 							toggleNotchRememberPanel={settings.toggleNotchRememberPanel}

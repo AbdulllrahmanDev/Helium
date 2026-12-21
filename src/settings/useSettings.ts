@@ -1353,16 +1353,19 @@ export function useSettings() {
 	const setPrayerCityValue = (val: string) => {
 		setPrayerCity(val);
 		saveSetting("helium-prayer-city", val);
+		emit("prayer-refresh", { force: true }).catch(() => {});
 	};
 
 	const setPrayerCountryValue = (val: string) => {
 		setPrayerCountry(val);
 		saveSetting("helium-prayer-country", val);
+		emit("prayer-refresh", { force: true }).catch(() => {});
 	};
 
 	const setPrayerLocationModeValue = (val: "auto" | "manual") => {
 		setPrayerLocationMode(val);
 		saveSetting("helium-prayer-location-mode", val);
+		emit("prayer-refresh", { force: true, reDetect: val === "auto" }).catch(() => {});
 	};
 
 	const setPrayerMethodValue = (val: string) => {
@@ -1404,6 +1407,19 @@ export function useSettings() {
 		if (country !== undefined && country.trim()) {
 			setPrayerCountry(country);
 			saveSetting("helium-prayer-country", country);
+		}
+		const latNum = Number(lat);
+		const lonNum = Number(lon);
+		if (Number.isFinite(latNum) && Number.isFinite(lonNum) && !(latNum === 0 && lonNum === 0)) {
+			emit("prayer-refresh", {
+				force: true,
+				latitude: latNum,
+				longitude: lonNum,
+				city: city?.trim() || undefined,
+				country: country?.trim() || undefined
+			}).catch(() => {});
+		} else {
+			emit("prayer-refresh", { force: true }).catch(() => {});
 		}
 	};
 

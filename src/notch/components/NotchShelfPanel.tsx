@@ -2,7 +2,7 @@ import type { MutableRefObject, PointerEvent as ReactPointerEvent, RefObject, Wh
 import { AnimatePresence, motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { Check, Copy, FolderOpen, Globe, Type, Wifi, X } from "lucide-react";
+import { Check, Copy, FolderOpen, Globe, Inbox, QrCode, Type, Wifi, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { ShelfTypeIcon } from "../../components/ShelfTypeIcon";
 import type { LanDropSession, OnlineShareResult, ShelfItem, ShelfPreview } from "../types";
@@ -31,6 +31,8 @@ export interface NotchShelfPanelProps {
 	lanDropCopied: boolean;
 	setLanDropCopied: (copied: boolean) => void;
 	stopLanDrop: () => void | Promise<void>;
+	shelfShareView: "qr" | "files";
+	setShelfShareView: (view: "qr" | "files") => void;
 	shelfItems: ShelfItem[];
 	lanDropLoading: boolean;
 	onlineShareLoading: boolean;
@@ -67,6 +69,8 @@ export function NotchShelfPanel({
 	lanDropCopied,
 	setLanDropCopied,
 	stopLanDrop,
+	shelfShareView,
+	setShelfShareView,
 	shelfItems,
 	lanDropLoading,
 	onlineShareLoading,
@@ -85,10 +89,55 @@ export function NotchShelfPanel({
 }: NotchShelfPanelProps) {
 	const { t } = useI18n();
 	const nu = t.notchUi;
+	const hasLiveShare = Boolean(onlineShareResult || lanDropSession);
+	const showQrCard = hasLiveShare && shelfShareView === "qr";
+
+	const renderLiveShareBar = () => {
+		const stopLabel = onlineShareResult
+			? onlineShareResult.is_live_tunnel
+				? nu.shelfLanDropStop
+				: nu.shelfOnlineShareClose
+			: nu.shelfLanDropStop;
+		return (
+			<div className="shelf-header-bar">
+				<button
+					type="button"
+					className="shelf-landrop-trigger is-live-qr"
+					title={nu.shelfLanDropShowQr}
+					aria-label={nu.shelfLanDropShowQr}
+					onClick={(e) => {
+						e.stopPropagation();
+						setShelfShareView("qr");
+					}}
+				>
+					<QrCode size={15} />
+				</button>
+				<button
+					type="button"
+					className="shelf-landrop-trigger is-live-stop"
+					title={stopLabel}
+					aria-label={stopLabel}
+					onClick={(e) => {
+						e.stopPropagation();
+						if (onlineShareResult) {
+							void stopOnlineShare();
+						} else {
+							void stopLanDrop();
+						}
+					}}
+				>
+					<span className="shelf-live-stop-icon" aria-hidden="true">
+						<X size={15} />
+					</span>
+					<span className="shelf-live-stop-label">{stopLabel}</span>
+				</button>
+			</div>
+		);
+	};
 
 	return (
 		<motion.div
-			className={`shelf-content${lanDropSession || onlineShareResult ? " is-landrop" : ""}`}
+			className={`shelf-content${showQrCard ? " is-landrop" : ""}`}
 			dir={dir}
 			onClick={(e) => e.stopPropagation()}
 			onWheel={handleShelfWheel}
@@ -105,7 +154,7 @@ export function NotchShelfPanel({
 				<div className="shelf-notice">{onlineShareError}</div>
 			)}
 			{lanDropError && !lanDropSession && <div className="shelf-notice">{lanDropError}</div>}
-			{onlineShareResult && onlineShareSvg ? (
+			{showQrCard && onlineShareResult && onlineShareSvg ? (
 				<div className="shelf-landrop-card">
 					<div className="shelf-landrop-qr-wrap">
 						<svg
@@ -173,6 +222,25 @@ export function NotchShelfPanel({
 							</button>
 							<button
 								type="button"
+								className="shelf-landrop-btn is-files"
+								title={nu.shelfLanDropViewFiles(shelfItems.length)}
+								onClick={(e) => {
+									e.stopPropagation();
+									setShelfShareView("files");
+								}}
+							>
+								<span className="shelf-landrop-btn-label">
+									{nu.shelfLanDropViewFiles(shelfItems.length)}
+								</span>
+								<span className="shelf-landrop-btn-icon" aria-hidden="true">
+									<Inbox size={14} />
+									{shelfItems.length > 0 && (
+										<span className="shelf-files-count">{shelfItems.length}</span>
+									)}
+								</span>
+							</button>
+							<button
+								type="button"
 								className="shelf-landrop-btn is-stop"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -191,7 +259,7 @@ export function NotchShelfPanel({
 						</div>
 					</div>
 				</div>
-			) : lanDropSession && lanDropSvg ? (
+			) : showQrCard && lanDropSession && lanDropSvg ? (
 				<div className="shelf-landrop-card">
 					<div className="shelf-landrop-qr-wrap">
 						<svg
@@ -255,6 +323,25 @@ export function NotchShelfPanel({
 							</button>
 							<button
 								type="button"
+								className="shelf-landrop-btn is-files"
+								title={nu.shelfLanDropViewFiles(shelfItems.length)}
+								onClick={(e) => {
+									e.stopPropagation();
+									setShelfShareView("files");
+								}}
+							>
+								<span className="shelf-landrop-btn-label">
+									{nu.shelfLanDropViewFiles(shelfItems.length)}
+								</span>
+								<span className="shelf-landrop-btn-icon" aria-hidden="true">
+									<Inbox size={14} />
+									{shelfItems.length > 0 && (
+										<span className="shelf-files-count">{shelfItems.length}</span>
+									)}
+								</span>
+							</button>
+							<button
+								type="button"
 								className="shelf-landrop-btn is-stop"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -270,6 +357,14 @@ export function NotchShelfPanel({
 					</div>
 				</div>
 			) : shelfItems.length === 0 ? (
+				hasLiveShare ? (
+					<>
+						{renderLiveShareBar()}
+						<div className="shelf-empty">
+							<span>{nu.shelfEmpty}</span>
+						</div>
+					</>
+				) : (
 				<div className="shelf-empty">
 					<span>{nu.shelfEmpty}</span>
 					<div className="shelf-empty-actions">
@@ -301,8 +396,12 @@ export function NotchShelfPanel({
 						</button>
 					</div>
 				</div>
+				)
 			) : (
 				<>
+					{hasLiveShare ? (
+						renderLiveShareBar()
+					) : (
 					<div className="shelf-header-bar">
 						<button
 							type="button"
@@ -335,6 +434,7 @@ export function NotchShelfPanel({
 							</span>
 						</button>
 					</div>
+					)}
 					<div
 						className={`shelf-items-grid ${shelfOverflowing ? "overflowing" : ""}`}
 						ref={shelfGridRef}

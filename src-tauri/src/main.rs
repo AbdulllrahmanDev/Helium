@@ -12,6 +12,7 @@ mod diagnostics;
 mod dock_extras;
 mod dpapi;
 mod lan_drop;
+mod location;
 mod notifications;
 mod online_share;
 mod screen_recorder;
@@ -266,6 +267,7 @@ fn main() {
             shelf_drag_icon,
             shelf_prune,
             lan_drop::lan_drop_start,
+            lan_drop::lan_drop_update_items,
             lan_drop::lan_drop_stop,
             lan_drop::lan_drop_status,
             lan_drop::lan_drop_reveal,
@@ -392,6 +394,11 @@ fn main() {
             ai_chat_send_message,
             ai_chat_cancel,
             ai_chat_open_settings,
+            prayer_open_settings,
+            location::detect_location_auto,
+            location::search_cities,
+            location::reverse_geocode_coords,
+            location::fetch_prayer_timings,
             converter::converter_convert,
             converter::converter_cancel,
             converter::converter_status,

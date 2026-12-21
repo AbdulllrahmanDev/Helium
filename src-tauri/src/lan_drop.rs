@@ -4,8 +4,8 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 
@@ -53,6 +53,8 @@ struct SharedEntry {
 
 struct ActiveSession {
     info: LanDropSessionInfo,
+    entries: Arc<RwLock<Vec<SharedEntry>>>,
+    version: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     expires_at: Instant,
     connected: Arc<AtomicBool>,
@@ -298,14 +300,8 @@ fn write_http_response(
     stream.flush()
 }
 
-fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> String {
+fn render_shared_section(token: &str, entries: &[SharedEntry], lang: &str) -> (String, String) {
     let is_ar = lang == "ar";
-    let dir = if is_ar { "rtl" } else { "ltr" };
-    let title = if is_ar {
-        "Helium — مشاركة سريعة"
-    } else {
-        "Helium — LAN Drop"
-    };
     let count_badge = if is_ar {
         format!("{} ملف", entries.len())
     } else if entries.len() == 1 {
@@ -318,21 +314,6 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
     } else {
         "Shared from PC"
     };
-    let upload_heading = if is_ar {
-        "إرسال إلى الرف"
-    } else {
-        "Send to PC Shelf"
-    };
-    let upload_btn = if is_ar {
-        "اختر ملفات أو أسقطها هنا"
-    } else {
-        "Choose files or drop them here"
-    };
-    let upload_hint = if is_ar {
-        "الحد الأقصى 200 MB لكل ملف"
-    } else {
-        "Up to 200 MB per file"
-    };
     let download_lbl = if is_ar { "تنزيل" } else { "Download" };
     let download_all_lbl = if is_ar {
         "تحميل الكل"
@@ -340,15 +321,11 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
         "Download all"
     };
     let copy_lbl = if is_ar { "نسخ" } else { "Copy" };
-    let copied_lbl = if is_ar { "تم النسخ" } else { "Copied" };
     let empty_lbl = if is_ar {
         "لا توجد ملفات مشتركة حالياً — يمكنك إرسال ملفات من هاتفك بالأسفل"
     } else {
         "No shared files yet — send files from your phone below"
     };
-    let retry_lbl = if is_ar { "إعادة" } else { "Retry" };
-    let sent_lbl = if is_ar { "تم الإرسال" } else { "Sent" };
-    let upload_err_lbl = if is_ar { "فشل الرفع" } else { "Failed" };
 
     fn file_icon_for_name(name: &str) -> &'static str {
         let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -414,13 +391,47 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
         format!("<h2 class=\"sec-title\">{shared_heading}</h2>")
     };
 
+    (count_badge, format!("{shared_header}{items_html}"))
+}
+
+fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str, version: u64) -> String {
+    let is_ar = lang == "ar";
+    let dir = if is_ar { "rtl" } else { "ltr" };
+    let title = if is_ar {
+        "Helium — مشاركة سريعة"
+    } else {
+        "Helium — LAN Drop"
+    };
+    let upload_heading = if is_ar {
+        "إرسال إلى الرف"
+    } else {
+        "Send to PC Shelf"
+    };
+    let upload_btn = if is_ar {
+        "اختر ملفات أو أسقطها هنا"
+    } else {
+        "Choose files or drop them here"
+    };
+    let upload_hint = if is_ar {
+        "الحد الأقصى 200 MB لكل ملف"
+    } else {
+        "Up to 200 MB per file"
+    };
+    let copied_lbl = if is_ar { "تم النسخ" } else { "Copied" };
+    let retry_lbl = if is_ar { "إعادة" } else { "Retry" };
+    let sent_lbl = if is_ar { "تم الإرسال" } else { "Sent" };
+    let upload_err_lbl = if is_ar { "فشل الرفع" } else { "Failed" };
+
+    let (count_badge, shared_section_html) = render_shared_section(token, entries, lang);
+
     format!(
-        r#"<!DOCTYPE html>
+        r##"<!DOCTYPE html>
 <html lang="{lang}" dir="{dir}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>{title}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='34 32 190 190'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='46' y1='210' x2='210' y2='45' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%231D4ED8'/%3E%3Cstop offset='50%25' stop-color='%232563EB'/%3E%3Cstop offset='100%25' stop-color='%2338BDF8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z'/%3E%3Cpath fill='url(%23g)' d='M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z'/%3E%3Ccircle cx='190' cy='66' r='24' fill='%23F97316'/%3E%3Ccircle cx='76.4' cy='179.6' r='16' fill='%232563EB'/%3E%3C/svg%3E" />
 <style>
   :root {{
     color-scheme: light;
@@ -521,11 +532,6 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    padding: 4px 10px;
-    border-radius: 999px;
-    box-shadow: var(--card-shadow);
   }}
   .sec-head {{
     display: flex;
@@ -539,15 +545,19 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
   .dl-all-btn {{
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 5px 12px;
+    height: 30px;
+    padding: 0 13px;
     border-radius: 999px;
-    border: none;
+    border: 1px solid transparent;
     background: var(--accent);
     color: var(--accent-fg);
     text-decoration: none;
+    font-family: inherit;
     font-size: 0.78rem;
     font-weight: 600;
+    line-height: 1;
     cursor: pointer;
     transition: background 150ms ease, transform 120ms ease;
   }}
@@ -702,20 +712,19 @@ fn render_mobile_page(token: &str, entries: &[SharedEntry], lang: &str) -> Strin
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <svg width="30" height="30" viewBox="430 60 120 120" fill="none"><path d="M543.74 120.00 L528.00 135.74 L528.00 158.00 L505.74 158.00 L490.00 173.74 L474.26 158.00 L452.00 158.00 L452.00 135.74 L436.26 120.00 L452.00 104.26 L452.00 82.00 L474.26 82.00 L490.00 66.26 L505.74 82.00 L528.00 82.00 L528.00 104.26 Z M467 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z M499 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="currentColor" fill-rule="evenodd"/><path d="M543.74 120.00 L528.00 135.74 L528.00 158.00 L505.74 158.00 L490.00 173.74 L474.26 158.00 L452.00 158.00 L452.00 135.74 L436.26 120.00 L452.00 104.26 L452.00 82.00 L474.26 82.00 L490.00 66.26 L505.74 82.00 L528.00 82.00 L528.00 104.26 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>
+        <svg width="30" height="30" viewBox="34 32 190 190" fill="none" role="img" aria-label="Helium"><defs><linearGradient id="helium-blue-grad" x1="46" y1="210" x2="210" y2="45" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1D4ED8"/><stop offset="50%" stop-color="#2563EB"/><stop offset="100%" stop-color="#38BDF8"/></linearGradient></defs><path fill="url(#helium-blue-grad)" d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z"/><path fill="url(#helium-blue-grad)" d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z"/><circle cx="190" cy="66" r="24" fill="#F97316"/><circle cx="76.4" cy="179.6" r="16" fill="#2563EB"/></svg>
       </div>
       <h1 class="brand-title">Helium</h1>
     </div>
     <div class="topbar-actions">
-      <span class="count-pill">{count_badge}</span>
+      <span class="count-pill" id="countPill">{count_badge}</span>
       <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle theme">
         <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
       </button>
     </div>
   </header>
 
-  {shared_header}
-  {items_html}
+  <div id="sharedFiles">{shared_section_html}</div>
 
   <h2 class="sec-title">{upload_heading}</h2>
   <label class="dropzone" id="dropzone">
@@ -885,9 +894,34 @@ dropzone.addEventListener('drop', (e) => {{
   dropzone.classList.remove('is-drag');
   handleFiles(e.dataTransfer && e.dataTransfer.files);
 }});
+let currentVersion = {version};
+let pollBusy = false;
+async function pollSharedFiles() {{
+  if (document.hidden || pollBusy) return;
+  pollBusy = true;
+  try {{
+    const res = await fetch('/{token}/list?v=' + currentVersion, {{ cache: 'no-store' }});
+    if (res.status === 200) {{
+      const data = await res.json();
+      if (data && typeof data.html === 'string') {{
+        currentVersion = data.version;
+        const container = document.getElementById('sharedFiles');
+        if (container) container.innerHTML = data.html;
+        const pill = document.getElementById('countPill');
+        if (pill && typeof data.countBadge === 'string') pill.textContent = data.countBadge;
+      }}
+    }}
+  }} catch (_) {{}} finally {{
+    pollBusy = false;
+  }}
+}}
+setInterval(pollSharedFiles, 1500);
+document.addEventListener('visibilitychange', () => {{
+  if (!document.hidden) pollSharedFiles();
+}});
 </script>
 </body>
-</html>"#
+</html>"##
     )
 }
 
@@ -898,6 +932,7 @@ fn handle_client(
     lang: &str,
     app: Option<&AppHandle>,
     connected: Option<&Arc<AtomicBool>>,
+    version: Option<&Arc<AtomicU64>>,
 ) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
@@ -978,13 +1013,47 @@ fn handle_client(
     }
 
     let sub_path = &target[prefix.len()..];
+    let current_ver = version.map(|v| v.load(Ordering::Acquire)).unwrap_or(1);
     if method == "GET" && (sub_path.is_empty() || sub_path == "/") {
-        let html = render_mobile_page(token, entries, lang);
+        let html = render_mobile_page(token, entries, lang, current_ver);
         let _ = write_http_response(
             &mut stream,
             "200 OK",
             "text/html; charset=utf-8",
             html.as_bytes(),
+        );
+        return;
+    }
+
+    if method == "GET" && (sub_path == "/list" || sub_path.starts_with("/list?")) {
+        let client_ver = sub_path
+            .split_once('?')
+            .and_then(|(_, q)| {
+                q.split('&').find_map(|pair| {
+                    let (k, v) = pair.split_once('=')?;
+                    if k == "v" {
+                        v.parse::<u64>().ok()
+                    } else {
+                        None
+                    }
+                })
+            });
+        if client_ver == Some(current_ver) {
+            let _ = write_http_response(&mut stream, "304 Not Modified", "text/plain", b"");
+            return;
+        }
+        let (count_badge, section_html) = render_shared_section(token, entries, lang);
+        let payload = serde_json::json!({
+            "version": current_ver,
+            "countBadge": count_badge,
+            "html": section_html,
+        })
+        .to_string();
+        let _ = write_http_response(
+            &mut stream,
+            "200 OK",
+            "application/json; charset=utf-8",
+            payload.as_bytes(),
         );
         return;
     }
@@ -1321,7 +1390,9 @@ fn start_session(
         .port();
 
     let token = generate_token();
-    let entries = Arc::new(build_entries(items));
+    let initial_entries = build_entries(items);
+    let initial_count = initial_entries.len();
+    let entries = Arc::new(RwLock::new(initial_entries));
     let lang = lang.unwrap_or_else(|| "en".to_string());
     let url = format!("http://{ip}:{port}/{token}");
 
@@ -1330,18 +1401,20 @@ fn start_session(
         ip: ip.to_string(),
         port,
         token: token.clone(),
-        file_count: entries.len(),
+        file_count: initial_count,
         expires_in_secs: SESSION_TTL_SECS,
         connected: false,
     };
 
     let stop = Arc::new(AtomicBool::new(false));
     let connected = Arc::new(AtomicBool::new(false));
+    let version = Arc::new(AtomicU64::new(1));
     let expires_at = Instant::now() + Duration::from_secs(SESSION_TTL_SECS);
     let hard_expires_at = Instant::now() + Duration::from_secs(1800);
     let active_conns = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let stop_thread = stop.clone();
     let connected_thread = connected.clone();
+    let version_thread = version.clone();
     let token_thread = token.clone();
     let entries_thread = entries.clone();
     let app_thread = app.clone();
@@ -1378,9 +1451,22 @@ fn start_session(
                         let l = lang.clone();
                         let a = app_thread.clone();
                         let c = connected_thread.clone();
+                        let v = version_thread.clone();
                         std::thread::spawn(move || {
                             let _guard = guard;
-                            handle_client(stream, &t, &e, &l, Some(&a), Some(&c));
+                            let entries_snap = e
+                                .read()
+                                .unwrap_or_else(|err| err.into_inner())
+                                .clone();
+                            handle_client(
+                                stream,
+                                &t,
+                                &entries_snap,
+                                &l,
+                                Some(&a),
+                                Some(&c),
+                                Some(&v),
+                            );
                         });
                     }
                     Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
@@ -1405,6 +1491,8 @@ fn start_session(
     let mut guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
     *guard = Some(ActiveSession {
         info: info.clone(),
+        entries,
+        version,
         stop,
         expires_at,
         connected,
@@ -1412,6 +1500,23 @@ fn start_session(
     });
 
     Ok(info)
+}
+
+#[tauri::command]
+pub fn lan_drop_update_items(items: Vec<LanDropFileInput>) -> usize {
+    let mut guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(ref mut active) = *guard else {
+        return 0;
+    };
+    let new_entries = build_entries(items);
+    let count = new_entries.len();
+    {
+        let mut writer = active.entries.write().unwrap_or_else(|e| e.into_inner());
+        *writer = new_entries;
+    }
+    active.info.file_count = count;
+    active.version.fetch_add(1, Ordering::AcqRel);
+    count
 }
 
 #[tauri::command]
@@ -1511,7 +1616,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             for _ in 0..3 {
                 let (stream, _) = listener.accept().unwrap();
-                handle_client(stream, "tok123", &entries, "en", None, None);
+                handle_client(stream, "tok123", &entries, "en", None, None, None);
             }
         });
 
@@ -1555,7 +1660,7 @@ mod tests {
             loop {
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        handle_client(stream, "tok123", &entries, "en", None, None);
+                        handle_client(stream, "tok123", &entries, "en", None, None, None);
                         break;
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -1611,7 +1716,7 @@ mod tests {
 
         let handle = std::thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
-            handle_client(stream, "tok123", &entries, "en", None, None);
+            handle_client(stream, "tok123", &entries, "en", None, None, None);
         });
 
         let mut client = TcpStream::connect(addr).unwrap();
@@ -1625,6 +1730,76 @@ mod tests {
         assert!(head.starts_with("HTTP/1.1 200 OK"), "head={head}");
         assert!(head.contains("Content-Type: application/zip"));
         assert!(resp[split + 4..].starts_with(b"PK\x03\x04"));
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn live_entries_rwlock_update_reflects_in_rendered_page() {
+        let shared = Arc::new(RwLock::new(Vec::<SharedEntry>::new()));
+        let empty_html = render_mobile_page(
+            "tok123",
+            &shared.read().unwrap(),
+            "en",
+            1,
+        );
+        assert!(!empty_html.contains("live-added.txt"));
+
+        {
+            let mut w = shared.write().unwrap();
+            w.push(SharedEntry {
+                name: "live-added.txt".to_string(),
+                kind: SharedEntryKind::Text {
+                    content: "hello live".to_string(),
+                },
+            });
+        }
+
+        let updated_html = render_mobile_page(
+            "tok123",
+            &shared.read().unwrap(),
+            "en",
+            2,
+        );
+        assert!(updated_html.contains("live-added.txt"));
+        assert!(updated_html.contains("hello live"));
+    }
+
+    #[test]
+    fn list_endpoint_returns_304_when_unchanged_and_json_on_update() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let entries = vec![SharedEntry {
+            name: "poll-file.txt".to_string(),
+            kind: SharedEntryKind::Text {
+                content: "poll body".to_string(),
+            },
+        }];
+        let version = Arc::new(AtomicU64::new(2));
+        let v_thread = version.clone();
+        let handle = std::thread::spawn(move || {
+            let (s1, _) = listener.accept().unwrap();
+            handle_client(s1, "tok123", &entries, "en", None, None, Some(&v_thread));
+            let (s2, _) = listener.accept().unwrap();
+            handle_client(s2, "tok123", &entries, "en", None, None, Some(&v_thread));
+        });
+
+        let mut c1 = TcpStream::connect(addr).unwrap();
+        c1.write_all(b"GET /tok123/list?v=2 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        let mut r1 = String::new();
+        c1.read_to_string(&mut r1).unwrap();
+        assert!(r1.starts_with("HTTP/1.1 304 Not Modified"), "r1={r1}");
+
+        let mut c2 = TcpStream::connect(addr).unwrap();
+        c2.write_all(b"GET /tok123/list?v=1 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .unwrap();
+        let mut r2 = String::new();
+        c2.read_to_string(&mut r2).unwrap();
+        assert!(r2.starts_with("HTTP/1.1 200 OK"), "r2={r2}");
+        assert!(r2.contains("application/json"), "r2={r2}");
+        assert!(r2.contains("\"version\":2"), "r2={r2}");
+        assert!(r2.contains("poll-file.txt"), "r2={r2}");
+
         handle.join().unwrap();
     }
 }

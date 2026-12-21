@@ -1411,6 +1411,19 @@ input:checked + .slider:before {
 	cursor: default;
 }
 
+@keyframes heliumSpin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.animate-spin {
+	animation: heliumSpin 0.85s linear infinite;
+}
+
 .settings-btn.primary {
 	background: rgba(239, 68, 68, 0.2);
 	border-color: rgba(239, 68, 68, 0.5);

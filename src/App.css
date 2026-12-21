@@ -1840,6 +1840,88 @@ img {
 	background: #1d4ed8;
 }
 
+.shelf-landrop-btn.is-files {
+	background: rgba(255, 255, 255, 0.08);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	color: rgba(255, 255, 255, 0.92);
+}
+
+.shelf-landrop-btn.is-files:hover {
+	background: rgba(255, 255, 255, 0.14);
+	border-color: rgba(255, 255, 255, 0.22);
+}
+
+.shelf-files-count {
+	margin-inline-start: 4px;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+	color: #4ade80;
+	font-variant-numeric: tabular-nums;
+}
+
+.shelf-landrop-trigger.is-live-qr {
+	width: 100%;
+	justify-content: center;
+	text-align: center;
+	color: #4ade80;
+}
+
+.shelf-landrop-trigger.is-live-qr svg {
+	filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.55));
+	transition: filter 150ms ease;
+}
+
+.shelf-landrop-trigger.is-live-qr:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.065);
+	border-color: rgba(255, 255, 255, 0.12);
+	color: #ffffff;
+}
+
+.shelf-landrop-trigger.is-live-qr:hover:not(:disabled) svg {
+	filter: none;
+}
+
+.shelf-landrop-trigger.is-live-stop {
+	position: relative;
+	width: 100%;
+	justify-content: center;
+	text-align: center;
+}
+
+.shelf-live-stop-icon,
+.shelf-live-stop-label {
+	position: absolute;
+	inset: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: opacity 150ms ease;
+	pointer-events: none;
+}
+
+.shelf-live-stop-icon {
+	opacity: 1;
+}
+
+.shelf-live-stop-label {
+	opacity: 0;
+}
+
+.shelf-landrop-trigger.is-live-stop:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.065);
+	border-color: rgba(255, 255, 255, 0.12);
+	color: #f87171;
+}
+
+.shelf-landrop-trigger.is-live-stop:hover:not(:disabled) .shelf-live-stop-icon {
+	opacity: 0;
+}
+
+.shelf-landrop-trigger.is-live-stop:hover:not(:disabled) .shelf-live-stop-label {
+	opacity: 1;
+}
+
 .shelf-landrop-btn.is-stop {
 	background: rgba(255, 255, 255, 0.07);
 	border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2021,15 +2103,6 @@ img {
 	opacity: 1;
 }
 
-.shelf-tile.is-received {
-	box-shadow: inset 0 0 0 1px rgba(48, 209, 88, 0.35);
-	background: rgba(48, 209, 88, 0.08);
-}
-
-.shelf-tile.is-received:hover {
-	background: rgba(48, 209, 88, 0.14);
-}
-
 .shelf-tile-received-badge {
 	position: absolute;
 	top: 4px;
@@ -2037,7 +2110,7 @@ img {
 	z-index: 2;
 	padding: 1px 5px;
 	border-radius: 999px;
-	background: rgba(16, 185, 129, 0.9);
+	background: #10b981;
 	color: #ffffff;
 	font-size: 9px;
 	font-weight: 700;
@@ -2129,6 +2202,45 @@ img {
 	color: #ffffff;
 }
 
+.light-mode .shelf-landrop-btn.is-files {
+	background: rgba(15, 23, 42, 0.06);
+	border-color: rgba(15, 23, 42, 0.14);
+	color: rgba(15, 23, 42, 0.9);
+}
+
+.light-mode .shelf-landrop-btn.is-files:hover {
+	background: rgba(15, 23, 42, 0.11);
+	border-color: rgba(15, 23, 42, 0.22);
+}
+
+.light-mode .shelf-files-count {
+	color: #15803d;
+}
+
+.light-mode .shelf-landrop-trigger.is-live-qr {
+	color: #16a34a;
+}
+
+.light-mode .shelf-landrop-trigger.is-live-qr svg {
+	filter: drop-shadow(0 0 5px rgba(22, 163, 74, 0.4));
+}
+
+.light-mode .shelf-landrop-trigger.is-live-qr:hover:not(:disabled) {
+	background: rgba(15, 23, 42, 0.055);
+	border-color: rgba(15, 23, 42, 0.14);
+	color: #0f172a;
+}
+
+.light-mode .shelf-landrop-trigger.is-live-qr:hover:not(:disabled) svg {
+	filter: none;
+}
+
+.light-mode .shelf-landrop-trigger.is-live-stop:hover:not(:disabled) {
+	background: rgba(15, 23, 42, 0.055);
+	border-color: rgba(15, 23, 42, 0.14);
+	color: #dc2626;
+}
+
 .light-mode .shelf-landrop-btn.is-stop {
 	background: rgba(15, 23, 42, 0.06);
 	border-color: rgba(15, 23, 42, 0.14);
@@ -2136,8 +2248,8 @@ img {
 }
 
 .light-mode .shelf-landrop-btn.is-stop:hover {
-	background: rgba(220, 38, 38, 0.1);
-	border-color: rgba(220, 38, 38, 0.28);
+	background: rgba(15, 23, 42, 0.06);
+	border-color: rgba(15, 23, 42, 0.14);
 	color: #dc2626;
 }
 

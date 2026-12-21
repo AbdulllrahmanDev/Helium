@@ -52,14 +52,14 @@ import {
 } from "../utils/athanSounds";
 import { PRAYER_KEYS, type PrayerKey } from "../utils/prayerSchedule";
 import { PrayerIcon } from "../components/prayer/PrayerArt";
-import { detectLocation } from "../utils/locationService";
+import { detectLocation, searchCities, type CitySearchOption } from "../utils/locationService";
+import { POPULAR_PRAYER_COUNTRIES, findBuiltInCity, findCountry } from "../utils/prayerLocations";
 import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
 import { HeliumSelect } from "../components/HeliumSelect";
 import { StatusWidgetConfig } from "../components/StatusWidgetConfig";
 import type { WidgetConfig, NotchSettingsTab } from "./types";
 import type { DisplayInfo } from "../dockApps";
-import { POPULAR_PRAYER_COUNTRIES, findCountry } from "../utils/prayerLocations";
 
 interface NotchTabProps {
 	section: Exclude<NotchSettingsTab, "notch-recording">;
@@ -124,6 +124,8 @@ interface NotchTabProps {
 	setPrayerAlertTypeValue: (val: string) => void;
 	prayerPreAlert: boolean;
 	togglePrayerPreAlert: () => void;
+	prayerLat?: string;
+	prayerLon?: string;
 	setPrayerCoordsValue: (lat: string, lon: string, city?: string, country?: string) => void;
 	timerSoundEnabled: boolean;
 	toggleTimerSound: () => void;
@@ -244,6 +246,8 @@ export function NotchTab({
 	setPrayerAlertTypeValue,
 	prayerPreAlert,
 	togglePrayerPreAlert,
+	prayerLat,
+	prayerLon,
 	setPrayerCoordsValue,
 	timerSoundEnabled,
 	toggleTimerSound,
@@ -349,6 +353,10 @@ export function NotchTab({
 
 	const [detectingGps, setDetectingGps] = useState(false);
 	const [gpsStatusMsg, setGpsStatusMsg] = useState<string | null>(null);
+	const [prayerCityQuery, setPrayerCityQuery] = useState("");
+	const [prayerCityResults, setPrayerCityResults] = useState<CitySearchOption[]>([]);
+	const [prayerCitySearching, setPrayerCitySearching] = useState(false);
+	const [showPrayerCityDropdown, setShowPrayerCityDropdown] = useState(false);
 	const [customCountryMode, setCustomCountryMode] = useState(() => {
 		return Boolean(prayerCountry && !findCountry(prayerCountry));
 	});
@@ -362,6 +370,51 @@ export function NotchTab({
 
 	const matchedCountry = findCountry(prayerCountry);
 
+	useEffect(() => {
+		const q = prayerCityQuery.trim();
+		if (q.length < 2) {
+			setPrayerCityResults([]);
+			setPrayerCitySearching(false);
+			return;
+		}
+		let cancelled = false;
+		setPrayerCitySearching(true);
+		const timer = setTimeout(() => {
+			searchCities(q, lang, 6)
+				.then((results) => {
+					if (cancelled) return;
+					setPrayerCityResults(results);
+					setShowPrayerCityDropdown(true);
+				})
+				.catch(() => {
+					if (!cancelled) setPrayerCityResults([]);
+				})
+				.finally(() => {
+					if (!cancelled) setPrayerCitySearching(false);
+				});
+		}, 280);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [prayerCityQuery, lang]);
+
+	const handleSelectSearchedPrayerCity = (item: CitySearchOption) => {
+		const countryVal = item.country || prayerCountry || "";
+		setPrayerCoordsValue(String(item.latitude), String(item.longitude), item.name, countryVal);
+		const matched = findCountry(countryVal);
+		setCustomCountryMode(Boolean(countryVal && !matched));
+		setCustomCityMode(
+			Boolean(
+				!matched ||
+					!matched.cities.some((c) => c.name.toLowerCase() === item.name.toLowerCase())
+			)
+		);
+		setPrayerCityQuery(item.label);
+		setShowPrayerCityDropdown(false);
+		setPrayerCityResults([]);
+	};
+
 	const handleCountryChange = (countryName: string) => {
 		if (countryName === "custom") {
 			setCustomCountryMode(true);
@@ -372,13 +425,12 @@ export function NotchTab({
 		setPrayerCountryValue(countryName);
 		const cObj = POPULAR_PRAYER_COUNTRIES.find((c) => c.country === countryName);
 		if (cObj && cObj.cities.length > 0) {
-			const currentCityValid = cObj.cities.some(
+			const existingCity = cObj.cities.find(
 				(c) => c.name.toLowerCase() === prayerCity.toLowerCase()
 			);
-			if (!currentCityValid) {
-				setPrayerCityValue(cObj.cities[0].name);
-				setCustomCityMode(false);
-			}
+			const chosen = existingCity ?? cObj.cities[0];
+			setCustomCityMode(false);
+			setPrayerCoordsValue(String(chosen.lat), String(chosen.lon), chosen.name, countryName);
 		} else {
 			setPrayerCityValue("");
 		}
@@ -390,7 +442,17 @@ export function NotchTab({
 			return;
 		}
 		setCustomCityMode(false);
-		setPrayerCityValue(cityName);
+		const builtIn = findBuiltInCity(cityName, prayerCountry);
+		if (builtIn) {
+			setPrayerCoordsValue(
+				String(builtIn.city.lat),
+				String(builtIn.city.lon),
+				builtIn.city.name,
+				prayerCountry || builtIn.country.country
+			);
+		} else {
+			setPrayerCityValue(cityName);
+		}
 	};
 
 	const handleDetectDeviceLocation = async () => {
@@ -398,7 +460,11 @@ export function NotchTab({
 		setGpsStatusMsg(null);
 
 		try {
-			const detected = await detectLocation({ allowGps: true, forceRefresh: true });
+			const detected = await detectLocation({
+				allowGps: true,
+				forceRefresh: true,
+				language: lang
+			});
 			if (detected) {
 				const city = detected.city || "";
 				const country = detected.country || "";
@@ -413,6 +479,17 @@ export function NotchTab({
 			setDetectingGps(false);
 		}
 	};
+
+	const savedPrayerLocationLabel = (() => {
+		const place = [prayerCity, prayerCountry].filter(Boolean).join(" · ");
+		if (place) return place;
+		const latNum = prayerLat ? Number(prayerLat) : NaN;
+		const lonNum = prayerLon ? Number(prayerLon) : NaN;
+		if (Number.isFinite(latNum) && Number.isFinite(lonNum) && !(latNum === 0 && lonNum === 0)) {
+			return `${latNum.toFixed(2)}°, ${lonNum.toFixed(2)}°`;
+		}
+		return "";
+	})();
 
 	const handleToggleTestAthan = () => {
 		if (testingAthan) {
@@ -1165,12 +1242,18 @@ export function NotchTab({
 							</HeliumSelect>
 						</SettingRow>
 
-						{/* AUTO MODE: GPS detect button and status (City/Country completely hidden) */}
+						{/* AUTO MODE: GPS/IP detect button and status (City/Country completely hidden) */}
 						{prayerLocationMode === "auto" && (
 							<SettingRow
 								icon={Navigation}
 								label={n.deviceLocation}
-								desc={gpsStatusMsg ? gpsStatusMsg : n.deviceLocationDefaultDesc}
+								desc={
+									gpsStatusMsg
+										? gpsStatusMsg
+										: savedPrayerLocationLabel
+											? n.prayerCurrentLocation(savedPrayerLocationLabel)
+											: n.deviceLocationDefaultDesc
+								}
 							>
 								<button
 									type="button"
@@ -1185,9 +1268,77 @@ export function NotchTab({
 							</SettingRow>
 						)}
 
-						{/* MANUAL MODE: Country first, then dependent City dropdown */}
+						{/* MANUAL MODE: Live global city search + Country/City dropdowns */}
 						{prayerLocationMode === "manual" && (
 							<>
+								<div className="manual-city-input" style={{ marginTop: "6px", marginBottom: "6px" }}>
+									<div className="city-input-row">
+										<input
+											type="text"
+											placeholder={n.prayerCitySearchPlaceholder}
+											value={prayerCityQuery}
+											onChange={(e) => setPrayerCityQuery(e.target.value)}
+											onFocus={() =>
+												prayerCityResults.length > 0 && setShowPrayerCityDropdown(true)
+											}
+											onKeyDown={(e) => {
+												if (e.key === "Enter" && prayerCityResults.length > 0) {
+													e.preventDefault();
+													handleSelectSearchedPrayerCity(prayerCityResults[0]);
+												}
+												if (e.key === "Escape") {
+													setShowPrayerCityDropdown(false);
+												}
+											}}
+											onBlur={() => setTimeout(() => setShowPrayerCityDropdown(false), 150)}
+										/>
+										{prayerCityQuery && (
+											<button
+												type="button"
+												className="city-clear-btn"
+												onMouseDown={(e) => {
+													e.preventDefault();
+													setPrayerCityQuery("");
+													setPrayerCityResults([]);
+													setShowPrayerCityDropdown(false);
+												}}
+												title={n.clearCityTitle}
+											>
+												<X size={10} strokeWidth={2.5} />
+											</button>
+										)}
+									</div>
+									{showPrayerCityDropdown && (prayerCitySearching || prayerCityResults.length > 0 || prayerCityQuery.trim().length >= 2) && (
+										<div className="city-dropdown">
+											{prayerCitySearching ? (
+												<div className="city-dropdown-item" style={{ opacity: 0.7, cursor: "default" }}>
+													<span className="city-dropdown-name">{n.prayerSearchingCities}</span>
+												</div>
+											) : prayerCityResults.length === 0 ? (
+												<div className="city-dropdown-item" style={{ opacity: 0.7, cursor: "default" }}>
+													<span className="city-dropdown-name">{n.prayerNoCitiesFound}</span>
+												</div>
+											) : (
+												prayerCityResults.map((item) => (
+													<button
+														type="button"
+														key={`${item.name}-${item.latitude}-${item.longitude}`}
+														className="city-dropdown-item"
+														onMouseDown={(e) => {
+															e.preventDefault();
+															handleSelectSearchedPrayerCity(item);
+														}}
+													>
+														<span className="city-dropdown-name">{item.name}</span>
+														<span className="city-dropdown-country">
+															{[item.region, item.country].filter(Boolean).join(" · ")}
+														</span>
+													</button>
+												))
+											)}
+										</div>
+									)}
+								</div>
 								<SettingRow
 									icon={Globe}
 									label={n.country}

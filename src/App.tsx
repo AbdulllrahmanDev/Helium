@@ -1550,10 +1550,22 @@ function App() {
 		stopOnlineShare
 	} = useNotchShare({
 		windowLabel,
+		shelfItems,
 		shelfItemsRef,
 		addShelfItemsRef,
 		showShelfNoticeRef
 	});
+
+	const [shelfShareView, setShelfShareView] = useState<"qr" | "files">("qr");
+	useEffect(() => {
+		setShelfShareView("qr");
+	}, [lanDropSession?.url, onlineShareResult?.url]);
+	const showShelfQr = Boolean(onlineShareResult || lanDropSession) && shelfShareView === "qr";
+	const hasLiveShareRef = useRef(false);
+	hasLiveShareRef.current = Boolean(lanDropSession || onlineShareResult);
+	const shelfShareViewRef = useRef<"qr" | "files">(shelfShareView);
+	shelfShareViewRef.current = shelfShareView;
+	const shelfDragPrevShareViewRef = useRef<"qr" | "files">("qr");
 
 	// Picking a file back up is a drag-out gesture: press, move past a small
 	// threshold, and the OS takes over the drag. A press without movement is a
@@ -1901,6 +1913,7 @@ function App() {
 		let cancelled = false;
 
 		const shouldRouteDropToAi = () =>
+			!hasLiveShareRef.current &&
 			aiChatEnabledRef.current &&
 			(notchPanelModeRef.current === "ai-chat" ||
 				(!isOpenRef.current && lastPanelRef.current === "ai-chat"));
@@ -1923,10 +1936,19 @@ function App() {
 				}
 				return;
 			}
-			if (prev === "shelf") return;
+			if (prev === "shelf") {
+				if (hasLiveShareRef.current && shelfShareViewRef.current !== "files") {
+					shelfDragPrevShareViewRef.current = shelfShareViewRef.current;
+					shelfDragActiveRef.current = true;
+					setShelfShareView("files");
+				}
+				return;
+			}
 			shelfPrevModeRef.current = prev;
 			shelfPrevOpenRef.current = isOpenRef.current;
+			shelfDragPrevShareViewRef.current = shelfShareViewRef.current;
 			shelfDragActiveRef.current = true;
+			if (hasLiveShareRef.current) setShelfShareView("files");
 			setIsOpen(true);
 			setNotchPanelMode("shelf");
 		};
@@ -1942,6 +1964,7 @@ function App() {
 			if (shelfDragActiveRef.current) {
 				shelfDragActiveRef.current = false;
 				if (notchPanelModeRef.current === "shelf") {
+					if (hasLiveShareRef.current) setShelfShareView(shelfDragPrevShareViewRef.current);
 					setIsOpen(shelfPrevOpenRef.current);
 					setNotchPanelMode(shelfPrevModeRef.current);
 				}
@@ -1968,6 +1991,7 @@ function App() {
 			if (paths.length === 0 && !text) return;
 			if (paths.length > 0) addShelfItems(paths);
 			if (text) addShelfText(text);
+			if (hasLiveShareRef.current) setShelfShareView("files");
 			setIsOpen(true);
 			setNotchPanelMode("shelf");
 			collapseShelfSoon();
@@ -3480,7 +3504,7 @@ function App() {
 		if (notchPanelMode === "palette" && isOpen) return 480;
 		if (notchPanelMode === "screen-recorder" && isOpen) return 480;
 		if (notchPanelMode === "meeting-ai" && isOpen) return 440;
-		if (notchPanelMode === "shelf") return lanDropSession || onlineShareResult ? 480 : 380;
+		if (notchPanelMode === "shelf") return showShelfQr ? 480 : 380;
 		if (notchPanelMode === "command-center" && isOpen) return 350;
 		if (notchPanelMode === "notifications") return 370;
 		if (notchPanelMode === "wifi" || notchPanelMode === "bluetooth") return 350;
@@ -3546,7 +3570,7 @@ function App() {
 		// hover during an OS drag) and is sized to exactly one row of tiles,
 		// plus room for the scrollbar once the tiles overflow it.
 		if (notchPanelMode === "shelf") {
-			if (lanDropSession || onlineShareResult) return 236;
+			if (showShelfQr) return 236;
 			if (shelfItems.length === 0) return 148;
 			return shelfOverflowing ? 214 : 200;
 		}
@@ -5189,6 +5213,8 @@ function App() {
 											lanDropCopied={lanDropCopied}
 											setLanDropCopied={setLanDropCopied}
 											stopLanDrop={stopLanDrop}
+											shelfShareView={shelfShareView}
+											setShelfShareView={setShelfShareView}
 											shelfItems={shelfItems}
 											lanDropLoading={lanDropLoading}
 											onlineShareLoading={onlineShareLoading}

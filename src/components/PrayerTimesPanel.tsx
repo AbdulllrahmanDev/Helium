@@ -38,7 +38,13 @@ export interface PrayerTimesPanelProps {
 function statusLine(
 	data: PrayerTimesState,
 	statusStrings: TranslationDict["prayer"]["status"]
-): { text: string; tone: "error" | "stale" | "place" } {
+): { text: string; tone: "error" | "stale" | "place" | "loading" } {
+	if (data.loading) {
+		return {
+			text: data.loadingPhase === "locating" ? statusStrings.locating : statusStrings.fetching,
+			tone: "loading"
+		};
+	}
 	if (data.error === "location") return { text: statusStrings.errorLocation, tone: "error" };
 	if (data.error === "network") return { text: statusStrings.errorNetwork, tone: "error" };
 	if (data.error === "invalid") return { text: statusStrings.errorInvalid, tone: "error" };
@@ -169,17 +175,34 @@ export const PrayerTimesPanel: React.FC<PrayerTimesPanelProps> = ({
 					</div>
 				) : (
 					<div className={`prayer-footer-location is-${status.tone}`}>
-						{status.tone === "place" ? (
-							<MapPin size={10} strokeWidth={2} />
-						) : (
+						{status.tone === "error" || status.tone === "stale" ? (
 							<AlertCircle size={10} strokeWidth={2} />
+						) : (
+							<MapPin size={10} strokeWidth={2} />
 						)}
-						<span className="prayer-location-text" title={status.text}>
-							{status.text}
-						</span>
+						{status.tone === "error" ? (
+							<button
+								type="button"
+								className="prayer-location-text-btn"
+								title={`${status.text} — ${pt.status.openSettings}`}
+								onClick={() => invoke("prayer_open_settings").catch(() => {})}
+							>
+								{status.text}
+							</button>
+						) : (
+							<span className="prayer-location-text" title={status.text}>
+								{status.text}
+							</span>
+						)}
 						<button
+							type="button"
 							className="prayer-refresh-btn"
-							onClick={() => fetchTimings({ force: true })}
+							onClick={() =>
+								fetchTimings({
+									force: true,
+									reDetect: prayerData.locationMode === "auto"
+								})
+							}
 							title={pt.status.refresh}
 							aria-label={pt.status.refresh}
 							disabled={loading}

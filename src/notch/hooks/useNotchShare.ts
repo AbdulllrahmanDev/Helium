@@ -8,6 +8,7 @@ import type { LanDropSession, OnlineShareResult, ShelfItem } from "../types";
 
 export interface UseNotchShareOptions {
 	windowLabel: string;
+	shelfItems: ShelfItem[];
 	shelfItemsRef: MutableRefObject<ShelfItem[]>;
 	addShelfItemsRef: MutableRefObject<(paths: string[], source?: "local" | "lan-drop") => void>;
 	showShelfNoticeRef: MutableRefObject<(message: string) => void>;
@@ -15,6 +16,7 @@ export interface UseNotchShareOptions {
 
 export function useNotchShare({
 	windowLabel,
+	shelfItems,
 	shelfItemsRef,
 	addShelfItemsRef,
 	showShelfNoticeRef
@@ -177,6 +179,30 @@ export function useNotchShare({
 		}, 1000);
 		return () => window.clearInterval(timer);
 	}, [lanDropSession, lanDropConnected]);
+
+	// Keep active LAN Drop / Live Tunnel website in sync as shelf items change.
+	useEffect(() => {
+		if (!lanDropSession?.url && !onlineShareResult?.is_live_tunnel) return;
+		const payload = shelfItems.map((item) => ({
+			path: item.type === "file" ? (item.path ?? null) : null,
+			name: item.name,
+			text: item.type === "text" ? (item.text ?? "") : null
+		}));
+		let cancelled = false;
+		invoke<number>("lan_drop_update_items", { items: payload })
+			.then((count) => {
+				if (cancelled) return;
+				if (lanDropSession?.url) {
+					setLanDropSession((prev) =>
+						prev && prev.file_count !== count ? { ...prev, file_count: count } : prev
+					);
+				}
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [shelfItems, lanDropSession?.url, onlineShareResult?.is_live_tunnel]);
 
 	useEffect(() => {
 		if (windowLabel !== "main") return;

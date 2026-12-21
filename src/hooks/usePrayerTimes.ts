@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useSettingsSync } from "./useSettingsSync";
 import { getStoredLanguage, getTranslations } from "../i18n";
 import { detectLocation, geocodeCity } from "../utils/locationService";
+import { findBuiltInCity } from "../utils/prayerLocations";
 import { resolveAthanSoundUrl, type AthanSoundId } from "../utils/athanSounds";
 import {
 	PRE_ALERT_MINUTES,
@@ -27,7 +29,20 @@ export { PRAYER_NAMES_AR, PRAYER_REMINDERS } from "../utils/prayerContent";
 export { formatPrayerTime } from "../utils/prayerSchedule";
 
 export type PrayerError = "location" | "network" | "invalid";
+export type LoadingPhase = "idle" | "locating" | "fetching";
 export type BannerVariant = "athan" | "reminder";
+
+interface PrayerRefreshPayload {
+	reDetect?: boolean;
+	force?: boolean;
+	latitude?: number;
+	longitude?: number;
+	city?: string;
+	country?: string;
+	label?: string;
+}
+
+const EVT_PRAYER_REFRESH = "prayer-refresh";
 
 const STORAGE_KEY_TIMINGS = "helium-prayer-timings-cache";
 const STORAGE_KEY_DATE = "helium-prayer-date-cache";
@@ -87,39 +102,145 @@ async function fetchJson(url: string): Promise<unknown> {
 	}
 }
 
+function parseOptionalCoord(value: unknown): number | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "string" && value.trim() === "") return null;
+	const n = typeof value === "number" ? value : Number(String(value).trim());
+	if (!Number.isFinite(n) || n === 0) return null;
+	return n;
+}
+
+function isValidLatLon(lat: unknown, lon: unknown): lat is number {
+	return (
+		typeof lat === "number" &&
+		typeof lon === "number" &&
+		Number.isFinite(lat) &&
+		Number.isFinite(lon) &&
+		lat >= -90 &&
+		lat <= 90 &&
+		lon >= -180 &&
+		lon <= 180 &&
+		!(lat === 0 && lon === 0)
+	);
+}
+
 /** Manual place when set, otherwise detected location, otherwise the last one that worked. */
 async function resolvePlace(
 	mode: "auto" | "manual",
 	city: string,
 	country: string,
-	options?: { forceGps?: boolean; forceRefresh?: boolean; savedLat?: number | null; savedLon?: number | null }
+	options?: {
+		forceGps?: boolean;
+		forceRefresh?: boolean;
+		savedLat?: number | null;
+		savedLon?: number | null;
+	}
 ): Promise<Place | null> {
-	if (mode === "manual" && city.trim()) {
-		// If manual city is specified, try geocoding it to obtain exact coordinates
-		const geocoded = await geocodeCity(city.trim());
-		if (geocoded) {
-			const finalCountry = country.trim() || geocoded.country || "";
-			const label = [city.trim(), finalCountry].filter(Boolean).join(" · ");
+	const lang = getStoredLanguage();
+	const trimmedCity = city.trim();
+	const trimmedCountry = country.trim();
+
+	if (mode === "manual") {
+		if (!trimmedCity && !isValidLatLon(options?.savedLat, options?.savedLon)) {
+			return null;
+		}
+
+		// 1. Offline built-in city database (instant, zero network)
+		if (trimmedCity) {
+			const offline = findBuiltInCity(trimmedCity, trimmedCountry || undefined);
+			if (offline) {
+				const resolvedCountry = trimmedCountry || offline.country.country;
+				const place: Place = {
+					city: offline.city.name,
+					country: resolvedCountry,
+					latitude: offline.city.lat,
+					longitude: offline.city.lon,
+					label: [trimmedCity, resolvedCountry].filter(Boolean).join(" · ")
+				};
+				localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
+				return place;
+			}
+		}
+
+		// 2. Reuse saved coordinates if they match the currently selected manual city
+		const storedPlace = readJson<Place>(STORAGE_KEY_PLACE);
+		if (
+			isValidLatLon(options?.savedLat, options?.savedLon) &&
+			(!trimmedCity ||
+				(storedPlace?.city &&
+					storedPlace.city.trim().toLowerCase() === trimmedCity.toLowerCase()))
+		) {
+			const label =
+				storedPlace?.label ||
+				[trimmedCity, trimmedCountry].filter(Boolean).join(" · ") ||
+				`${options!.savedLat!.toFixed(2)}°, ${options!.savedLon!.toFixed(2)}°`;
 			const place: Place = {
-				city: city.trim(),
-				country: finalCountry,
-				latitude: geocoded.latitude,
-				longitude: geocoded.longitude,
+				city: trimmedCity || storedPlace?.city,
+				country: trimmedCountry || storedPlace?.country,
+				latitude: options!.savedLat!,
+				longitude: options!.savedLon!,
 				label
 			};
 			localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
 			return place;
 		}
 
-		return {
-			city: city.trim(),
-			country: country.trim(),
-			label: [city.trim(), country.trim()].filter(Boolean).join(" · ")
-		};
+		// 3. Geocode manual city name
+		if (trimmedCity) {
+			const geocoded = await geocodeCity(
+				[trimmedCity, trimmedCountry].filter(Boolean).join(", "),
+				lang
+			);
+			if (geocoded) {
+				const finalCountry = trimmedCountry || geocoded.country || "";
+				const place: Place = {
+					city: trimmedCity,
+					country: finalCountry,
+					latitude: geocoded.latitude,
+					longitude: geocoded.longitude,
+					label: [trimmedCity, finalCountry].filter(Boolean).join(" · ")
+				};
+				localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
+				return place;
+			}
+
+			return {
+				city: trimmedCity,
+				country: trimmedCountry,
+				label: [trimmedCity, trimmedCountry].filter(Boolean).join(" · ")
+			};
+		}
+
+		return null;
 	}
 
-	// 1. Automatic multi-tier detection (High-speed legal IP -> Timezone geocoding -> GPS)
-	const detected = await detectLocation({ allowGps: options?.forceGps, forceRefresh: options?.forceRefresh });
+	// Auto mode:
+	// 1. If not explicitly forcing a refresh, reuse valid saved coordinates immediately.
+	if (!options?.forceRefresh && !options?.forceGps && isValidLatLon(options?.savedLat, options?.savedLon)) {
+		const storedPlace = readJson<Place>(STORAGE_KEY_PLACE);
+		const placeCity = trimmedCity || storedPlace?.city;
+		const placeCountry = trimmedCountry || storedPlace?.country;
+		const label =
+			storedPlace?.label ||
+			[placeCity, placeCountry].filter(Boolean).join(" · ") ||
+			`${options!.savedLat!.toFixed(2)}°, ${options!.savedLon!.toFixed(2)}°`;
+		const place: Place = {
+			latitude: options!.savedLat!,
+			longitude: options!.savedLon!,
+			city: placeCity,
+			country: placeCountry,
+			label
+		};
+		localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
+		return place;
+	}
+
+	// 2. Multi-tier detection (GPS when requested -> concurrent Rust IP providers -> TimeZone -> Cache)
+	const detected = await detectLocation({
+		allowGps: options?.forceGps,
+		forceRefresh: options?.forceRefresh || options?.forceGps,
+		language: lang
+	});
 	if (detected) {
 		const place: Place = {
 			city: detected.city,
@@ -132,26 +253,23 @@ async function resolvePlace(
 		return place;
 	}
 
-	// 2. Fallback to saved coordinates from settings
-	if (
-		typeof options?.savedLat === "number" &&
-		typeof options?.savedLon === "number" &&
-		!isNaN(options.savedLat) &&
-		!isNaN(options.savedLon)
-	) {
-		const label = city ? [city, country].filter(Boolean).join(" · ") : `${options.savedLat.toFixed(2)}°, ${options.savedLon.toFixed(2)}°`;
+	// 3. Fallback to saved coordinates from settings
+	if (isValidLatLon(options?.savedLat, options?.savedLon)) {
+		const label = trimmedCity
+			? [trimmedCity, trimmedCountry].filter(Boolean).join(" · ")
+			: `${options!.savedLat!.toFixed(2)}°, ${options!.savedLon!.toFixed(2)}°`;
 		const place: Place = {
-			latitude: options.savedLat,
-			longitude: options.savedLon,
-			city: city || undefined,
-			country: country || undefined,
+			latitude: options!.savedLat!,
+			longitude: options!.savedLon!,
+			city: trimmedCity || undefined,
+			country: trimmedCountry || undefined,
 			label
 		};
 		localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
 		return place;
 	}
 
-	// 3. Fall through to last known place
+	// 4. Fall through to last known place
 	return readJson<Place>(STORAGE_KEY_PLACE);
 }
 
@@ -183,12 +301,13 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 	const [country, setCountry] = useState<string>(() => localStorage.getItem("helium-prayer-country") || "");
 	const [latitude, setLatitude] = useState<number | null>(() => {
 		const val = localStorage.getItem("helium-prayer-lat") || localStorage.getItem("bloom-prayer-lat");
-		return val ? parseFloat(val) : null;
+		return parseOptionalCoord(val);
 	});
 	const [longitude, setLongitude] = useState<number | null>(() => {
 		const val = localStorage.getItem("helium-prayer-lon") || localStorage.getItem("bloom-prayer-lon");
-		return val ? parseFloat(val) : null;
+		return parseOptionalCoord(val);
 	});
+	const [hydrated, setHydrated] = useState<boolean>(false);
 	const [resolvedPlace, setResolvedPlace] = useState<Place | null>(() => readJson<Place>(STORAGE_KEY_PLACE));
 	const [method, setMethod] = useState<string>(() => localStorage.getItem("helium-prayer-method") || "5");
 	const [timeOffset, setTimeOffset] = useState<number>(() => {
@@ -216,10 +335,12 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 	const [athanVariant, setAthanVariant] = useState<BannerVariant>("athan");
 	const [athanBannerVisible, setAthanBannerVisible] = useState(false);
 	const [loading, setLoading] = useState(false);
+	const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("idle");
 	const [error, setError] = useState<PrayerError | null>(null);
 
 	const lastTickRef = useRef<Date | null>(null);
 	const firedRef = useRef<string[]>(readJson<string[]>(STORAGE_KEY_FIRED) ?? []);
+	const requestSeqRef = useRef(0);
 
 	const wantedKey = cacheKeyFor({ date: today, locationMode, city, country, latitude, longitude, method });
 	// Times from another day, place or method are shown only until fresh ones arrive.
@@ -342,27 +463,103 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 		[deliver]
 	);
 
+	// Hydrate prayer settings from backend settings.json once on mount.
+	useEffect(() => {
+		let cancelled = false;
+		invoke<Record<string, unknown>>("load_settings")
+			.then((settings) => {
+				if (cancelled || !settings) return;
+				const has = (k: string) =>
+					Object.prototype.hasOwnProperty.call(settings, k) &&
+					settings[k] !== null &&
+					settings[k] !== undefined;
+
+				if (has("helium-prayer-enabled")) {
+					const v = settings["helium-prayer-enabled"];
+					setEnabled(v !== false && v !== "false");
+				}
+				if (has("helium-prayer-location-mode")) {
+					setLocationMode(settings["helium-prayer-location-mode"] === "manual" ? "manual" : "auto");
+				}
+				if (has("helium-prayer-city")) {
+					setCity(String(settings["helium-prayer-city"]));
+				}
+				if (has("helium-prayer-country")) {
+					setCountry(String(settings["helium-prayer-country"]));
+				}
+				if (has("helium-prayer-lat") || has("bloom-prayer-lat")) {
+					const rawLat = settings["helium-prayer-lat"] ?? settings["bloom-prayer-lat"];
+					const parsedLat = parseOptionalCoord(rawLat);
+					setLatitude(parsedLat);
+					if (parsedLat !== null) localStorage.setItem("helium-prayer-lat", String(parsedLat));
+				}
+				if (has("helium-prayer-lon") || has("bloom-prayer-lon")) {
+					const rawLon = settings["helium-prayer-lon"] ?? settings["bloom-prayer-lon"];
+					const parsedLon = parseOptionalCoord(rawLon);
+					setLongitude(parsedLon);
+					if (parsedLon !== null) localStorage.setItem("helium-prayer-lon", String(parsedLon));
+				}
+				if (has("helium-prayer-method")) {
+					const m = String(settings["helium-prayer-method"]).trim();
+					if (m) setMethod(m);
+				}
+				if (has("helium-prayer-time-offset")) {
+					const off = parseInt(String(settings["helium-prayer-time-offset"]), 10);
+					if (!isNaN(off)) setTimeOffset(off);
+				}
+				if (has("helium-prayer-alert-type")) {
+					setAlertType(String(settings["helium-prayer-alert-type"]));
+				}
+				if (has("helium-prayer-pre-alert")) {
+					const v = settings["helium-prayer-pre-alert"];
+					setPreAlertEnabled(v !== false && v !== "false");
+				}
+				if (has("helium-time-format-24h")) {
+					const v = settings["helium-time-format-24h"];
+					setTimeFormat24h(v === true || v === "true");
+				}
+			})
+			.catch(() => {})
+			.finally(() => {
+				if (!cancelled) setHydrated(true);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
 	// --- fetching (owner only) --------------------------------------------
 
 	const fetchTimings = useCallback(
-		async (options?: { force?: boolean; reDetect?: boolean }) => {
+		async (options?: { force?: boolean; reDetect?: boolean; placeOverride?: Place }) => {
 			if (!enabled) return;
+			const seq = ++requestSeqRef.current;
 			setLoading(true);
+			setLoadingPhase(options?.placeOverride ? "fetching" : "locating");
 			setError(null);
 			try {
-				const place = await resolvePlace(locationMode, city, country, {
-					forceGps: options?.reDetect,
-					forceRefresh: options?.force || options?.reDetect,
-					savedLat: latitude,
-					savedLon: longitude
-				});
+				const place =
+					options?.placeOverride ??
+					(await resolvePlace(locationMode, city, country, {
+						forceGps: options?.reDetect,
+						forceRefresh: options?.force || options?.reDetect,
+						savedLat: latitude,
+						savedLon: longitude
+					}));
+				if (seq !== requestSeqRef.current) return;
+
 				if (!place) {
 					setError("location");
 					return;
 				}
 				setResolvedPlace(place);
+				localStorage.setItem(STORAGE_KEY_PLACE, JSON.stringify(place));
 
-				if (typeof place.latitude === "number" && typeof place.longitude === "number") {
+				if (
+					typeof place.latitude === "number" &&
+					typeof place.longitude === "number" &&
+					isValidLatLon(place.latitude, place.longitude)
+				) {
 					setLatitude(place.latitude);
 					setLongitude(place.longitude);
 					localStorage.setItem("helium-prayer-lat", String(place.latitude));
@@ -372,14 +569,30 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 				const requestKey = cacheKeyFor({
 					date: new Date(),
 					locationMode,
-					city,
-					country,
+					city: place.city ?? city,
+					country: place.country ?? country,
 					latitude: place.latitude ?? latitude,
 					longitude: place.longitude ?? longitude,
 					method
 				});
 
-				const parsed = parseTimingsResponse(await fetchJson(buildTimingsUrl(place, method)));
+				setLoadingPhase("fetching");
+
+				let rawJson: unknown;
+				try {
+					rawJson = await invoke<unknown>("fetch_prayer_timings", {
+						latitude: isValidLatLon(place.latitude, place.longitude) ? place.latitude : null,
+						longitude: isValidLatLon(place.latitude, place.longitude) ? place.longitude : null,
+						city: place.city ?? null,
+						country: place.country ?? null,
+						method
+					});
+				} catch {
+					rawJson = await fetchJson(buildTimingsUrl(place, method));
+				}
+				if (seq !== requestSeqRef.current) return;
+
+				const parsed = parseTimingsResponse(rawJson);
 				if (!parsed) {
 					setError("invalid");
 					return;
@@ -392,28 +605,72 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 				localStorage.setItem(STORAGE_KEY_CACHE_KEY, requestKey);
 				if (parsed.hijri) localStorage.setItem(STORAGE_KEY_HIJRI, JSON.stringify(parsed.hijri));
 			} catch (err) {
+				if (seq !== requestSeqRef.current) return;
 				console.error("Prayer times request failed:", err);
 				setError("network");
 			} finally {
-				setLoading(false);
+				if (seq === requestSeqRef.current) {
+					setLoading(false);
+					setLoadingPhase("idle");
+				}
 			}
 		},
 		[enabled, locationMode, city, country, method, latitude, longitude]
 	);
 
-	// Fetch when there is nothing cached for this day, place and method.
+	// Fetch when there is nothing cached for this day, place and method (after hydration).
 	useEffect(() => {
-		if (!owner || !enabled) return;
+		if (!owner || !enabled || !hydrated) return;
 		if (timings && cachedKey === wantedKey) return;
 		void fetchTimings();
-	}, [owner, enabled, timings, cachedKey, wantedKey, fetchTimings]);
+	}, [owner, enabled, hydrated, timings, cachedKey, wantedKey, fetchTimings]);
 
 	// Try again later after a failure.
 	useEffect(() => {
-		if (!owner || !error) return;
+		if (!owner || !error || !hydrated) return;
 		const timer = setTimeout(() => void fetchTimings(), RETRY_AFTER_ERROR_MS);
 		return () => clearTimeout(timer);
-	}, [owner, error, fetchTimings]);
+	}, [owner, error, hydrated, fetchTimings]);
+
+	// Instant refresh triggered from Settings window.
+	useEffect(() => {
+		if (!owner) return;
+		const unlisten = listen<PrayerRefreshPayload | boolean>(EVT_PRAYER_REFRESH, (event) => {
+			const payload = event.payload;
+			if (payload && typeof payload === "object") {
+				if (
+					typeof payload.latitude === "number" &&
+					typeof payload.longitude === "number" &&
+					isValidLatLon(payload.latitude, payload.longitude)
+				) {
+					const label =
+						payload.label ||
+						[payload.city, payload.country].filter(Boolean).join(" · ") ||
+						`${payload.latitude.toFixed(2)}°, ${payload.longitude.toFixed(2)}°`;
+					void fetchTimings({
+						force: true,
+						placeOverride: {
+							latitude: payload.latitude,
+							longitude: payload.longitude,
+							city: payload.city,
+							country: payload.country,
+							label
+						}
+					});
+					return;
+				}
+				void fetchTimings({
+					force: payload.force !== false,
+					reDetect: payload.reDetect === true
+				});
+				return;
+			}
+			void fetchTimings({ force: true, reDetect: payload === true });
+		});
+		return () => {
+			unlisten.then((fn) => fn()).catch(() => {});
+		};
+	}, [owner, fetchTimings]);
 
 	// --- settings ----------------------------------------------------------
 
@@ -422,8 +679,8 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 		"helium-prayer-location-mode": (val) => setLocationMode(val === "manual" ? "manual" : "auto"),
 		"helium-prayer-city": (val) => setCity(typeof val === "string" ? val : ""),
 		"helium-prayer-country": (val) => setCountry(typeof val === "string" ? val : ""),
-		"helium-prayer-lat": (val) => setLatitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
-		"helium-prayer-lon": (val) => setLongitude(typeof val === "number" ? val : parseFloat(String(val)) || null),
+		"helium-prayer-lat": (val) => setLatitude(parseOptionalCoord(val)),
+		"helium-prayer-lon": (val) => setLongitude(parseOptionalCoord(val)),
 		"helium-prayer-method": (val) =>
 			setMethod(val != null && String(val).trim() !== "" ? String(val) : "5"),
 		"helium-prayer-time-offset": (val) => setTimeOffset(typeof val === "number" ? val : parseInt(String(val), 10) || 0),
@@ -553,6 +810,7 @@ export function usePrayerTimes({ owner = false }: UsePrayerTimesOptions = {}) {
 		athanBannerVisible,
 		setAthanBannerVisible,
 		loading,
+		loadingPhase,
 		error,
 		stale,
 		stopAthan,

@@ -18,8 +18,6 @@ const LOCAL_ONLY_KEYS = new Set([
 	"helium-prayer-resolved-location",
 	"helium-prayer-fired",
 	"helium-last-resolved-location",
-	"helium-prayer-lat",
-	"helium-prayer-lon",
 	"helium-language",
 	"zenith-first-run",
 	"zenith-app-version",
