@@ -1277,8 +1277,11 @@ export function useSettings() {
 		}
 	};
 
+	const [updateProgress, setUpdateProgress] = useState(0);
+
 	const installUpdate = async () => {
 		try {
+			setUpdateProgress(0);
 			setUpdateStatus("downloading");
 			await invoke("install_update");
 			setUpdateStatus("idle");
@@ -1292,14 +1295,19 @@ export function useSettings() {
 		const unlisten = listen<{ status: string; progress?: number }>(
 			"auto-update-status",
 			(event) => {
+				if (typeof event.payload.progress === "number") {
+					setUpdateProgress(Math.max(0, Math.min(100, event.payload.progress)));
+				}
 				switch (event.payload.status) {
 					case "downloading":
 						setUpdateStatus("downloading");
 						break;
 					case "installing":
+						setUpdateProgress(100);
 						setUpdateStatus("installing");
 						break;
 					case "done":
+						setUpdateProgress(0);
 						setUpdateStatus((prev) =>
 							prev === "downloading" || prev === "installing" ? "idle" : prev
 						);
@@ -3001,6 +3009,7 @@ export function useSettings() {
 
 		// Updates
 		updateStatus,
+		updateProgress,
 		updateVersion,
 		appVersion,
 		checkForUpdates,

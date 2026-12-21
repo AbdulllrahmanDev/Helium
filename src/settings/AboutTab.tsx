@@ -27,6 +27,7 @@ interface AboutTabProps {
 	autoUpdate: boolean;
 	toggleAutoUpdate: () => void;
 	updateStatus: string;
+	updateProgress?: number;
 	updateVersion: string;
 	checkForUpdates: () => void;
 	installUpdate: () => void;
@@ -41,6 +42,7 @@ export function AboutTab({
 	autoUpdate,
 	toggleAutoUpdate,
 	updateStatus,
+	updateProgress = 0,
 	updateVersion,
 	checkForUpdates,
 	installUpdate,
@@ -113,6 +115,11 @@ export function AboutTab({
 		[]
 	);
 
+	const isUpdatingBusy =
+		updateStatus === "checking" ||
+		updateStatus === "downloading" ||
+		updateStatus === "installing";
+
 	const getUpdateLabel = () => {
 		switch (updateStatus) {
 			case "checking":
@@ -122,7 +129,7 @@ export function AboutTab({
 			case "uptodate":
 				return ab.upToDate;
 			case "downloading":
-				return ab.downloadingUpdate;
+				return `${ab.downloadingUpdate} ${Math.round(updateProgress)}%`;
 			case "installing":
 				return ab.installing;
 			case "error":
@@ -199,8 +206,24 @@ export function AboutTab({
 					desc={getUpdateDesc()}
 					action
 					divider={false}
-					onClick={() => (updateStatus === "available" ? installUpdate() : checkForUpdates())}
+					onClick={() => {
+						if (isUpdatingBusy) return;
+						if (updateStatus === "available") installUpdate();
+						else checkForUpdates();
+					}}
 				/>
+				{(updateStatus === "downloading" || updateStatus === "installing") && (
+					<div className="about-update-progress-wrap">
+						<div className="about-update-progress-bar">
+							<div
+								className={`about-update-progress-fill${updateStatus === "installing" ? " is-installing" : ""}`}
+								style={{
+									width: `${updateStatus === "installing" ? 100 : Math.max(2, Math.min(100, updateProgress))}%`
+								}}
+							/>
+						</div>
+					</div>
+				)}
 			</div>
 
 			<div className="setting-group-label setting-group-label--spaced">{ab.dataGroup}</div>

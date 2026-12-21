@@ -1100,6 +1100,7 @@ function SettingsApp() {
 							autoUpdate={settings.autoUpdate}
 							toggleAutoUpdate={settings.toggleAutoUpdate}
 							updateStatus={settings.updateStatus}
+							updateProgress={settings.updateProgress}
 							updateVersion={settings.updateVersion}
 							checkForUpdates={settings.checkForUpdates}
 							installUpdate={settings.installUpdate}

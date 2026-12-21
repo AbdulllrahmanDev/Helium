@@ -1048,7 +1048,6 @@ function KeyboardNotch({ state, side = "right" }: { state: KeyboardHudState; sid
 // ─── Main Overlay Component ─────────────────────────────────────────────────
 
 function OverlayApp() {
-	const { t, dir } = useI18n();
 	useEffect(() => {
 		return initTheme();
 	}, []);
@@ -1061,12 +1060,9 @@ function OverlayApp() {
 		| "mic"
 		| "warmth"
 		| "splash"
-		| "updating"
 		| "radial"
 		| "converter";
 	const [mode, setMode] = useState<Mode>("idle");
-	const [updateStatus, setUpdateStatus] = useState<string>("checking");
-	const [updateProgress, setUpdateProgress] = useState(0);
 
 	// Mouse Radial Menu State
 	const [radialPosition, setRadialPosition] = useState<{
@@ -1292,7 +1288,7 @@ function OverlayApp() {
 			setMode("splash");
 			invoke("set_splash_fullscreen", { fullscreen: true });
 			if (version) localStorage.setItem("helium-app-version", version);
-			setTimeout(() => emit("splash-done"), 2300);
+			setTimeout(() => emit("splash-done"), 2850);
 		};
 
 		// First run or old version without version key — splash immediately
@@ -1415,29 +1411,6 @@ function OverlayApp() {
 			resetHideTimeout();
 		});
 
-		const autoUpdatePromise = listen<{ status: string; progress?: number }>(
-			"auto-update-status",
-			(event) => {
-				const { status, progress } = event.payload;
-				setUpdateStatus(status);
-				if (progress !== undefined) setUpdateProgress(progress);
-
-				if (status === "checking" || status === "downloading" || status === "installing") {
-					if (!splashActiveRef.current) {
-						splashActiveRef.current = true;
-						setMode("updating");
-						invoke("set_splash_fullscreen", { fullscreen: true });
-					}
-				} else if (status === "done") {
-					if (splashActiveRef.current) {
-						splashActiveRef.current = false;
-						setMode("idle");
-						invoke("set_splash_fullscreen", { fullscreen: false });
-					}
-				}
-			}
-		);
-
 		const radialOpenPromise = listen<{ x: number; y: number; width?: number; height?: number }>(
 			"radial-open",
 			(event) => {
@@ -1473,7 +1446,6 @@ function OverlayApp() {
 			keyboardHudPromise.then((fn) => fn());
 			micHudPromise.then((fn) => fn());
 			warmthHudPromise.then((fn) => fn());
-			autoUpdatePromise.then((fn) => fn());
 			radialOpenPromise.then((fn) => fn());
 			radialClosePromise.then((fn) => fn());
 			document.removeEventListener("contextmenu", preventContext);
@@ -1596,7 +1568,7 @@ function OverlayApp() {
 	}, []);
 
 	useEffect(() => {
-		if ((mode === "splash" || mode === "updating") && mixerExpanded) {
+		if (mode === "splash" && mixerExpanded) {
 			collapseMixer();
 		}
 	}, [mode, mixerExpanded, collapseMixer]);
@@ -1721,7 +1693,6 @@ function OverlayApp() {
 		const height = window.innerHeight;
 		if (
 			mode === "splash" ||
-			mode === "updating" ||
 			mode === "radial" ||
 			converterPhase === "donut" ||
 			converterPhase === "crop"
@@ -1772,7 +1743,7 @@ function OverlayApp() {
 				clearTimeout(timeoutRef.current);
 				timeoutRef.current = null;
 			}
-			setMode((prev) => (prev === "splash" || prev === "updating" ? prev : "converter"));
+			setMode((prev) => (prev === "splash" ? prev : "converter"));
 		} else {
 			setMode((prev) => (prev === "converter" ? "idle" : prev));
 		}
@@ -1803,23 +1774,21 @@ function OverlayApp() {
 						transition={{ duration: 0.3 }}
 					>
 						<div className="splash-stage" role="img" aria-label="Helium">
-							{/* Gradient blue arcs — dissolve like a mirage, zero rotation */}
+							{/* Gradient blue arcs — fade out smoothly in place */}
 							<motion.svg
 								className="splash-arcs"
 								viewBox="34 32 190 190"
 								fill="none"
 								xmlns="http://www.w3.org/2000/svg"
-								initial={{ scale: 0.82, opacity: 0, y: 0, filter: "blur(8px)" }}
+								initial={{ scale: 0.88, opacity: 0 }}
 								animate={{
-									scale: [0.82, 1, 1, 1.15],
-									opacity: [0, 1, 1, 0],
-									y: [0, 0, -3, -12],
-									filter: ["blur(8px)", "blur(0px)", "blur(0px)", "blur(16px)"]
+									scale: [0.88, 1, 1, 1],
+									opacity: [0, 1, 1, 0]
 								}}
 								transition={{
-									duration: 2.2,
-									times: [0, 0.24, 0.56, 1],
-									ease: ["easeOut", "easeInOut", "easeInOut"]
+									duration: 2.5,
+									times: [0, 0.22, 0.52, 1],
+									ease: ["easeOut", "linear", "easeOut"]
 								}}
 							>
 								<defs>
@@ -1846,70 +1815,38 @@ function OverlayApp() {
 								/>
 							</motion.svg>
 
-							{/* Small lower-left blue orb — glides downward toward the Dock and fades */}
+							{/* Small lower-left blue orb — drifts gently downward and fades out */}
 							<motion.div
 								className="splash-orb-bottom"
-								initial={{ scale: 0.82, opacity: 0, x: 0, y: 0 }}
+								initial={{ scale: 0.85, opacity: 0, y: 0 }}
 								animate={{
-									scale: [0.82, 1, 1, 0.45],
-									opacity: [0, 1, 1, 0.85, 0],
-									x: [0, 0, 0, 33.2],
-									y: [0, 0, -3, "calc(50vh - 24px)"]
+									scale: [0.85, 1, 1, 0.68],
+									opacity: [0, 1, 1, 0],
+									y: [0, 0, 0, "44vh"]
 								}}
 								transition={{
-									duration: 2.35,
-									times: [0, 0.22, 0.5, 1],
-									opacity: { duration: 2.35, times: [0, 0.22, 0.5, 0.88, 1] },
-									ease: ["easeOut", "easeInOut", [0.45, 0, 0.2, 1]]
+									duration: 3.1,
+									times: [0, 0.18, 0.44, 1],
+									ease: ["easeOut", "linear", [0.22, 1, 0.36, 1]]
 								}}
 							/>
 
-							{/* Large upper-right orange orb — glides upward to become the Notch */}
+							{/* Large upper-right orange orb — floats gently upward and fades out */}
 							<motion.div
 								className="splash-orb-top"
-								initial={{ scale: 0.82, opacity: 0, x: 0, y: 0 }}
+								initial={{ scale: 0.85, opacity: 0, y: 0 }}
 								animate={{
-									scale: [0.82, 1, 1.06, 0.55],
-									opacity: [0, 1, 1, 1, 0],
-									x: [0, 0, 0, -38.5],
-									y: [0, 0, -3, "calc(-50vh + 22px)"]
+									scale: [0.85, 1, 1, 0.68],
+									opacity: [0, 1, 1, 0],
+									y: [0, 0, 0, "-44vh"]
 								}}
 								transition={{
-									duration: 2.45,
-									times: [0, 0.22, 0.48, 1],
-									opacity: { duration: 2.45, times: [0, 0.22, 0.48, 0.9, 1] },
-									ease: ["easeOut", "easeInOut", [0.45, 0, 0.2, 1]]
+									duration: 3.1,
+									times: [0, 0.18, 0.44, 1],
+									ease: ["easeOut", "linear", [0.22, 1, 0.36, 1]]
 								}}
 								onAnimationComplete={onSplashComplete}
 							/>
-						</div>
-					</motion.div>
-				)}
-			</AnimatePresence>
-
-			{/* Auto-Update Splash */}
-			<AnimatePresence>
-				{mode === "updating" && (
-					<motion.div
-						className="update-splash"
-						dir={dir}
-						initial={{ opacity: 0 }}
-						animate={{ opacity: 1 }}
-						exit={{ opacity: 0 }}
-						transition={{ duration: 0.25 }}
-					>
-						<div className="update-splash-card">
-							<img src="/helium-white.svg" className="update-splash-logo" alt="Helium" draggable={false} />
-							<p className="update-splash-text">
-								{updateStatus === "checking" && t.overlayUi.checkingUpdates}
-								{updateStatus === "downloading" && t.overlayUi.downloadingUpdate(updateProgress)}
-								{updateStatus === "installing" && t.overlayUi.installingUpdate}
-							</p>
-							{updateStatus === "downloading" && (
-								<div className="update-progress-bar">
-									<div className="update-progress-fill" style={{ width: `${updateProgress}%` }} />
-								</div>
-							)}
 						</div>
 					</motion.div>
 				)}
@@ -1956,13 +1893,13 @@ function OverlayApp() {
 				browserDragEnabled={converterBrowserDrag}
 				outputMode={converterOutputMode}
 				outputFolder={converterOutputFolder}
-				suppressed={mode === "splash" || mode === "updating" || mode === "radial"}
+				suppressed={mode === "splash" || mode === "radial"}
 				onPhaseChange={handleConverterPhaseChange}
 				onRegionInvalidate={handleConverterRegionInvalidate}
 			/>
 
 			{/* Volume / Brightness Overlay */}
-			{mode !== "splash" && mode !== "updating" && mode !== "radial" && mode !== "converter" && (
+			{mode !== "splash" && mode !== "radial" && mode !== "converter" && (
 				<div
 					style={{
 						zoom: scale,
