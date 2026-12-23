@@ -170,7 +170,7 @@ mod tests {
     fn matches_sensitive_setting_keys() {
         assert!(is_sensitive_setting_key("helium-translator-api-key"));
         assert!(is_sensitive_setting_key("helium-translator-groq-api-key"));
-        assert!(is_sensitive_setting_key("helium-telegram-bot-token"));
+        assert!(is_sensitive_setting_key("helium-custom-bot-token"));
         assert!(is_sensitive_setting_key("helium-webhook-secret"));
         assert!(!is_sensitive_setting_key("helium-dock-mode"));
         assert!(!is_sensitive_setting_key("helium-excluded-apps"));

@@ -90,8 +90,8 @@ pub const LOCAL_MODEL_CATALOG: &[LocalModelSpec] = &[
         recommended_ram_gb: 16,
         tier: "smart",
         arabic_quality: "Very Good",
-        summary_en: "Much smarter reasoning, strong Arabic & coding, ideal for Telegram AI & automations.",
-        summary_ar: "ذكاء أعلى بكثير وفهم قوي للعربية والبرمجة، مثالي لبوت تيليجرام والأتمتة.",
+        summary_en: "Much smarter reasoning, strong Arabic & coding, ideal for long chats & automations.",
+        summary_ar: "ذكاء أعلى بكثير وفهم قوي للعربية والبرمجة، مثالي للمحادثات الطويلة والأتمتة.",
     },
     LocalModelSpec {
         id: "qwen2.5-14b-instruct-q4_k_m",
@@ -155,8 +155,8 @@ pub const LOCAL_MODEL_CATALOG: &[LocalModelSpec] = &[
         recommended_ram_gb: 16,
         tier: "smart",
         arabic_quality: "Excellent",
-        summary_en: "Google Gemma 4 E4B. Flagship compact intelligence for Telegram AI, emails & automations.",
-        summary_ar: "جيما 4 (E4B) من جوجل. ذكاء متقدم جداً لبوت تيليجرام وكتابة الإيميلات والأتمتة.",
+        summary_en: "Google Gemma 4 E4B. Flagship compact intelligence for chat, emails & automations.",
+        summary_ar: "جيما 4 (E4B) من جوجل. ذكاء متقدم جداً للمحادثة وكتابة الإيميلات والأتمتة.",
     },
 ];
 

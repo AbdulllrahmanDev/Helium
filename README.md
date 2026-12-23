@@ -80,7 +80,7 @@ Watch it transform.
   <img width="540" alt="AI Assistant" src="./assets/ai-chat.jpg" />
 </p>
 
-**Automations, n8n & Telegram** — Schedule recurring AI tasks, trigger local or cloud n8n workflows, review/approve email drafts in the Notch, and control your desktop remotely via Telegram.
+**Automations** — Run actions when an app opens or closes, at a set time, on battery or power changes, or when you go idle: change volume or brightness, launch apps, show a Notch alert, or call a webhook (n8n and similar tools work).
 
 <p align="center">
   <img width="540" alt="Automations" src="./assets/automations.jpg" />

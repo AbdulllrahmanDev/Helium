@@ -73,7 +73,10 @@
 
 - [x] Delete `radial/iconMap.tsx` (shadowed by `iconMap.ts`), `radial/RovylLogo.tsx` and `radial/mouseTrigger.ts` (no importers).
 
+## Task 8: Remove the Telegram feature
+
+- [x] Delete `telegram_bot.rs` (never compiled), `telegram-relay/`, the unused `automationsTab` translations and the README claim.
+
 ## Out of scope
 
-- `telegram_bot.rs` is not compiled and calls functions that no longer exist. Restoring or removing the feature is a product decision.
 - Splitting `App.tsx`, `useSettings.ts` and `ConverterTab.tsx`. That needs its own plan with manual UI testing.
