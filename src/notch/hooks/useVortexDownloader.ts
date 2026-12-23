@@ -114,6 +114,10 @@ export function useVortexDownloader({
 		mediaType: "video" | "audio";
 		quality: string;
 	} | null>(null);
+	const progressStateRef = useRef<{ maxPct: number; phase: 0 | 1 }>({
+		maxPct: 0,
+		phase: 0
+	});
 
 	const setMediaType = useCallback((nextType: "video" | "audio") => {
 		setMediaTypeState(nextType);
@@ -142,7 +146,33 @@ export function useVortexDownloader({
 	useEffect(() => {
 		if (windowLabel !== "main") return;
 		const unsubProg = listen<VortexProgressEvent>("vortex-progress", (e) => {
-			if (e.payload) setProgress(e.payload);
+			if (!e.payload) return;
+			const incoming = e.payload;
+			const state = progressStateRef.current;
+
+			if (incoming.stage === "preparing") {
+				setProgress({ ...incoming, percent: state.maxPct });
+				return;
+			}
+			if (incoming.stage === "processing") {
+				state.maxPct = Math.max(state.maxPct, 99);
+				setProgress({ ...incoming, percent: state.maxPct });
+				return;
+			}
+
+			// Detect video -> audio stream transition (yt-dlp resets % from ~100 back to 0).
+			if (state.phase === 0 && state.maxPct >= 82 && incoming.percent < 25) {
+				state.phase = 1;
+			}
+			const isAudio = activeParamsRef.current?.mediaType === "audio";
+			const mapped =
+				state.phase === 0
+					? incoming.percent * (isAudio ? 0.96 : 0.88)
+					: 88 + incoming.percent * 0.1;
+
+			const smoothPct = Math.min(98, Math.max(state.maxPct, mapped));
+			state.maxPct = smoothPct;
+			setProgress({ ...incoming, percent: smoothPct });
 		});
 		const unsubStatus = listen<{ stage: string; message: string }>("vortex-status", (e) => {
 			if (e.payload?.stage === "downloading_tool") {
@@ -217,6 +247,11 @@ export function useVortexDownloader({
 			setCompleted(null);
 			setMissingNoticeItem(null);
 			setActiveTitle(resolvedTitle);
+			const isResuming =
+				activeParamsRef.current?.url === targetUrl && progressStateRef.current.maxPct > 0;
+			if (!isResuming) {
+				progressStateRef.current = { maxPct: 0, phase: 0 };
+			}
 			activeParamsRef.current = {
 				url: targetUrl,
 				titleHint: resolvedTitle,
@@ -224,7 +259,7 @@ export function useVortexDownloader({
 				quality: activeQuality
 			};
 			setProgress((prev) =>
-				prev && prev.percent > 0 && overrideUrl === activeParamsRef.current?.url
+				prev && isResuming
 					? prev
 					: {
 							stage: "preparing",
@@ -316,6 +351,7 @@ export function useVortexDownloader({
 
 	const cancelDownload = useCallback(async () => {
 		activeParamsRef.current = null;
+		progressStateRef.current = { maxPct: 0, phase: 0 };
 		setPaused(false);
 		await invoke("vortex_cancel").catch(() => {});
 		setDownloading(false);
@@ -361,6 +397,25 @@ export function useVortexDownloader({
 		} catch {}
 	}, []);
 
+	const selectHistoryItem = useCallback((item: VortexDownloadResult) => {
+		setError(null);
+		setMissingNoticeItem(null);
+		setCompleted(item);
+	}, []);
+
+	const removeHistoryItems = useCallback((filepaths: string[]) => {
+		if (filepaths.length === 0) return;
+		const set = new Set(filepaths);
+		setHistory((prev) => {
+			const next = prev.filter((item) => !set.has(item.filepath));
+			try {
+				localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+			} catch {}
+			return next;
+		});
+		setCompleted((prev) => (prev && set.has(prev.filepath) ? null : prev));
+	}, []);
+
 	return {
 		query,
 		setQuery,
@@ -394,6 +449,8 @@ export function useVortexDownloader({
 		resetToIdle,
 		openFile,
 		revealFile,
-		openDownloadsFolder
+		openDownloadsFolder,
+		selectHistoryItem,
+		removeHistoryItems
 	};
 }

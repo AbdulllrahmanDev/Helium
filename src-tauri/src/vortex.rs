@@ -1,12 +1,12 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(target_os = "windows")]
@@ -656,6 +656,80 @@ fn extract_qualities_from_json(info: &serde_json::Value) -> Vec<VortexQualityOpt
         .collect()
 }
 
+fn run_ytdlp_with_timeout(
+    ytdlp: &Path,
+    args: &[&str],
+    timeout: Duration,
+    fallback_err: &str,
+) -> Result<String, String> {
+    let mut cmd = Command::new(ytdlp);
+    cmd.env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed to run yt-dlp: {e}"))?;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let out_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut s) = stdout {
+            let _ = s.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let err_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut s) = stderr {
+            let _ = s.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = out_handle.join();
+                    let _ = err_handle.join();
+                    return Err("Timed out while fetching media info".to_string());
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("Failed waiting for yt-dlp: {e}"));
+            }
+        }
+    };
+
+    let out_bytes = out_handle.join().unwrap_or_default();
+    let err_bytes = err_handle.join().unwrap_or_default();
+
+    if !status.success() {
+        let err = String::from_utf8_lossy(&err_bytes).trim().to_string();
+        return Err(if err.is_empty() {
+            fallback_err.to_string()
+        } else {
+            err.lines().last().unwrap_or(&err).chars().take(220).collect()
+        });
+    }
+
+    Ok(String::from_utf8_lossy(&out_bytes).into_owned())
+}
+
 #[tauri::command]
 pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeResult, String> {
     let trimmed = query.trim().to_string();
@@ -671,32 +745,23 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
         let ytdlp_clone = ytdlp.clone();
         let url_clone = trimmed.clone();
         let raw_json = tauri::async_runtime::spawn_blocking(move || {
-            let mut cmd = Command::new(&ytdlp_clone);
-            cmd.env("PYTHONUTF8", "1")
-                .env("PYTHONIOENCODING", "utf-8")
-                .args([
-                "--dump-single-json",
-                "--no-playlist",
-                "--no-warnings",
-                "--no-check-certificates",
-                "--extractor-args",
-                "youtube:player_client=visionos,web_embedded,web,android",
-                &url_clone,
-            ]);
-            #[cfg(target_os = "windows")]
-            cmd.creation_flags(CREATE_NO_WINDOW);
-            let out = cmd
-                .output()
-                .map_err(|e| format!("Failed to run yt-dlp: {e}"))?;
-            if !out.status.success() {
-                let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                return Err(if err.is_empty() {
-                    "Could not read media info from URL".to_string()
-                } else {
-                    err.lines().last().unwrap_or(&err).chars().take(220).collect()
-                });
-            }
-            Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+            run_ytdlp_with_timeout(
+                &ytdlp_clone,
+                &[
+                    "--dump-single-json",
+                    "--no-playlist",
+                    "--no-check-formats",
+                    "--no-warnings",
+                    "--no-check-certificates",
+                    "--socket-timeout",
+                    "10",
+                    "--extractor-retries",
+                    "1",
+                    &url_clone,
+                ],
+                Duration::from_secs(25),
+                "Could not read media info from URL",
+            )
         })
         .await
         .map_err(|e| format!("Probe task failed: {e}"))??;
@@ -757,30 +822,23 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
         let q_clone = trimmed.clone();
         let raw_json = tauri::async_runtime::spawn_blocking(move || {
             let search_arg = format!("ytsearch6:{q_clone}");
-            let mut cmd = Command::new(&ytdlp_clone);
-            cmd.env("PYTHONUTF8", "1")
-                .env("PYTHONIOENCODING", "utf-8")
-                .args([
-                "--flat-playlist",
-                "--dump-single-json",
-                "--no-warnings",
-                "--no-check-certificates",
-                &search_arg,
-            ]);
-            #[cfg(target_os = "windows")]
-            cmd.creation_flags(CREATE_NO_WINDOW);
-            let out = cmd
-                .output()
-                .map_err(|e| format!("Failed to run yt-dlp search: {e}"))?;
-            if !out.status.success() {
-                let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                return Err(if err.is_empty() {
-                    "Search failed".to_string()
-                } else {
-                    err.lines().last().unwrap_or(&err).chars().take(220).collect()
-                });
-            }
-            Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+            run_ytdlp_with_timeout(
+                &ytdlp_clone,
+                &[
+                    "--flat-playlist",
+                    "--dump-single-json",
+                    "--no-check-formats",
+                    "--no-warnings",
+                    "--no-check-certificates",
+                    "--socket-timeout",
+                    "10",
+                    "--extractor-retries",
+                    "1",
+                    &search_arg,
+                ],
+                Duration::from_secs(25),
+                "Search failed",
+            )
         })
         .await
         .map_err(|e| format!("Search task failed: {e}"))??;
@@ -924,9 +982,11 @@ pub async fn vortex_download(
             "--no-playlist".into(),
             "--continue".into(),
             "--concurrent-fragments".into(),
-            "8".into(),
+            "4".into(),
             "--http-chunk-size".into(),
             "10M".into(),
+            "--socket-timeout".into(),
+            "15".into(),
             "--no-check-formats".into(),
             "--no-warnings".into(),
             "--no-check-certificates".into(),
@@ -940,8 +1000,6 @@ pub async fn vortex_download(
             "--print-to-file".into(),
             "after_move:%(filepath)s".into(),
             path_file.to_string_lossy().into_owned(),
-            "--extractor-args".into(),
-            "youtube:player_client=visionos,web_embedded,web,android".into(),
             "-f".into(),
             selector,
             "-o".into(),

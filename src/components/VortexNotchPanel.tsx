@@ -5,6 +5,7 @@ import {
 	AlertTriangle,
 	ArrowLeft,
 	ArrowRight,
+	Check,
 	CheckCircle2,
 	ClipboardPaste,
 	Download,
@@ -19,6 +20,7 @@ import {
 	Play,
 	RotateCcw,
 	Search,
+	Trash2,
 	X
 } from "lucide-react";
 import { useI18n } from "../i18n";
@@ -64,6 +66,8 @@ interface VortexNotchPanelProps {
 	onOpenFile: (path: string, fallbackItem?: VortexDownloadResult) => void | Promise<void>;
 	onRevealFile: (path: string, fallbackItem?: VortexDownloadResult) => void | Promise<void>;
 	onOpenFolder: () => void | Promise<void>;
+	onSelectHistory: (item: VortexDownloadResult) => void;
+	onRemoveHistoryItems: (filepaths: string[]) => void;
 	onAddToShelf: (filepath: string) => void;
 }
 
@@ -156,6 +160,8 @@ export function VortexNotchPanel({
 	onOpenFile,
 	onRevealFile,
 	onOpenFolder,
+	onSelectHistory,
+	onRemoveHistoryItems,
 	onAddToShelf
 }: VortexNotchPanelProps) {
 	const { t } = useI18n();
@@ -163,6 +169,52 @@ export function VortexNotchPanel({
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const [copiedUrlChip, setCopiedUrlChip] = useState<{ url: string; domain: string } | null>(null);
 	const [addedToShelfPath, setAddedToShelfPath] = useState<string | null>(null);
+	const [selectMode, setSelectMode] = useState(false);
+	const [selectedPaths, setSelectedPaths] = useState<Set<string>>(() => new Set());
+
+	const canShowTrash =
+		history.length > 0 &&
+		!probing &&
+		!downloading &&
+		!paused &&
+		!completed &&
+		!probeResult &&
+		!error;
+	const allSelected = history.length > 0 && selectedPaths.size === history.length;
+
+	const exitSelectMode = () => {
+		setSelectMode(false);
+		setSelectedPaths(new Set());
+	};
+
+	const toggleSelectAll = () => {
+		if (allSelected) {
+			setSelectedPaths(new Set());
+		} else {
+			setSelectedPaths(new Set(history.map((h) => h.filepath)));
+		}
+	};
+
+	const toggleSelectItem = (filepath: string) => {
+		setSelectedPaths((prev) => {
+			const next = new Set(prev);
+			if (next.has(filepath)) next.delete(filepath);
+			else next.add(filepath);
+			return next;
+		});
+	};
+
+	const handleTrashClick = () => {
+		if (!selectMode) {
+			setSelectMode(true);
+			setSelectedPaths(new Set());
+			return;
+		}
+		if (selectedPaths.size > 0) {
+			onRemoveHistoryItems(Array.from(selectedPaths));
+		}
+		exitSelectMode();
+	};
 
 	useEffect(() => {
 		if (query.trim() || probeResult || downloading || completed) return;
@@ -224,6 +276,17 @@ export function VortexNotchPanel({
 					void onProbe();
 				}}
 			>
+				{canShowTrash && selectMode && (
+					<button
+						type="button"
+						className={`vortex-checkbox-btn${allSelected ? " is-checked" : ""}`}
+						title={vp.selectAll}
+						aria-label={vp.selectAll}
+						onClick={toggleSelectAll}
+					>
+						{allSelected && <Check size={11} strokeWidth={3} />}
+					</button>
+				)}
 				<div className="vortex-input-wrap">
 					<Search size={13} className="vortex-input-icon" />
 					<input
@@ -263,6 +326,32 @@ export function VortexNotchPanel({
 				>
 					<ClipboardPaste size={13} />
 				</button>
+				{canShowTrash && (
+					<>
+						<button
+							type="button"
+							className={`vortex-icon-btn${
+								selectMode && selectedPaths.size > 0 ? " is-delete-active" : ""
+							}`}
+							title={selectMode ? vp.deleteSelected : vp.selectToDelete}
+							aria-label={selectMode ? vp.deleteSelected : vp.selectToDelete}
+							onClick={handleTrashClick}
+						>
+							<Trash2 size={13} />
+						</button>
+						{selectMode && (
+							<button
+								type="button"
+								className="vortex-icon-btn"
+								title={vp.cancelBtn}
+								aria-label={vp.cancelBtn}
+								onClick={exitSelectMode}
+							>
+								<X size={13} />
+							</button>
+						)}
+					</>
+				)}
 				<button
 					type="button"
 					className="vortex-icon-btn"
@@ -393,62 +482,89 @@ export function VortexNotchPanel({
 				) : completed ? (
 					<div className="vortex-completed-card">
 						<div className="vortex-completed-head">
-							<CheckCircle2 size={18} className="vortex-success-icon" />
+							{missingPaths[completed.filepath] ? (
+								<AlertTriangle size={18} className="vortex-warn-icon" />
+							) : (
+								<CheckCircle2 size={18} className="vortex-success-icon" />
+							)}
 							<div className="vortex-completed-info">
-								<div className="vortex-completed-label">{vp.completed}</div>
-								<div className="vortex-completed-name" title={completed.filename}>
-									{completed.filename}
+								<div
+									className={`vortex-completed-label${
+										missingPaths[completed.filepath] ? " is-missing" : ""
+									}`}
+								>
+									{missingPaths[completed.filepath]
+										? vp.fileMissingBadge
+										: vp.completed}
 								</div>
-								<div className="vortex-completed-meta">
-									{completed.media_type.toUpperCase()} · {completed.filesize_str}
+								<div className="vortex-completed-name" title={completed.title || completed.filename}>
+									{completed.title || completed.filename}
+								</div>
+								<div className="vortex-completed-meta" title={completed.filename}>
+									{completed.media_type.toUpperCase()}
+									{completed.quality ? ` · ${completed.quality}` : ""}
+									{` · ${completed.filesize_str}`}
 								</div>
 							</div>
 						</div>
 						<div className="vortex-completed-actions">
-							<button
-								type="button"
-								className="vortex-action-btn is-primary"
-								onClick={() => void onOpenFile(completed.filepath, completed)}
-							>
-								<ExternalLink size={12} />
-								<span>{vp.openFile}</span>
-							</button>
-							<button
-								type="button"
-								className="vortex-action-btn"
-								title={vp.copyToDesktop}
-								onClick={() => void onCopyToDesktop(completed)}
-							>
-								<MonitorDown size={12} />
-								<span>{vp.copyToDesktop}</span>
-							</button>
-							<button
-								type="button"
-								className="vortex-action-btn"
-								onClick={() => void onRevealFile(completed.filepath, completed)}
-							>
-								<FolderOpen size={12} />
-								<span>{vp.revealFile}</span>
-							</button>
-							<button
-								type="button"
-								className="vortex-action-btn"
-								onClick={() => handleAddToShelf(completed.filepath)}
-							>
-								<Inbox size={12} />
-								<span>
-									{addedToShelfPath === completed.filepath
-										? vp.addedToShelf
-										: vp.addToShelf}
-								</span>
-							</button>
+							{missingPaths[completed.filepath] && completed.source_url ? (
+								<button
+									type="button"
+									className="vortex-action-btn is-primary"
+									onClick={() => void onRedownload(completed)}
+								>
+									<RotateCcw size={12} />
+									<span>{vp.redownloadBtn}</span>
+								</button>
+							) : (
+								<>
+									<button
+										type="button"
+										className="vortex-action-btn is-primary"
+										onClick={() => void onOpenFile(completed.filepath, completed)}
+									>
+										<ExternalLink size={12} />
+										<span>{vp.openFile}</span>
+									</button>
+									<button
+										type="button"
+										className="vortex-action-btn"
+										title={vp.copyToDesktop}
+										onClick={() => void onCopyToDesktop(completed)}
+									>
+										<MonitorDown size={12} />
+										<span>{vp.copyToDesktop}</span>
+									</button>
+									<button
+										type="button"
+										className="vortex-action-btn"
+										onClick={() => void onRevealFile(completed.filepath, completed)}
+									>
+										<FolderOpen size={12} />
+										<span>{vp.revealFile}</span>
+									</button>
+									<button
+										type="button"
+										className="vortex-action-btn"
+										onClick={() => handleAddToShelf(completed.filepath)}
+									>
+										<Inbox size={12} />
+										<span>
+											{addedToShelfPath === completed.filepath
+												? vp.addedToShelf
+												: vp.addToShelf}
+										</span>
+									</button>
+								</>
+							)}
 							<button
 								type="button"
 								className="vortex-action-btn is-icon-only"
 								title={vp.newDownload}
 								onClick={onReset}
 							>
-								{dir === "rtl" ? <ArrowRight size={13} /> : <ArrowLeft size={13} />}
+								{dir === "rtl" ? <ArrowLeft size={13} /> : <ArrowRight size={13} />}
 							</button>
 						</div>
 					</div>
@@ -646,62 +762,98 @@ export function VortexNotchPanel({
 						)}
 						{history.length > 0 ? (
 							<div className="vortex-list-wrap">
-								<div className="vortex-list-header">{vp.recentTitle}</div>
+								<div className="vortex-list-header">
+									<span>{vp.recentTitle}</span>
+								</div>
 								<div className="vortex-scroll-list">
 									{history.map((item) => {
 										const isMissing = Boolean(missingPaths[item.filepath]);
+										const isChecked = selectedPaths.has(item.filepath);
 										return (
-											<div key={item.filepath} className="vortex-history-row">
-												<button
-													type="button"
-													className="vortex-history-main"
-													onClick={() => void onOpenFile(item.filepath, item)}
-												>
+											<div
+												key={item.filepath}
+												className={`vortex-history-row${
+													selectMode && isChecked ? " is-selected" : ""
+												}`}
+												role="button"
+												tabIndex={0}
+												onClick={() => {
+													if (selectMode) {
+														toggleSelectItem(item.filepath);
+													} else {
+														onSelectHistory(item);
+													}
+												}}
+												onKeyDown={(e) => {
+													if (e.key === "Enter" || e.key === " ") {
+														e.preventDefault();
+														if (selectMode) {
+															toggleSelectItem(item.filepath);
+														} else {
+															onSelectHistory(item);
+														}
+													}
+												}}
+											>
+												{selectMode && (
+													<span
+														className={`vortex-checkbox${isChecked ? " is-checked" : ""}`}
+														aria-hidden="true"
+													>
+														{isChecked && <Check size={11} strokeWidth={3} />}
+													</span>
+												)}
+												<div className="vortex-history-main">
 													<span className="vortex-row-title">{item.title}</span>
 													<span className="vortex-row-sub">
 														{item.media_type.toUpperCase()} · {item.filesize_str}
 														{isMissing ? ` · ${vp.fileMissingBadge}` : ""}
 													</span>
-												</button>
-												<div className="vortex-history-actions">
-													{isMissing && item.source_url ? (
-														<button
-															type="button"
-															className="vortex-mini-btn is-warn"
-															title={vp.redownloadBtn}
-															onClick={() => void onRedownload(item)}
-														>
-															<RotateCcw size={12} />
-														</button>
-													) : (
-														<>
-															<button
-																type="button"
-																className="vortex-mini-btn"
-																title={vp.copyToDesktop}
-																onClick={() => void onCopyToDesktop(item)}
-															>
-																<MonitorDown size={12} />
-															</button>
-															<button
-																type="button"
-																className="vortex-mini-btn"
-																title={vp.revealFile}
-																onClick={() => void onRevealFile(item.filepath, item)}
-															>
-																<FolderOpen size={12} />
-															</button>
-															<button
-																type="button"
-																className="vortex-mini-btn"
-																title={vp.addToShelf}
-																onClick={() => handleAddToShelf(item.filepath)}
-															>
-																<Inbox size={12} />
-															</button>
-														</>
-													)}
 												</div>
+												{!selectMode && (
+													<div
+														className="vortex-history-actions"
+														onClick={(e) => e.stopPropagation()}
+													>
+														{isMissing && item.source_url ? (
+															<button
+																type="button"
+																className="vortex-mini-btn is-warn"
+																title={vp.redownloadBtn}
+																onClick={() => void onRedownload(item)}
+															>
+																<RotateCcw size={12} />
+															</button>
+														) : (
+															<>
+																<button
+																	type="button"
+																	className="vortex-mini-btn"
+																	title={vp.copyToDesktop}
+																	onClick={() => void onCopyToDesktop(item)}
+																>
+																	<MonitorDown size={12} />
+																</button>
+																<button
+																	type="button"
+																	className="vortex-mini-btn"
+																	title={vp.revealFile}
+																	onClick={() => void onRevealFile(item.filepath, item)}
+																>
+																	<FolderOpen size={12} />
+																</button>
+																<button
+																	type="button"
+																	className="vortex-mini-btn"
+																	title={vp.addToShelf}
+																	onClick={() => handleAddToShelf(item.filepath)}
+																>
+																	<Inbox size={12} />
+																</button>
+															</>
+														)}
+													</div>
+												)}
 											</div>
 										);
 									})}

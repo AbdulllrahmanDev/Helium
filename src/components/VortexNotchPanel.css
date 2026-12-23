@@ -110,6 +110,46 @@
 	cursor: default;
 }
 
+.vortex-icon-btn.is-delete-active {
+	border-color: rgba(248, 113, 113, 0.45);
+	color: #f87171;
+}
+
+.vortex-icon-btn.is-delete-active:hover {
+	background: rgba(248, 113, 113, 0.14);
+	border-color: rgba(248, 113, 113, 0.7);
+}
+
+.vortex-checkbox-btn,
+.vortex-checkbox {
+	width: 17px;
+	height: 17px;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 5px;
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	background: rgba(255, 255, 255, 0.04);
+	color: #090b10;
+	padding: 0;
+	transition: background 140ms ease, border-color 140ms ease;
+}
+
+.vortex-checkbox-btn {
+	cursor: pointer;
+}
+
+.vortex-checkbox-btn:hover {
+	border-color: rgba(255, 255, 255, 0.55);
+}
+
+.vortex-checkbox-btn.is-checked,
+.vortex-checkbox.is-checked {
+	background: #ffffff;
+	border-color: #ffffff;
+}
+
 .vortex-notice-banner {
 	flex-shrink: 0;
 	padding: 4px 9px;
@@ -318,6 +358,9 @@
 }
 
 .vortex-list-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	font-size: 10.5px;
 	font-weight: 600;
 	color: rgba(255, 255, 255, 0.46);
@@ -361,18 +404,28 @@
 	border-color: rgba(255, 255, 255, 0.18);
 }
 
+.vortex-history-row {
+	cursor: pointer;
+	transition: background 140ms ease, border-color 140ms ease;
+}
+
+.vortex-history-row:hover {
+	background: rgba(255, 255, 255, 0.085);
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.vortex-history-row.is-selected {
+	background: rgba(255, 255, 255, 0.09);
+	border-color: rgba(255, 255, 255, 0.24);
+}
+
 .vortex-history-main {
 	flex: 1;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
-	border: none;
-	background: transparent;
-	color: inherit;
 	text-align: start;
-	padding: 0;
-	cursor: pointer;
 }
 
 .vortex-history-actions {
@@ -404,6 +457,17 @@
 	border-color: rgba(245, 158, 11, 0.4);
 	background: rgba(245, 158, 11, 0.15);
 	color: #fcd34d;
+}
+
+.vortex-mini-btn.is-remove {
+	border-color: transparent;
+	background: transparent;
+	color: rgba(255, 255, 255, 0.35);
+}
+
+.vortex-mini-btn.is-remove:hover {
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.9);
 }
 
 .vortex-row-main {
@@ -763,6 +827,11 @@
 	flex-shrink: 0;
 }
 
+.vortex-warn-icon {
+	color: #facc15;
+	flex-shrink: 0;
+}
+
 .vortex-completed-info {
 	flex: 1;
 	min-width: 0;
@@ -775,6 +844,10 @@
 	font-size: 10.5px;
 	font-weight: 600;
 	color: #4ade80;
+}
+
+.vortex-completed-label.is-missing {
+	color: #facc15;
 }
 
 .vortex-completed-name {

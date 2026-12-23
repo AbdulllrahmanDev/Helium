@@ -5322,6 +5322,8 @@ function App() {
 													onCopyToDesktop={vortex.copyToDesktop}
 													onRedownload={vortex.redownloadItem}
 													onOpenFolder={vortex.openDownloadsFolder}
+													onSelectHistory={vortex.selectHistoryItem}
+													onRemoveHistoryItems={vortex.removeHistoryItems}
 													onAddToShelf={(filepath) => addShelfItemsRef.current([filepath], "local")}
 												/>
 											</motion.div>
