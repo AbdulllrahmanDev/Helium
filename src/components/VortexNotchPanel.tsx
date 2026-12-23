@@ -71,6 +71,16 @@ interface VortexNotchPanelProps {
 	onAddToShelf: (filepath: string) => void;
 }
 
+function toHeliumMediaUrl(filepath: string): string {
+	return `http://helium-media.localhost/stream?path=${encodeURIComponent(filepath)}`;
+}
+
+function isAudioFile(item: VortexDownloadResult): boolean {
+	if (item.media_type.toLowerCase() === "audio") return true;
+	const lower = (item.filepath || item.filename || "").toLowerCase();
+	return /\.(mp3|m4a|wav|ogg|opus|flac|aac)$/.test(lower);
+}
+
 function extractDomain(rawUrl: string): string | null {
 	try {
 		const u = new URL(rawUrl.trim());
@@ -507,6 +517,26 @@ export function VortexNotchPanel({
 								</div>
 							</div>
 						</div>
+						{!missingPaths[completed.filepath] && completed.filepath && (
+							isAudioFile(completed) ? (
+								<audio
+									key={completed.filepath}
+									className="vortex-preview-audio"
+									controls
+									preload="metadata"
+									src={toHeliumMediaUrl(completed.filepath)}
+								/>
+							) : (
+								<video
+									key={completed.filepath}
+									className="vortex-preview-video"
+									controls
+									playsInline
+									preload="metadata"
+									src={toHeliumMediaUrl(completed.filepath)}
+								/>
+							)
+						)}
 						<div className="vortex-completed-actions">
 							{missingPaths[completed.filepath] && completed.source_url ? (
 								<button

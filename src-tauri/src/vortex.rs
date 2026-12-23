@@ -1,7 +1,7 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1436,6 +1436,242 @@ pub async fn vortex_check_ytdlp_update(app: AppHandle) -> Result<VortexUpdateChe
     })
 }
 
+fn percent_decode_utf8(input: &str) -> Result<String, String> {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err("Invalid percent encoding".to_string());
+            }
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3])
+                .map_err(|_| "Invalid percent encoding".to_string())?;
+            let val = u8::from_str_radix(hex, 16)
+                .map_err(|_| "Invalid percent encoding".to_string())?;
+            out.push(val);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| "Invalid UTF-8 path".to_string())
+}
+
+fn media_mime_for_path(path: &Path) -> Option<&'static str> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())?
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "mp4" | "m4v" => Some("video/mp4"),
+        "webm" => Some("video/webm"),
+        "mkv" => Some("video/x-matroska"),
+        "mov" => Some("video/quicktime"),
+        "avi" => Some("video/x-msvideo"),
+        "mp3" => Some("audio/mpeg"),
+        "m4a" => Some("audio/mp4"),
+        "wav" => Some("audio/wav"),
+        "ogg" | "opus" => Some("audio/ogg"),
+        "flac" => Some("audio/flac"),
+        "aac" => Some("audio/aac"),
+        _ => None,
+    }
+}
+
+fn parse_byte_range(header: &str, file_len: u64, max_chunk: u64) -> Option<(u64, u64)> {
+    if file_len == 0 {
+        return None;
+    }
+    let spec = header.trim().strip_prefix("bytes=")?;
+    let first = spec.split(',').next()?.trim();
+    let (start_s, end_s) = first.split_once('-')?;
+    let start_s = start_s.trim();
+    let end_s = end_s.trim();
+
+    if start_s.is_empty() {
+        let suffix: u64 = end_s.parse().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = file_len.saturating_sub(suffix);
+        return Some((start, file_len - 1));
+    }
+
+    let start: u64 = start_s.parse().ok()?;
+    if start >= file_len {
+        return None;
+    }
+
+    let end = if end_s.is_empty() {
+        if max_chunk > 0 {
+            start.saturating_add(max_chunk.saturating_sub(1)).min(file_len - 1)
+        } else {
+            file_len - 1
+        }
+    } else {
+        let parsed_end: u64 = end_s.parse().ok()?;
+        if parsed_end < start {
+            return None;
+        }
+        parsed_end.min(file_len - 1)
+    };
+
+    Some((start, end))
+}
+
+fn media_error_response(
+    status: tauri::http::StatusCode,
+    msg: &str,
+) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .header("Access-Control-Allow-Origin", "*")
+        .body(msg.as_bytes().to_vec())
+        .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
+pub(crate) fn handle_media_protocol_request(
+    request: tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    use tauri::http::{Method, Response, StatusCode};
+
+    if request.method() == Method::OPTIONS {
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Allow-Headers", "Range")
+            .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+            .body(Vec::new())
+            .unwrap_or_else(|_| Response::new(Vec::new()));
+    }
+
+    if request.method() != Method::GET && request.method() != Method::HEAD {
+        return media_error_response(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed");
+    }
+
+    let raw_path = request
+        .uri()
+        .query()
+        .and_then(|q| {
+            q.split('&').find_map(|pair| {
+                let (k, v) = pair.split_once('=')?;
+                if k == "path" {
+                    Some(v)
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or("");
+
+    if raw_path.is_empty() {
+        return media_error_response(StatusCode::BAD_REQUEST, "Missing path");
+    }
+
+    let Ok(decoded_path) = percent_decode_utf8(raw_path) else {
+        return media_error_response(StatusCode::BAD_REQUEST, "Invalid path encoding");
+    };
+
+    let path_obj = Path::new(&decoded_path);
+    let Some(mime) = media_mime_for_path(path_obj) else {
+        return media_error_response(StatusCode::FORBIDDEN, "Unsupported media type");
+    };
+
+    let Ok(meta) = std::fs::metadata(path_obj) else {
+        return media_error_response(StatusCode::NOT_FOUND, "File not found");
+    };
+    if !meta.is_file() {
+        return media_error_response(StatusCode::NOT_FOUND, "File not found");
+    }
+    let file_len = meta.len();
+
+    if let Some(range_val) = request.headers().get(tauri::http::header::RANGE) {
+        let range_str = range_val.to_str().unwrap_or("");
+        let Some((start, end)) = parse_byte_range(range_str, file_len, 2 * 1024 * 1024) else {
+            return Response::builder()
+                .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                .header("Content-Range", format!("bytes */{file_len}"))
+                .header("Accept-Ranges", "bytes")
+                .header("Access-Control-Allow-Origin", "*")
+                .body(Vec::new())
+                .unwrap_or_else(|_| Response::new(Vec::new()));
+        };
+
+        let chunk_len = end - start + 1;
+        let content_range = format!("bytes {start}-{end}/{file_len}");
+
+        if request.method() == Method::HEAD {
+            return Response::builder()
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header("Content-Type", mime)
+                .header("Content-Length", chunk_len.to_string())
+                .header("Content-Range", content_range)
+                .header("Accept-Ranges", "bytes")
+                .header("Access-Control-Allow-Origin", "*")
+                .body(Vec::new())
+                .unwrap_or_else(|_| Response::new(Vec::new()));
+        }
+
+        let mut file = match std::fs::File::open(path_obj) {
+            Ok(f) => f,
+            Err(_) => return media_error_response(StatusCode::NOT_FOUND, "File not found"),
+        };
+        if file.seek(SeekFrom::Start(start)).is_err() {
+            return media_error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to seek media file",
+            );
+        }
+        let mut buf = Vec::with_capacity(chunk_len as usize);
+        if file.take(chunk_len).read_to_end(&mut buf).is_err() {
+            return media_error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to read media file",
+            );
+        }
+
+        return Response::builder()
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header("Content-Type", mime)
+            .header("Content-Length", buf.len().to_string())
+            .header("Content-Range", content_range)
+            .header("Accept-Ranges", "bytes")
+            .header("Access-Control-Allow-Origin", "*")
+            .body(buf)
+            .unwrap_or_else(|_| Response::new(Vec::new()));
+    }
+
+    if request.method() == Method::HEAD {
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header("Content-Type", mime)
+            .header("Content-Length", file_len.to_string())
+            .header("Accept-Ranges", "bytes")
+            .header("Access-Control-Allow-Origin", "*")
+            .body(Vec::new())
+            .unwrap_or_else(|_| Response::new(Vec::new()));
+    }
+
+    let Ok(buf) = std::fs::read(path_obj) else {
+        return media_error_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to read media file",
+        );
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header("Content-Type", mime)
+        .header("Content-Length", buf.len().to_string())
+        .header("Accept-Ranges", "bytes")
+        .header("Access-Control-Allow-Origin", "*")
+        .body(buf)
+        .unwrap_or_else(|_| Response::new(Vec::new()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1505,5 +1741,54 @@ mod tests {
         assert!(!is_supported_media_url("https://github.com/AbdulllrahmanDev/Helium"));
         assert!(!is_supported_media_url("https://www.youtube.com/"));
         assert!(!is_supported_media_url("not a url"));
+    }
+
+    #[test]
+    fn decodes_utf8_percent_encoded_paths() {
+        let encoded = "C%3A%5CUsers%5CDev%5C%D9%81%D9%8A%D8%AF%D9%8A%D9%88%20%2B%20test.mp4";
+        let decoded = percent_decode_utf8(encoded).expect("valid utf-8 percent encoding");
+        assert_eq!(decoded, "C:\\Users\\Dev\\فيديو + test.mp4");
+        assert!(percent_decode_utf8("bad%2").is_err());
+    }
+
+    #[test]
+    fn allows_only_media_mime_types() {
+        assert_eq!(
+            media_mime_for_path(Path::new("clip.MP4")),
+            Some("video/mp4")
+        );
+        assert_eq!(
+            media_mime_for_path(Path::new("track.mp3")),
+            Some("audio/mpeg")
+        );
+        assert_eq!(
+            media_mime_for_path(Path::new("audio.m4a")),
+            Some("audio/mp4")
+        );
+        assert_eq!(media_mime_for_path(Path::new("secret.txt")), None);
+        assert_eq!(media_mime_for_path(Path::new("config.json")), None);
+    }
+
+    #[test]
+    fn parses_http_byte_ranges_with_chunk_cap() {
+        // Open-ended range caps at max_chunk
+        assert_eq!(
+            parse_byte_range("bytes=0-", 10_000_000, 2_097_152),
+            Some((0, 2_097_151))
+        );
+        // Explicit range
+        assert_eq!(
+            parse_byte_range("bytes=100-299", 1000, 2_097_152),
+            Some((100, 299))
+        );
+        // Suffix range
+        assert_eq!(
+            parse_byte_range("bytes=-250", 1000, 2_097_152),
+            Some((750, 999))
+        );
+        // Out of bounds / invalid
+        assert_eq!(parse_byte_range("bytes=1000-", 1000, 2_097_152), None);
+        assert_eq!(parse_byte_range("bytes=500-200", 1000, 2_097_152), None);
+        assert_eq!(parse_byte_range("items=0-10", 1000, 2_097_152), None);
     }
 }

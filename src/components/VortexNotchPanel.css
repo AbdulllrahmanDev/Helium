@@ -504,9 +504,21 @@
 	font-weight: 600;
 }
 
-.vortex-media-card,
-.vortex-download-card,
 .vortex-completed-card {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-start;
+	gap: 6px;
+	padding: 8px 10px;
+	border-radius: 13px;
+	background: rgba(255, 255, 255, 0.045);
+	border: 1px solid rgba(255, 255, 255, 0.085);
+}
+
+.vortex-media-card,
+.vortex-download-card {
 	flex: 1;
 	min-height: 0;
 	display: flex;
@@ -863,7 +875,35 @@
 	color: rgba(255, 255, 255, 0.55);
 }
 
+.vortex-preview-video {
+	width: 100%;
+	flex: 1;
+	min-height: 0;
+	max-height: 112px;
+	display: block;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	outline: none;
+	border-radius: 6px;
+	object-fit: contain;
+	color-scheme: dark;
+}
+
+.vortex-preview-audio {
+	width: 100%;
+	height: 34px;
+	margin-block: auto;
+	display: block;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	outline: none;
+	color-scheme: dark;
+}
+
 .vortex-completed-actions {
+	margin-top: auto;
 	display: flex;
 	align-items: center;
 	gap: 5px;

@@ -224,6 +224,11 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![]),
         ))
+        .register_asynchronous_uri_scheme_protocol("helium-media", |_ctx, request, responder| {
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(crate::vortex::handle_media_protocol_request(request));
+            });
+        })
         .invoke_handler(tauri::generate_handler![
             hide_native_osd,
             open_settings_window,
