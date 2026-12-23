@@ -1,10 +1,11 @@
 use crate::lan_drop::LanDropFileInput;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Cursor, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 use zip::write::SimpleFileOptions;
@@ -127,6 +128,21 @@ fn find_cloudflared(app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
+pub fn is_allowed_cloudflared_redirect(url: &reqwest::Url) -> bool {
+    if url.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.to_ascii_lowercase();
+    host == "github.com"
+        || host == "objects.githubusercontent.com"
+        || host == "release-assets.githubusercontent.com"
+        || host.ends_with(".githubusercontent.com")
+        || host.ends_with(".github.com")
+}
+
 async fn ensure_cloudflared(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(existing) = find_cloudflared(app) {
         return Ok(existing);
@@ -142,7 +158,15 @@ async fn ensure_cloudflared(app: &AppHandle) -> Result<PathBuf, String> {
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(120))
-        .redirect(reqwest::redirect::Policy::none())
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                attempt.error("Too many redirects while downloading cloudflared")
+            } else if is_allowed_cloudflared_redirect(attempt.url()) {
+                attempt.follow()
+            } else {
+                attempt.error("Blocked redirect to untrusted host")
+            }
+        }))
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
@@ -438,6 +462,97 @@ fn build_upload_payload(items: &[LanDropFileInput]) -> Result<(String, Vec<u8>),
     Ok(("helium-share.zip".to_string(), buf.into_inner()))
 }
 
+fn format_stderr_tail(lines: &Arc<Mutex<VecDeque<String>>>) -> Option<String> {
+    let guard = lines.lock().unwrap_or_else(|e| e.into_inner());
+    let last = guard.back()?.trim();
+    if last.is_empty() {
+        None
+    } else {
+        let truncated: String = last.chars().take(200).collect();
+        Some(truncated)
+    }
+}
+
+fn spawn_cloudflared_attempt(
+    binary: &Path,
+    local_target: &str,
+    extra_args: &[&str],
+    timeout: Duration,
+) -> Result<(Child, String), String> {
+    let mut cmd = Command::new(binary);
+    cmd.args(["tunnel", "--url", local_target, "--no-autoupdate"])
+        .args(extra_args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed to launch cloudflared: {e}"))?;
+
+    let stderr = child.stderr.take();
+    let (tx, rx) = mpsc::channel::<String>();
+    let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(10)));
+
+    if let Some(err_stream) = stderr {
+        let tail_ref = Arc::clone(&stderr_tail);
+        std::thread::Builder::new()
+            .name("helium-cloudflared-stderr".to_string())
+            .spawn(move || {
+                let reader = BufReader::new(err_stream);
+                let mut sent_url = false;
+                for line in reader.lines().map_while(Result::ok) {
+                    if !sent_url {
+                        let trimmed = line.trim();
+                        if !trimmed.is_empty() {
+                            let mut guard = tail_ref.lock().unwrap_or_else(|e| e.into_inner());
+                            if guard.len() >= 10 {
+                                guard.pop_front();
+                            }
+                            guard.push_back(trimmed.to_string());
+                        }
+                        if let Some(url) = extract_trycloudflare_url(&line) {
+                            let _ = tx.send(url);
+                            sent_url = true;
+                        }
+                    }
+                }
+            })
+            .ok();
+    }
+
+    let deadline = Instant::now() + timeout;
+    let mut public_base: Option<String> = None;
+
+    while Instant::now() < deadline {
+        if let Ok(url) = rx.recv_timeout(Duration::from_millis(120)) {
+            public_base = Some(url);
+            break;
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            let detail = format_stderr_tail(&stderr_tail);
+            return Err(match detail {
+                Some(d) => format!("cloudflared exited early ({status}): {d}"),
+                None => format!("cloudflared exited early ({status})"),
+            });
+        }
+    }
+
+    let Some(base) = public_base else {
+        let _ = child.kill();
+        let _ = child.wait();
+        let detail = format_stderr_tail(&stderr_tail);
+        return Err(match detail {
+            Some(d) => format!("Timed out waiting for Cloudflare Tunnel URL: {d}"),
+            None => "Timed out waiting for Cloudflare Tunnel URL".to_string(),
+        });
+    };
+
+    Ok((child, base))
+}
+
 async fn share_via_tunnel(
     app: AppHandle,
     items: Vec<LanDropFileInput>,
@@ -451,55 +566,23 @@ async fn share_via_tunnel(
 
     emit_status(&app, "starting_tunnel", "Starting private tunnel...");
 
-    let mut cmd = Command::new(&binary);
-    cmd.args(["tunnel", "--url", &local_target, "--no-autoupdate"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Failed to launch cloudflared: {e}"))?;
-
-    let stderr = child.stderr.take();
-    let (tx, rx) = mpsc::channel::<String>();
-
-    if let Some(err_stream) = stderr {
-        std::thread::Builder::new()
-            .name("helium-cloudflared-stderr".to_string())
-            .spawn(move || {
-                let reader = BufReader::new(err_stream);
-                for line in reader.lines().map_while(Result::ok) {
-                    if let Some(url) = extract_trycloudflare_url(&line) {
-                        let _ = tx.send(url);
-                        break;
-                    }
+    let (child, base) = match spawn_cloudflared_attempt(&binary, &local_target, &[], TUNNEL_READY_TIMEOUT) {
+        Ok(res) => res,
+        Err(_first_err) => {
+            emit_status(&app, "starting_tunnel", "Retrying private tunnel via HTTP/2...");
+            match spawn_cloudflared_attempt(
+                &binary,
+                &local_target,
+                &["--protocol", "http2"],
+                TUNNEL_READY_TIMEOUT,
+            ) {
+                Ok(res) => res,
+                Err(second_err) => {
+                    let _ = crate::lan_drop::lan_drop_stop();
+                    return Err(second_err);
                 }
-            })
-            .ok();
-    }
-
-    let deadline = Instant::now() + TUNNEL_READY_TIMEOUT;
-    let mut public_base: Option<String> = None;
-
-    while Instant::now() < deadline {
-        if let Ok(url) = rx.recv_timeout(Duration::from_millis(120)) {
-            public_base = Some(url);
-            break;
+            }
         }
-        if let Ok(Some(status)) = child.try_wait() {
-            let _ = crate::lan_drop::lan_drop_stop();
-            return Err(format!("cloudflared exited early ({status})"));
-        }
-    }
-
-    let Some(base) = public_base else {
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = crate::lan_drop::lan_drop_stop();
-        return Err("Timed out waiting for Cloudflare Tunnel URL".to_string());
     };
 
     {
@@ -738,5 +821,22 @@ mod tests {
         );
 
         assert!(extract_url_from_response("error: unauthorized", "").is_err());
+    }
+
+    #[test]
+    fn allows_only_https_github_redirects_for_cloudflared() {
+        let ok_github = reqwest::Url::parse("https://github.com/cloudflare/cloudflared/releases").unwrap();
+        let ok_assets = reqwest::Url::parse("https://release-assets.githubusercontent.com/file.exe").unwrap();
+        let ok_objects = reqwest::Url::parse("https://objects.githubusercontent.com/github-production-release-asset/1").unwrap();
+        let bad_http = reqwest::Url::parse("http://github.com/cloudflare/cloudflared").unwrap();
+        let bad_host = reqwest::Url::parse("https://evil.com/cloudflared.exe").unwrap();
+        let bad_suffix = reqwest::Url::parse("https://evil-github.com/cloudflared.exe").unwrap();
+
+        assert!(is_allowed_cloudflared_redirect(&ok_github));
+        assert!(is_allowed_cloudflared_redirect(&ok_assets));
+        assert!(is_allowed_cloudflared_redirect(&ok_objects));
+        assert!(!is_allowed_cloudflared_redirect(&bad_http));
+        assert!(!is_allowed_cloudflared_redirect(&bad_host));
+        assert!(!is_allowed_cloudflared_redirect(&bad_suffix));
     }
 }

@@ -15,6 +15,7 @@ mod lan_drop;
 mod location;
 mod notifications;
 mod online_share;
+mod vortex;
 mod screen_recorder;
 mod services;
 mod shelf;
@@ -53,6 +54,7 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> BOOL {
         crate::screen_recorder::shutdown();
         crate::lan_drop::shutdown();
         crate::online_share::shutdown();
+    crate::vortex::shutdown();
         set_taskbar_visibility(true, true);
         NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
         set_native_osd_suppressed(false);
@@ -271,6 +273,8 @@ fn main() {
             lan_drop::lan_drop_stop,
             lan_drop::lan_drop_status,
             lan_drop::lan_drop_reveal,
+            lan_drop::lan_drop_check_firewall,
+            lan_drop::lan_drop_allow_firewall,
             shelf_open,
             get_active_windows,
             get_available_displays,
@@ -451,6 +455,18 @@ fn main() {
             online_share::online_share_items,
             online_share::online_share_stop_tunnel,
             online_share::online_share_check_cloudflared,
+            vortex::vortex_probe,
+            vortex::vortex_download,
+            vortex::vortex_cancel,
+            vortex::vortex_pause,
+            vortex::vortex_get_download_dir,
+            vortex::vortex_open_file,
+            vortex::vortex_reveal,
+            vortex::vortex_check_files_exist,
+            vortex::vortex_copy_to_desktop,
+            vortex::vortex_engine_status,
+            vortex::vortex_update_ytdlp,
+            vortex::vortex_check_ytdlp_update,
             automations::automations_get_snapshot,
             automations::automations_upsert_rule,
             automations::automations_delete_rule,
@@ -529,6 +545,7 @@ fn main() {
                                 crate::screen_recorder::shutdown();
                                 crate::lan_drop::shutdown();
                                 crate::online_share::shutdown();
+    crate::vortex::shutdown();
                                 crate::clipboard::shutdown(&ah);
                                 crate::commands::release_appbars(&ah);
                                 set_taskbar_visibility(true, true);
@@ -550,6 +567,7 @@ fn main() {
                                 crate::screen_recorder::shutdown();
                                 crate::lan_drop::shutdown();
                                 crate::online_share::shutdown();
+    crate::vortex::shutdown();
                                 crate::clipboard::shutdown(&ah);
                                 crate::commands::release_appbars(&ah);
                                 if let Some(w) = ah.get_webview_window("settings") {

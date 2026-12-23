@@ -5,7 +5,8 @@ export type NotchPanel =
 	| "tasks"
 	| "ai-chat"
 	| "automations"
-	| "clipboard";
+	| "clipboard"
+	| "vortex";
 
 export const NOTCH_PANELS: readonly NotchPanel[] = [
 	"command-center",
@@ -14,7 +15,8 @@ export const NOTCH_PANELS: readonly NotchPanel[] = [
 	"tasks",
 	"ai-chat",
 	"automations",
-	"clipboard"
+	"clipboard",
+	"vortex"
 ];
 
 export const asNotchPanel = (value: unknown): NotchPanel | null =>
@@ -160,7 +162,8 @@ export type NotchPanelMode =
 	| "notifications"
 	| "palette"
 	| "screen-recorder"
-	| "meeting-ai";
+	| "meeting-ai"
+	| "vortex";
 
 export interface NotchTranslationState {
 	id: number;

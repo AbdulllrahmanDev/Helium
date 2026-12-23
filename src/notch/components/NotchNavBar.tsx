@@ -3,6 +3,7 @@ import {
 	CalendarClock,
 	CheckSquare,
 	ClipboardList,
+	Download,
 	Home,
 	Moon,
 	Share2,
@@ -18,7 +19,8 @@ export type NotchNavTabId =
 	| "ai-chat"
 	| "automations"
 	| "clipboard"
-	| "shelf";
+	| "shelf"
+	| "vortex";
 
 export interface NotchNavItem {
 	id: NotchNavTabId;
@@ -55,6 +57,8 @@ function renderNavIcon(id: NotchNavTabId) {
 			return <ClipboardList size={14} strokeWidth={1.8} />;
 		case "shelf":
 			return <Share2 size={14} strokeWidth={1.8} />;
+		case "vortex":
+			return <Download size={14} strokeWidth={1.8} />;
 	}
 }
 

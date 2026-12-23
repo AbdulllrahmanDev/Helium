@@ -1,13 +1,17 @@
 import {
 	BookmarkPlus,
 	Code2,
+	Download,
 	FileText,
+	Film,
 	Image as ImageIcon,
 	Languages,
 	Loader2,
 	Mic,
 	MicOff,
+	Music,
 	RefreshCw,
+	SlidersHorizontal,
 	Sparkles,
 	Square,
 	Video,
@@ -24,7 +28,7 @@ export interface MeetingContextState {
 
 export interface ClipboardPulseEvent {
 	id: string;
-	kind: "foreign-text" | "image" | "code-or-long-url";
+	kind: "foreign-text" | "image" | "code-or-long-url" | "media-url";
 	preview: string;
 	text?: string | null;
 	image_path?: string | null;
@@ -155,6 +159,9 @@ interface ContextClipboardPulseBarProps {
 	onConvert: () => void;
 	onSummarize: () => void;
 	onSaveShelf: () => void;
+	onDownloadVideo?: () => void;
+	onDownloadAudio?: () => void;
+	onDownloadOptions?: () => void;
 	onDismiss: () => void;
 	labels: {
 		translate: string;
@@ -162,6 +169,9 @@ interface ContextClipboardPulseBarProps {
 		convert: string;
 		summarizeAi: string;
 		saveShelf: string;
+		downloadVideo?: string;
+		downloadAudio?: string;
+		downloadOptions?: string;
 	};
 }
 
@@ -173,6 +183,9 @@ export function ContextClipboardPulseBar({
 	onConvert,
 	onSummarize,
 	onSaveShelf,
+	onDownloadVideo,
+	onDownloadAudio,
+	onDownloadOptions,
 	onDismiss,
 	labels
 }: ContextClipboardPulseBarProps) {
@@ -186,6 +199,8 @@ export function ContextClipboardPulseBar({
 					<Languages size={13} />
 				) : pulse.kind === "image" ? (
 					<ImageIcon size={13} />
+				) : pulse.kind === "media-url" ? (
+					<Download size={13} />
 				) : (
 					<Code2 size={13} />
 				)}
@@ -228,6 +243,43 @@ export function ContextClipboardPulseBar({
 						>
 							<RefreshCw size={12} />
 							<span>{labels.convert}</span>
+						</button>
+					</>
+				)}
+				{pulse.kind === "media-url" && (
+					<>
+						<button
+							type="button"
+							className="context-pulse-btn is-primary"
+							onClick={(e) => {
+								e.stopPropagation();
+								onDownloadVideo?.();
+							}}
+						>
+							<Film size={12} />
+							<span>{labels.downloadVideo ?? "Video"}</span>
+						</button>
+						<button
+							type="button"
+							className="context-pulse-btn"
+							onClick={(e) => {
+								e.stopPropagation();
+								onDownloadAudio?.();
+							}}
+						>
+							<Music size={12} />
+							<span>{labels.downloadAudio ?? "Audio"}</span>
+						</button>
+						<button
+							type="button"
+							className="context-pulse-btn"
+							onClick={(e) => {
+								e.stopPropagation();
+								onDownloadOptions?.();
+							}}
+						>
+							<SlidersHorizontal size={12} />
+							<span>{labels.downloadOptions ?? "Options"}</span>
 						</button>
 					</>
 				)}

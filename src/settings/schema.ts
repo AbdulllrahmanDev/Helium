@@ -200,7 +200,16 @@ export const SETTINGS_SCHEMA = {
 	"helium-meeting-ai-vision-interval": enumSetting(["8", "12", "20", "30"] as const, "12"),
 
 	// Per-App Suppression Rules
-	"helium-app-rules": strSetting("[]")
+	"helium-app-rules": strSetting("[]"),
+
+	// Vortex Media Downloader
+	"helium-vortex-enabled": boolSetting(true),
+	"helium-vortex-auto-detect": boolSetting(true),
+	"helium-vortex-download-dir": strSetting(""),
+	"helium-vortex-default-type": enumSetting(["video", "audio"] as const, "video"),
+	"helium-vortex-default-video-quality": enumSetting(["high", "1080p", "720p", "480p", "360p"] as const, "high"),
+	"helium-vortex-default-audio-quality": enumSetting(["high", "medium", "low"] as const, "high"),
+	"helium-vortex-auto-shelf": boolSetting(false)
 } as const satisfies Record<string, SettingDef<any>>;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMA;

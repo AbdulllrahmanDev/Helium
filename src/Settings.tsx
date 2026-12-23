@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard, SlidersHorizontal, Video, Moon, Music, Bell, Clipboard } from "lucide-react";
+import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard, SlidersHorizontal, Video, Moon, Music, Bell, Clipboard, Download } from "lucide-react";
 import { HeliumAiIcon } from "./icons/HeliumAiIcon";
 import { useSettings, GeneralTab } from "./settings/index";
 import type { SettingsTab } from "./settings/index";
@@ -13,6 +13,7 @@ import { detectShortcutConflicts, type ShortcutEntry } from "./settings/shortcut
 const AppearanceTab = lazy(() => import("./settings/AppearanceTab").then((m) => ({ default: m.AppearanceTab })));
 const NotchTab = lazy(() => import("./settings/NotchTab").then((m) => ({ default: m.NotchTab })));
 const NotchRecordingTab = lazy(() => import("./settings/NotchRecordingTab").then((m) => ({ default: m.NotchRecordingTab })));
+const NotchVortexTab = lazy(() => import("./settings/NotchVortexTab").then((m) => ({ default: m.NotchVortexTab })));
 const TasksTab = lazy(() => import("./settings/TasksTab").then((m) => ({ default: m.TasksTab })));
 const AiTab = lazy(() => import("./settings/AiTab").then((m) => ({ default: m.AiTab })));
 const AutomationsTab = lazy(() => import("./settings/AutomationsTab").then((m) => ({ default: m.AutomationsTab })));
@@ -259,7 +260,8 @@ function SettingsApp() {
 				ev.payload === "notch-prayer" ||
 				ev.payload === "notch-media" ||
 				ev.payload === "notch-notifications" ||
-				ev.payload === "notch-clipboard"
+				ev.payload === "notch-clipboard" ||
+				ev.payload === "notch-vortex"
 			) {
 				setActiveTab(ev.payload);
 			} else if (
@@ -455,7 +457,8 @@ function SettingsApp() {
 								{ id: "notch-prayer", label: t.settingsWindow.tabs.notchPrayer, icon: Moon },
 								{ id: "notch-media", label: t.settingsWindow.tabs.notchMedia, icon: Music },
 								{ id: "notch-notifications", label: t.settingsWindow.tabs.notchNotifications, icon: Bell },
-								{ id: "notch-clipboard", label: t.settingsWindow.tabs.notchClipboard, icon: Clipboard }
+								{ id: "notch-clipboard", label: t.settingsWindow.tabs.notchClipboard, icon: Clipboard },
+								{ id: "notch-vortex", label: t.settingsWindow.tabs.notchVortex, icon: Download }
 							];
 							return (
 								<div key="notch-group" className="sidebar-group">
@@ -643,9 +646,10 @@ function SettingsApp() {
 							handleMeetingAiVisionIntervalChange={settings.handleMeetingAiVisionIntervalChange}
 						/>
 					)}
-					{isNotchTabActive && activeTab !== "notch-recording" && (
+					{activeTab === "notch-vortex" && <NotchVortexTab />}
+					{isNotchTabActive && activeTab !== "notch-recording" && activeTab !== "notch-vortex" && (
 						<NotchTab
-							section={activeTab as Exclude<import("./settings/types").NotchSettingsTab, "notch-recording">}
+							section={activeTab as Exclude<import("./settings/types").NotchSettingsTab, "notch-recording" | "notch-vortex">}
 							onOpenGeneral={() => setActiveTab("notch-general")}
 							notchEnabled={settings.notchEnabled}
 							toggleNotch={settings.toggleNotch}

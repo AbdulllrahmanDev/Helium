@@ -2,7 +2,7 @@ import type { MutableRefObject, PointerEvent as ReactPointerEvent, RefObject, Wh
 import { AnimatePresence, motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { Check, Copy, FolderOpen, Globe, Inbox, QrCode, Type, Wifi, X } from "lucide-react";
+import { Check, Copy, FolderOpen, Globe, Inbox, QrCode, ShieldAlert, Type, Wifi, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { ShelfTypeIcon } from "../../components/ShelfTypeIcon";
 import type { LanDropSession, OnlineShareResult, ShelfItem, ShelfPreview } from "../types";
@@ -31,6 +31,9 @@ export interface NotchShelfPanelProps {
 	lanDropCopied: boolean;
 	setLanDropCopied: (copied: boolean) => void;
 	stopLanDrop: () => void | Promise<void>;
+	lanDropFirewallStatus: "allowed" | "blocked" | "unknown";
+	lanDropFirewallFixing: boolean;
+	fixLanDropFirewall: () => void | Promise<void>;
 	shelfShareView: "qr" | "files";
 	setShelfShareView: (view: "qr" | "files") => void;
 	shelfItems: ShelfItem[];
@@ -72,6 +75,9 @@ export function NotchShelfPanel({
 	lanDropCopied,
 	setLanDropCopied,
 	stopLanDrop,
+	lanDropFirewallStatus,
+	lanDropFirewallFixing,
+	fixLanDropFirewall,
 	shelfShareView,
 	setShelfShareView,
 	shelfItems,
@@ -293,9 +299,30 @@ export function NotchShelfPanel({
 									: `${Math.floor(lanDropRemaining / 60)}:${String(lanDropRemaining % 60).padStart(2, "0")}`}
 							</span>
 						</div>
-						<div className="shelf-landrop-sub">
-							{nu.shelfLanDropSubtitle(lanDropSession.file_count)}
-						</div>
+						{!lanDropConnected && lanDropFirewallStatus !== "allowed" ? (
+							<button
+								type="button"
+								className={`shelf-landrop-firewall-btn ${lanDropFirewallStatus === "blocked" ? "is-blocked" : "is-hint"}`}
+								disabled={lanDropFirewallFixing}
+								onClick={(e) => {
+									e.stopPropagation();
+									void fixLanDropFirewall();
+								}}
+							>
+								<ShieldAlert size={12} />
+								<span>
+									{lanDropFirewallFixing
+										? nu.shelfLanDropFirewallFixing
+										: lanDropFirewallStatus === "blocked"
+											? nu.shelfLanDropFirewallBlocked
+											: nu.shelfLanDropFirewallAllow}
+								</span>
+							</button>
+						) : (
+							<div className="shelf-landrop-sub">
+								{nu.shelfLanDropSubtitle(lanDropSession.file_count)}
+							</div>
+						)}
 						<button
 							type="button"
 							className="shelf-landrop-url"

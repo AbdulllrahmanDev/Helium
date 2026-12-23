@@ -61,6 +61,7 @@ import { TasksNotchPanel } from "./components/TasksNotchPanel";
 import { AiChatNotchPanel } from "./components/AiChatNotchPanel";
 import { AutomationsNotchPanel } from "./components/AutomationsNotchPanel";
 import { ClipboardNotchPanel } from "./components/ClipboardNotchPanel";
+import { VortexNotchPanel } from "./components/VortexNotchPanel";
 import { VoiceNotchBar } from "./components/VoiceNotchBar";
 import { AthanNotchBanner } from "./components/AthanNotchBanner";
 import {
@@ -84,6 +85,7 @@ import {
 	QrCode,
 	ChevronLeft,
 	ChevronRight,
+	Download,
 	Inbox,
 	Music
 } from "lucide-react";
@@ -126,6 +128,7 @@ import { NotchCalendarTimerPanel } from "./notch/components/NotchCalendarTimerPa
 import { NotchShelfPanel } from "./notch/components/NotchShelfPanel";
 import { useNotchTimer } from "./notch/hooks/useNotchTimer";
 import { useNotchShare } from "./notch/hooks/useNotchShare";
+import { useVortexDownloader } from "./notch/hooks/useVortexDownloader";
 import { NotchCommandPalette } from "./notch/components/NotchCommandPalette";
 
 export { Visualizer };
@@ -822,6 +825,9 @@ function App() {
 	const [settingsClipboardEnabled, setSettingsClipboardEnabled] = useState(
 		() => localStorage.getItem("helium-clipboard-enabled") !== "false"
 	);
+	const [settingsVortexEnabled, setSettingsVortexEnabled] = useState(
+		() => localStorage.getItem("helium-vortex-enabled") !== "false"
+	);
 	const [settingsAutomationsEnabled, setSettingsAutomationsEnabled] = useState(
 		() => localStorage.getItem("helium-automations-enabled") !== "false"
 	);
@@ -996,6 +1002,7 @@ function App() {
 				setDefaultPanel(asNotchPanel(getVal("helium-notch-default-panel")) ?? "calendar");
 				setShelfPersist(getVal("helium-shelf-persist", "false") === "true");
 				setSettingsClipboardEnabled(getVal("helium-clipboard-enabled", "true") !== "false");
+				setSettingsVortexEnabled(getVal("helium-vortex-enabled", "true") !== "false");
 				setSettingsAutomationsEnabled(getVal("helium-automations-enabled", "true") !== "false");
 				setSettingsPaletteEnabled(getVal("helium-notch-palette-enabled", "true") !== "false");
 				setSettingsMusicCompactNotch(getVal("helium-music-compact-notch", "true") !== "false");
@@ -1265,6 +1272,8 @@ function App() {
 				setAiChatConfig((prev) => ({ ...prev, enabled: v !== false && v !== "false" })),
 			"helium-clipboard-enabled": (v) =>
 				setSettingsClipboardEnabled(v !== false && v !== "false"),
+			"helium-vortex-enabled": (v) =>
+				setSettingsVortexEnabled(v !== false && v !== "false"),
 			"helium-automations-enabled": (v) =>
 				setSettingsAutomationsEnabled(v !== false && v !== "false"),
 			"helium-notch-palette-enabled": (v) =>
@@ -1537,6 +1546,9 @@ function App() {
 		setLanDropCopied,
 		lanDropLoading,
 		lanDropSvg,
+		lanDropFirewallStatus,
+		lanDropFirewallFixing,
+		fixLanDropFirewall,
 		startLanDrop,
 		stopLanDrop,
 		onlineShareResult,
@@ -1555,6 +1567,11 @@ function App() {
 		shelfItemsRef,
 		addShelfItemsRef,
 		showShelfNoticeRef
+	});
+
+	const vortex = useVortexDownloader({
+		windowLabel,
+		onAutoAddToShelf: (filepath) => addShelfItemsRef.current([filepath], "local")
 	});
 
 	const [shelfShareView, setShelfShareView] = useState<"qr" | "files">("qr");
@@ -2351,6 +2368,7 @@ function App() {
 		if (panel === "ai-chat") return aiChatConfig.enabled;
 		if (panel === "automations") return settingsAutomationsEnabled;
 		if (panel === "clipboard") return settingsClipboardEnabled;
+		if (panel === "vortex") return settingsVortexEnabled;
 		return true;
 	}
 
@@ -2450,6 +2468,13 @@ function App() {
 	const showMusicBubble = musicActivity && timerActive && !isOpen && isVisible && !isHidden && !showAthanBanner && !showNotificationBanner;
 	const showShelfBubble =
 		(shelfItems.length > 0 || Boolean(lanDropSession) || Boolean(onlineShareResult)) &&
+		!isOpen &&
+		isVisible &&
+		!isHidden &&
+		!showAthanBanner &&
+		!showNotificationBanner;
+	const showVortexBubble =
+		(vortex.downloading || vortex.paused) &&
 		!isOpen &&
 		isVisible &&
 		!isHidden &&
@@ -3582,6 +3607,7 @@ function App() {
 		if (notchPanelMode === "converter" && notchConverterToast) return 360;
 		if (showNotificationBanner && winNotifications.activeBanner) return 420;
 		if (showClipboardPulse && clipboardPulse) {
+			if (clipboardPulse.kind === "media-url") return 310;
 			return clipboardPulse.kind === "foreign-text" ? 210 : 280;
 		}
 		if (showMeetingBar) {
@@ -3607,6 +3633,7 @@ function App() {
 		if (notchPanelMode === "ai-chat" && isOpen) return 480;
 		if (notchPanelMode === "automations" && isOpen) return 480;
 		if (notchPanelMode === "clipboard" && isOpen) return 480;
+		if (notchPanelMode === "vortex" && isOpen) return 480;
 		if (notchPanelMode === "palette" && isOpen) return 480;
 		if (notchPanelMode === "screen-recorder" && isOpen) return 480;
 		if (notchPanelMode === "meeting-ai" && isOpen) return 440;
@@ -3669,6 +3696,7 @@ function App() {
 		if (notchPanelMode === "ai-chat") return isOpen ? 310 : 36;
 		if (notchPanelMode === "automations") return isOpen ? 310 : 36;
 		if (notchPanelMode === "clipboard") return isOpen ? 300 : 36;
+		if (notchPanelMode === "vortex") return isOpen ? 310 : 36;
 		if (notchPanelMode === "palette") return isOpen ? 310 : 36;
 		if (notchPanelMode === "screen-recorder") return isOpen ? 320 : 36;
 		if (notchPanelMode === "meeting-ai") return isOpen ? 290 : 36;
@@ -3786,6 +3814,7 @@ function App() {
 			list.push({ id: "automations", label: t.automationsPanel.title });
 		}
 		if (settingsClipboardEnabled) list.push({ id: "clipboard", label: nu.navClipboard });
+		if (settingsVortexEnabled) list.push({ id: "vortex", label: nu.navVortex });
 		list.push({ id: "shelf", label: nu.navShare });
 		return list;
 	}, [
@@ -3795,12 +3824,14 @@ function App() {
 		tasksConfig.enabled,
 		aiChatConfig.enabled,
 		settingsClipboardEnabled,
+		settingsVortexEnabled,
 		nu.navHome,
 		nu.navCalendar,
 		nu.navPrayer,
 		nu.navTasks,
 		nu.navAi,
 		nu.navClipboard,
+		nu.navVortex,
 		nu.navShare
 	]);
 
@@ -3825,6 +3856,7 @@ function App() {
 		notchPanelMode === "ai-chat" ||
 		notchPanelMode === "automations" ||
 		notchPanelMode === "clipboard" ||
+		notchPanelMode === "vortex" ||
 		notchPanelMode === "shelf" ||
 		notchPanelMode === "translator" ||
 		notchPanelMode === "palette" ||
@@ -3881,6 +3913,8 @@ function App() {
 		statusTooltip?.id,
 		mediaInfo.has_media,
 		shelfItems.length,
+		vortex.downloading,
+		vortex.paused,
 		showAthanBanner,
 		showNotificationBanner,
 		winNotifications.activeBanner?.id,
@@ -3940,6 +3974,47 @@ function App() {
 				) : (
 					<QrCode size={notchFloating ? 13 : 12} strokeWidth={2.2} />
 				)}
+			</motion.button>
+		) : null;
+
+	const renderVortexBubble = (clustered: boolean) =>
+		notchEnabled && showVortexBubble ? (
+			<motion.button
+				key="vortex-bubble"
+				type="button"
+				className={`activity-bubble vortex-bubble ${isHovered ? "expanded" : ""} ${notchFloating ? "is-floating" : ""}`}
+				aria-label={nu.navVortex}
+				style={clustered ? undefined : { left: "100%", marginLeft: 8 }}
+				initial={
+					clustered
+						? { opacity: 0, scale: 0.4, x: notchPosition === "left" ? -16 : 16 }
+						: { opacity: 0, scale: 0.4, x: -28 }
+				}
+				animate={{ opacity: 1, scale: 1, x: 0 }}
+				exit={
+					clustered
+						? { opacity: 0, scale: 0.4, x: notchPosition === "left" ? -16 : 16 }
+						: { opacity: 0, scale: 0.4, x: -28 }
+				}
+				transition={{
+					type: "spring",
+					stiffness: 400,
+					damping: 31,
+					opacity: { duration: 0.15 }
+				}}
+				onAnimationComplete={() => reportNotchRect.current()}
+				onMouseEnter={() => {
+					cancelClockHover();
+					setIsHovered(false);
+				}}
+				onClick={(e) => {
+					e.stopPropagation();
+					setIsHovered(true);
+					openNotch("vortex");
+				}}
+			>
+				<Download size={notchFloating ? 13 : 12} strokeWidth={2.2} />
+				<span>{Math.round(vortex.progress?.percent ?? 0)}%</span>
 			</motion.button>
 		) : null;
 
@@ -4255,13 +4330,35 @@ function App() {
 												onConvert={handlePulseConvert}
 												onSummarize={handlePulseSummarize}
 												onSaveShelf={handlePulseSaveShelf}
+												onDownloadVideo={() => {
+													const u = clipboardPulse.text;
+													setClipboardPulse(null);
+													if (u) void vortex.startDownload(u, undefined, "video");
+												}}
+												onDownloadAudio={() => {
+													const u = clipboardPulse.text;
+													setClipboardPulse(null);
+													if (u) void vortex.startDownload(u, undefined, "audio");
+												}}
+												onDownloadOptions={() => {
+													const u = clipboardPulse.text;
+													setClipboardPulse(null);
+													if (u) {
+														setIsOpen(true);
+														setNotchPanelMode("vortex");
+														void vortex.probe(u);
+													}
+												}}
 												onDismiss={() => setClipboardPulse(null)}
 												labels={{
 													translate: nu.contextTranslate,
 													ocr: nu.contextOcr,
 													convert: nu.contextConvert,
 													summarizeAi: nu.contextSummarizeAi,
-													saveShelf: nu.contextSaveShelf
+													saveShelf: nu.contextSaveShelf,
+													downloadVideo: nu.contextDownloadVideo,
+													downloadAudio: nu.contextDownloadAudio,
+													downloadOptions: nu.contextDownloadOptions
 												}}
 											/>
 										</motion.div>
@@ -4926,6 +5023,7 @@ function App() {
 											onActivate={winNotifications.activateNotification}
 										/>
 									)}
+
 								</AnimatePresence>
 
 								{/* Command Center Panel */}
@@ -4964,6 +5062,7 @@ function App() {
 											handleBrightnessChange={handleBrightnessChange}
 										/>
 									)}
+
 								</AnimatePresence>
 
 								{/* Translator Card in Notch */}
@@ -4977,6 +5076,7 @@ function App() {
 											dismissNotchTranslation={dismissNotchTranslation}
 										/>
 									)}
+
 								</AnimatePresence>
 
 								{/* Live Offline Voice-to-Text Bar */}
@@ -5021,6 +5121,7 @@ function App() {
 											dismissNotchConverterToast={dismissNotchConverterToast}
 										/>
 									)}
+
 								</AnimatePresence>
 
 								{/* Calendar & Timer Split View */}
@@ -5050,6 +5151,7 @@ function App() {
 											lastDurationSeconds={lastDurationSeconds}
 										/>
 									)}
+
 								</AnimatePresence>
 
 								{/* Prayer Times Split View */}
@@ -5164,6 +5266,63 @@ function App() {
 														setIsOpen(true);
 														setNotchPanelMode("ai-chat");
 													}}
+												/>
+											</motion.div>
+										)}
+								</AnimatePresence>
+
+								{/* Vortex Media Downloader Panel */}
+								<AnimatePresence>
+									{settingsVortexEnabled &&
+										!showAthanBanner &&
+										notchPanelMode === "vortex" &&
+										isOpen && (
+											<motion.div
+												key="vortex-view"
+												className="vortex-panel-wrapper"
+												onClick={(e) => e.stopPropagation()}
+												onWheel={(e) => e.stopPropagation()}
+												initial={{ opacity: 0 }}
+												animate={{ opacity: 1 }}
+												exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
+												transition={{ type: "spring", stiffness: 400, damping: 30 }}
+											>
+												<VortexNotchPanel
+													dir={dir}
+													query={vortex.query}
+													setQuery={vortex.setQuery}
+													probing={vortex.probing}
+													probeResult={vortex.probeResult}
+													error={vortex.error}
+													mediaType={vortex.mediaType}
+													setMediaType={vortex.setMediaType}
+													format={vortex.format}
+													setFormat={vortex.setFormat}
+													quality={vortex.quality}
+													setQuality={vortex.setQuality}
+													downloading={vortex.downloading}
+													paused={vortex.paused}
+													progress={vortex.progress}
+													toolStatus={vortex.toolStatus}
+													completed={vortex.completed}
+													history={vortex.history}
+													missingPaths={vortex.missingPaths}
+													missingNoticeItem={vortex.missingNoticeItem}
+													dismissMissingNotice={vortex.dismissMissingNotice}
+													notice={vortex.notice}
+													activeTitle={vortex.activeTitle}
+													onProbe={vortex.probe}
+													onDownload={vortex.startDownload}
+													onCancel={vortex.cancelDownload}
+													onPause={vortex.pauseDownload}
+													onResume={vortex.resumeDownload}
+													onReset={vortex.resetToIdle}
+													onOpenFile={vortex.openFile}
+													onRevealFile={vortex.revealFile}
+													onCopyToDesktop={vortex.copyToDesktop}
+													onRedownload={vortex.redownloadItem}
+													onOpenFolder={vortex.openDownloadsFolder}
+													onAddToShelf={(filepath) => addShelfItemsRef.current([filepath], "local")}
 												/>
 											</motion.div>
 										)}
@@ -5323,6 +5482,9 @@ function App() {
 											setShelfShareView={setShelfShareView}
 											shelfItems={shelfItems}
 											lanDropLoading={lanDropLoading}
+											lanDropFirewallStatus={lanDropFirewallStatus}
+											lanDropFirewallFixing={lanDropFirewallFixing}
+											fixLanDropFirewall={fixLanDropFirewall}
 											onlineShareLoading={onlineShareLoading}
 											startLanDrop={startLanDrop}
 											pickAndStartOnlineShare={pickAndStartOnlineShare}
@@ -5341,6 +5503,7 @@ function App() {
 											removeShelfItem={removeShelfItem}
 										/>
 									)}
+
 								{showNotchNav && notchNavPosition === "integrated" && (
 									<NotchNavBar
 										position="integrated"
@@ -5380,6 +5543,7 @@ function App() {
 						{/* Music in its own bubble while a timer holds the collapsed pill */}
 						<AnimatePresence onExitComplete={() => reportNotchRect.current()}>
 							{renderMusicBubble(false)}
+							{renderVortexBubble(false)}
 						</AnimatePresence>
 					</>
 				) : (
@@ -5391,6 +5555,7 @@ function App() {
 						<AnimatePresence onExitComplete={() => reportNotchRect.current()}>
 							{renderShelfBubble(true)}
 							{renderMusicBubble(true)}
+							{renderVortexBubble(true)}
 						</AnimatePresence>
 					</div>
 				)}

@@ -1483,6 +1483,7 @@ fn start_session(
                         }
                     }
                 }
+                crate::online_share::stop_tunnel_process();
                 let _ = app_thread.emit("lan-drop-closed", ());
             }
         })
@@ -1569,6 +1570,158 @@ pub fn lan_drop_reveal(path: String) -> Result<(), String> {
             .map_err(|e| format!("Failed to open Explorer: {e}"))?;
     }
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+#[cfg(target_os = "windows")]
+fn check_windows_firewall_status() -> String {
+    use std::os::windows::process::CommandExt;
+
+    let Ok(exe_path) = std::env::current_exe() else {
+        return "unknown".to_string();
+    };
+    let exe_str = exe_path.to_string_lossy().into_owned();
+
+    let script = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$target = [System.IO.Path]::GetFullPath($env:HELIUM_EXE_PATH)
+$filters = Get-NetFirewallApplicationFilter | Where-Object {
+    $_.Program -and ([System.Environment]::ExpandEnvironmentVariables($_.Program.Trim('"')) -ieq $target)
+}
+if (-not $filters) {
+    Write-Output 'unknown'
+    exit 0
+}
+$rules = $filters | Get-NetFirewallRule | Where-Object {
+    $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound'
+}
+if (-not $rules) {
+    Write-Output 'unknown'
+    exit 0
+}
+if ($rules | Where-Object { $_.Action -eq 'Block' }) {
+    Write-Output 'blocked'
+} elseif ($rules | Where-Object { $_.Action -eq 'Allow' }) {
+    Write-Output 'allowed'
+} else {
+    Write-Output 'unknown'
+}
+"#;
+
+    let Ok(output) = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            script,
+        ])
+        .env("HELIUM_EXE_PATH", exe_str)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    else {
+        return "unknown".to_string();
+    };
+
+    if !output.status.success() {
+        return "unknown".to_string();
+    }
+
+    match String::from_utf8_lossy(&output.stdout).trim() {
+        "blocked" => "blocked".to_string(),
+        "allowed" => "allowed".to_string(),
+        _ => "unknown".to_string(),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn check_windows_firewall_status() -> String {
+    "unknown".to_string()
+}
+
+#[tauri::command]
+pub async fn lan_drop_check_firewall() -> String {
+    tauri::async_runtime::spawn_blocking(check_windows_firewall_status)
+        .await
+        .unwrap_or_else(|_| "unknown".to_string())
+}
+
+#[tauri::command]
+pub async fn lan_drop_allow_firewall() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(target_os = "windows")]
+        {
+            use base64::Engine;
+            use windows::core::{w, PCWSTR};
+            use windows::Win32::Foundation::CloseHandle;
+            use windows::Win32::System::Threading::WaitForSingleObject;
+            use windows::Win32::UI::Shell::{
+                ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+            };
+            use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+
+            let exe_path = std::env::current_exe()
+                .map_err(|e| format!("Failed to resolve executable path: {e}"))?;
+            let escaped_exe = exe_path.to_string_lossy().replace('\'', "''");
+
+            let ps_script = format!(
+                concat!(
+                    "$ErrorActionPreference = 'SilentlyContinue'\n",
+                    "$exe = '{exe}'\n",
+                    "Get-NetFirewallApplicationFilter | Where-Object {{ ",
+                    "$_.Program -and ([System.Environment]::ExpandEnvironmentVariables($_.Program.Trim('\"')) -ieq $exe) ",
+                    "}} | Get-NetFirewallRule | Where-Object {{ ",
+                    "$_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' ",
+                    "}} | Remove-NetFirewallRule\n",
+                    "Get-NetFirewallRule -DisplayName 'Helium LAN Drop' | Remove-NetFirewallRule\n",
+                    "New-NetFirewallRule -DisplayName 'Helium LAN Drop' -Direction Inbound -Action Allow -Program $exe -Protocol TCP -Profile Private,Public -Enabled True | Out-Null\n"
+                ),
+                exe = escaped_exe
+            );
+
+            let utf16: Vec<u8> = ps_script
+                .encode_utf16()
+                .flat_map(|c| c.to_le_bytes())
+                .collect();
+            let encoded = base64::engine::general_purpose::STANDARD.encode(&utf16);
+            let params_str = format!(
+                "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand {encoded}"
+            );
+            let params_wide: Vec<u16> = params_str.encode_utf16().chain(Some(0)).collect();
+
+            let mut sei = SHELLEXECUTEINFOW {
+                cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+                fMask: SEE_MASK_NOCLOSEPROCESS,
+                lpVerb: w!("runas"),
+                lpFile: w!("powershell.exe"),
+                lpParameters: PCWSTR(params_wide.as_ptr()),
+                nShow: SW_HIDE.0,
+                ..Default::default()
+            };
+
+            unsafe {
+                if ShellExecuteExW(&mut sei).is_err() {
+                    return Err("Firewall permission cancelled".to_string());
+                }
+                if !sei.hProcess.is_invalid() {
+                    let _ = WaitForSingleObject(sei.hProcess, 30_000);
+                    let _ = CloseHandle(sei.hProcess);
+                }
+            }
+
+            Ok(check_windows_firewall_status())
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            Ok("unknown".to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Firewall update task failed: {e}"))?
 }
 
 #[cfg(test)]

@@ -29,6 +29,8 @@ export function useNotchShare({
 	const [lanDropError, setLanDropError] = useState<string | null>(null);
 	const [lanDropCopied, setLanDropCopied] = useState(false);
 	const [lanDropLoading, setLanDropLoading] = useState(false);
+	const [lanDropFirewallStatus, setLanDropFirewallStatus] = useState<"allowed" | "blocked" | "unknown">("unknown");
+	const [lanDropFirewallFixing, setLanDropFirewallFixing] = useState(false);
 
 	const [onlineShareResult, setOnlineShareResult] = useState<OnlineShareResult | null>(null);
 	const [onlineShareLoading, setOnlineShareLoading] = useState(false);
@@ -144,6 +146,7 @@ export function useNotchShare({
 		setLanDropRemaining(0);
 		setLanDropConnected(false);
 		setLanDropError(null);
+		setLanDropFirewallStatus("unknown");
 		await invoke("lan_drop_stop").catch(() => {});
 	}, []);
 
@@ -151,6 +154,7 @@ export function useNotchShare({
 		if (lanDropLoading) return;
 		setLanDropLoading(true);
 		setLanDropError(null);
+		setLanDropFirewallStatus("unknown");
 		try {
 			const payload = shelfItemsRef.current.map((item) => ({
 				path: item.type === "file" ? (item.path ?? null) : null,
@@ -164,6 +168,13 @@ export function useNotchShare({
 			setLanDropSession(info);
 			setLanDropRemaining(info.expires_in_secs);
 			setLanDropConnected(Boolean(info.connected));
+			void invoke<string>("lan_drop_check_firewall")
+				.then((status) => {
+					if (status === "allowed" || status === "blocked" || status === "unknown") {
+						setLanDropFirewallStatus(status);
+					}
+				})
+				.catch(() => {});
 		} catch (e) {
 			const msg = typeof e === "string" ? e : t.notchUi.shelfLanDropError;
 			setLanDropError(msg);
@@ -171,6 +182,24 @@ export function useNotchShare({
 			setLanDropLoading(false);
 		}
 	}, [lanDropLoading, lang, t.notchUi.shelfLanDropError, shelfItemsRef]);
+
+	const fixLanDropFirewall = useCallback(async () => {
+		if (lanDropFirewallFixing) return;
+		setLanDropFirewallFixing(true);
+		try {
+			const status = await invoke<string>("lan_drop_allow_firewall");
+			if (status === "allowed" || status === "blocked" || status === "unknown") {
+				setLanDropFirewallStatus(status);
+			}
+			if (status === "allowed") {
+				showShelfNoticeRef.current(t.notchUi.shelfLanDropFirewallFixed);
+			}
+		} catch {
+			// User cancelled UAC or command failed; keep current status.
+		} finally {
+			setLanDropFirewallFixing(false);
+		}
+	}, [lanDropFirewallFixing, showShelfNoticeRef, t.notchUi.shelfLanDropFirewallFixed]);
 
 	useEffect(() => {
 		if (!lanDropSession || lanDropConnected) return;
@@ -225,6 +254,9 @@ export function useNotchShare({
 				setLanDropSession(null);
 				setLanDropRemaining(0);
 				setLanDropConnected(false);
+				setLanDropFirewallStatus("unknown");
+				setOnlineShareResult((prev) => (prev?.is_live_tunnel ? null : prev));
+				setOnlineShareStatus(null);
 			})
 		];
 		return () => {
@@ -241,6 +273,9 @@ export function useNotchShare({
 		setLanDropCopied,
 		lanDropLoading,
 		lanDropSvg,
+		lanDropFirewallStatus,
+		lanDropFirewallFixing,
+		fixLanDropFirewall,
 		startLanDrop,
 		stopLanDrop,
 		onlineShareResult,

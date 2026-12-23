@@ -20,6 +20,7 @@ pub enum ClipboardPulseKind {
     ForeignText,
     Image,
     CodeOrLongUrl,
+    MediaUrl,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -539,7 +540,16 @@ pub fn classify_clipboard_pulse(
             })
         }
         crate::clipboard::ClipboardItemKind::Link => {
-            if item.text.trim().len() >= 50 {
+            let trimmed = item.text.trim();
+            if crate::vortex::is_supported_media_url(trimmed) {
+                Some(ClipboardPulsePayload {
+                    id: item.id.clone(),
+                    kind: ClipboardPulseKind::MediaUrl,
+                    preview: crate::vortex::detect_source_name(trimmed),
+                    text: Some(trimmed.to_string()),
+                    image_path: None,
+                })
+            } else if trimmed.len() >= 50 {
                 Some(ClipboardPulsePayload {
                     id: item.id.clone(),
                     kind: ClipboardPulseKind::CodeOrLongUrl,
@@ -611,6 +621,17 @@ pub fn maybe_emit_clipboard_pulse(app: &AppHandle, item: &crate::clipboard::Clip
     let ui_lang = crate::utils::get_setting_str(app, "helium-language")
         .unwrap_or_else(|| "en".to_string());
     if let Some(payload) = classify_clipboard_pulse(item, &ui_lang) {
+        if payload.kind == ClipboardPulseKind::MediaUrl {
+            let vortex_enabled = crate::utils::get_setting_str(app, "helium-vortex-enabled")
+                .map(|v| v != "false")
+                .unwrap_or(true);
+            let auto_detect = crate::utils::get_setting_str(app, "helium-vortex-auto-detect")
+                .map(|v| v != "false")
+                .unwrap_or(true);
+            if !vortex_enabled || !auto_detect {
+                return;
+            }
+        }
         let _ = app.emit("context-clipboard-pulse", &payload);
     }
 }

@@ -148,7 +148,8 @@
 .helium-notch.has-integrated-nav .ai-chat-notch-wrapper,
 .helium-notch.has-integrated-nav .auto-notch-wrapper,
 .helium-notch.has-integrated-nav .shelf-content,
-.helium-notch.has-integrated-nav .clipboard-panel-wrapper {
+.helium-notch.has-integrated-nav .clipboard-panel-wrapper,
+.helium-notch.has-integrated-nav .vortex-panel-wrapper {
 	position: absolute;
 	top: 66px;
 	left: 0;

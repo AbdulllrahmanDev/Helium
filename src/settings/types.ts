@@ -11,7 +11,8 @@ export type NotchSettingsTab =
 	| "notch-prayer"
 	| "notch-media"
 	| "notch-notifications"
-	| "notch-clipboard";
+	| "notch-clipboard"
+	| "notch-vortex";
 
 export type SettingsTab =
 	| "general"
