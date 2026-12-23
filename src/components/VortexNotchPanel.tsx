@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import {
+	AlertCircle,
 	AlertTriangle,
 	ArrowLeft,
 	ArrowRight,
@@ -76,6 +77,50 @@ function extractDomain(rawUrl: string): string | null {
 	}
 }
 
+function formatFriendlyError(
+	raw: string,
+	vp: {
+		errUnsupportedTitle: string;
+		errUnsupportedTip: string;
+		errPrivateTitle: string;
+		errPrivateTip: string;
+		errNetworkTitle: string;
+		errNetworkTip: string;
+		errGenericTitle: string;
+		errGenericTip: string;
+	}
+): { title: string; tip: string } {
+	const low = raw.toLowerCase();
+	if (
+		low.includes("unsupported url") ||
+		low.includes("no video formats") ||
+		low.includes("unable to extract") ||
+		low.includes("not a valid url")
+	) {
+		return { title: vp.errUnsupportedTitle, tip: vp.errUnsupportedTip };
+	}
+	if (
+		low.includes("private") ||
+		low.includes("sign in") ||
+		low.includes("login") ||
+		low.includes("403") ||
+		low.includes("cookies")
+	) {
+		return { title: vp.errPrivateTitle, tip: vp.errPrivateTip };
+	}
+	if (
+		low.includes("timed out") ||
+		low.includes("timeout") ||
+		low.includes("getaddrinfo") ||
+		low.includes("unable to download webpage") ||
+		low.includes("network") ||
+		low.includes("connection")
+	) {
+		return { title: vp.errNetworkTitle, tip: vp.errNetworkTip };
+	}
+	return { title: vp.errGenericTitle, tip: vp.errGenericTip };
+}
+
 export function VortexNotchPanel({
 	dir,
 	query,
@@ -115,6 +160,7 @@ export function VortexNotchPanel({
 }: VortexNotchPanelProps) {
 	const { t } = useI18n();
 	const vp = t.vortexPanel;
+	const inputRef = useRef<HTMLInputElement | null>(null);
 	const [copiedUrlChip, setCopiedUrlChip] = useState<{ url: string; domain: string } | null>(null);
 	const [addedToShelfPath, setAddedToShelfPath] = useState<string | null>(null);
 
@@ -181,12 +227,21 @@ export function VortexNotchPanel({
 				<div className="vortex-input-wrap">
 					<Search size={13} className="vortex-input-icon" />
 					<input
+						ref={inputRef}
 						type="text"
 						className="vortex-input"
 						value={query}
 						placeholder={vp.placeholder}
 						disabled={downloading}
 						onChange={(e) => setQuery(e.target.value)}
+						onPaste={(e) => {
+							const text = e.clipboardData.getData("text").trim();
+							if (text.startsWith("http://") || text.startsWith("https://")) {
+								e.preventDefault();
+								setCopiedUrlChip(null);
+								void onProbe(text);
+							}
+						}}
 					/>
 					{query && !downloading && (
 						<button
@@ -209,13 +264,6 @@ export function VortexNotchPanel({
 					<ClipboardPaste size={13} />
 				</button>
 				<button
-					type="submit"
-					className="vortex-fetch-btn"
-					disabled={!query.trim() || probing || downloading}
-				>
-					{probing ? <Loader2 size={13} className="vortex-spin" /> : vp.searchBtn}
-				</button>
-				<button
 					type="button"
 					className="vortex-icon-btn"
 					title={vp.openFolder}
@@ -226,7 +274,6 @@ export function VortexNotchPanel({
 			</form>
 
 			{notice && <div className="vortex-notice-banner">{notice}</div>}
-			{error && <div className="vortex-error-banner">{error}</div>}
 			{missingNoticeItem && (
 				<div className="vortex-missing-banner">
 					<AlertTriangle size={13} />
@@ -259,6 +306,30 @@ export function VortexNotchPanel({
 						<Loader2 size={20} className="vortex-spin vortex-accent" />
 						<div className="vortex-state-title">{toolStatus || vp.preparing}</div>
 					</div>
+				) : error && !downloading && !paused ? (
+					(() => {
+						const friendly = formatFriendlyError(error, vp);
+						return (
+							<div className="vortex-error-card">
+								<div className="vortex-error-head">
+									<AlertCircle size={16} className="vortex-error-icon" />
+									<div className="vortex-error-title">{friendly.title}</div>
+								</div>
+								<div className="vortex-error-tip">{friendly.tip}</div>
+								<button
+									type="button"
+									className="vortex-error-action"
+									onClick={() => {
+										onReset();
+										window.setTimeout(() => inputRef.current?.focus(), 20);
+									}}
+								>
+									<Search size={12} />
+									<span>{vp.trySearchBtn}</span>
+								</button>
+							</div>
+						);
+					})()
 				) : downloading || paused ? (
 					<div className="vortex-download-card">
 						<div className="vortex-dl-head">
