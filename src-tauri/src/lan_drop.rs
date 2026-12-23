@@ -6,7 +6,7 @@ use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
 const SESSION_TTL_SECS: u64 = 300;
@@ -68,7 +68,6 @@ fn session_mutex() -> &'static Mutex<Option<ActiveSession>> {
 }
 
 fn stop_inner() {
-    crate::online_share::stop_tunnel_process();
     let prev = {
         let mut guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
         guard.take()
@@ -79,6 +78,18 @@ fn stop_inner() {
             let _ = handle.join();
         }
     }
+    // After the session is gone: a tunnel that is still starting checks
+    // `is_session_active` once it is stored, so it can't slip through here.
+    crate::online_share::stop_tunnel_process();
+}
+
+/// Whether the session that owns `token` is still being served.
+pub(crate) fn is_session_active(token: &str) -> bool {
+    session_mutex()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|s| s.info.token == token)
 }
 
 pub fn shutdown() {
@@ -256,33 +267,60 @@ fn format_bytes(bytes: u64) -> String {
     }
 }
 
-fn unique_upload_path(dir: &Path, filename: &str) -> PathBuf {
-    let candidate = dir.join(filename);
-    if !candidate.exists() {
-        return candidate;
-    }
+/// Creates a new file, adding `_1`, `_2`... when the name is taken. The name is
+/// claimed by creating the file, so parallel uploads can't share one.
+fn create_unique_file(dir: &Path, filename: &str) -> std::io::Result<(PathBuf, File)> {
     let path = Path::new(filename);
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
         .filter(|s| !s.is_empty())
         .unwrap_or("upload");
-    let ext = path.extension().and_then(|s| s.to_str());
-    for idx in 1..=9999 {
-        let name = match ext {
-            Some(e) if !e.is_empty() => format!("{stem}_{idx}.{e}"),
-            _ => format!("{stem}_{idx}"),
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .filter(|e| !e.is_empty());
+    for idx in 0..=9999 {
+        let name = match (idx, ext) {
+            (0, _) => filename.to_string(),
+            (_, Some(ext)) => format!("{stem}_{idx}.{ext}"),
+            (_, None) => format!("{stem}_{idx}"),
         };
-        let next = dir.join(name);
-        if !next.exists() {
-            return next;
+        let candidate = dir.join(name);
+        match File::options()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => return Ok((candidate, file)),
+            // A folder with that name reports "access denied" on Windows.
+            Err(_) if candidate.exists() => continue,
+            Err(e) => return Err(e),
         }
     }
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis();
-    dir.join(format!("{ts}_{filename}"))
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+/// `Content-Disposition` with an ASCII fallback and the real name encoded per
+/// RFC 5987, so Arabic and other non-ASCII names survive the download.
+fn attachment_header(name: &str) -> String {
+    let fallback: String = name
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' => '_',
+            c if c.is_ascii_graphic() || c == ' ' => c,
+            _ => '_',
+        })
+        .collect();
+    let mut encoded = String::with_capacity(name.len());
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(b as char);
+        } else {
+            encoded.push_str(&format!("%{b:02X}"));
+        }
+    }
+    format!("attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}")
 }
 
 fn write_http_response(
@@ -1073,9 +1111,16 @@ fn handle_client(
             );
             return;
         }
-        let zip_path = unique_upload_path(&zip_dir, "helium-bundle.zip");
-        let build_ok = (|| -> std::io::Result<()> {
-            let out = File::create(&zip_path)?;
+        let Ok((zip_path, out)) = create_unique_file(&zip_dir, "helium-bundle.zip") else {
+            let _ = write_http_response(
+                &mut stream,
+                "500 Internal Server Error",
+                "text/plain",
+                b"Storage error",
+            );
+            return;
+        };
+        let build_ok = (move || -> std::io::Result<()> {
             let mut zw = zip::ZipWriter::new(out);
             let opts = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Stored);
@@ -1181,9 +1226,9 @@ fn handle_client(
                     );
                     return;
                 };
-                let safe_disp = entry.name.replace('"', "_");
+                let disposition = attachment_header(&entry.name);
                 let header = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"{safe_disp}\"\r\nContent-Length: {size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: {disposition}\r\nContent-Length: {size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
                 );
                 if stream.write_all(header.as_bytes()).is_err() {
                     return;
@@ -1272,8 +1317,7 @@ fn handle_client(
             );
             return;
         }
-        let dest = unique_upload_path(&upload_dir, &filename);
-        let Ok(mut out_file) = File::create(&dest) else {
+        let Ok((dest, mut out_file)) = create_unique_file(&upload_dir, &filename) else {
             let _ = write_http_response(
                 &mut stream,
                 "500 Internal Server Error",
@@ -1573,7 +1617,7 @@ pub fn lan_drop_reveal(path: String) -> Result<(), String> {
 }
 
 #[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x08000000;
+use crate::utils::CREATE_NO_WINDOW;
 
 #[cfg(target_os = "windows")]
 fn check_windows_firewall_status() -> String {
@@ -1727,6 +1771,38 @@ pub async fn lan_drop_allow_firewall() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parallel_uploads_with_one_name_get_separate_files() {
+        let dir = std::env::temp_dir().join(format!("helium-upload-race-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let handles: Vec<_> = (0..16)
+            .map(|_| {
+                let dir = dir.clone();
+                std::thread::spawn(move || create_unique_file(&dir, "image.jpg").unwrap().0)
+            })
+            .collect();
+        let paths: std::collections::HashSet<PathBuf> =
+            handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(paths.len(), 16);
+        assert!(paths.contains(&dir.join("image.jpg")));
+        assert!(paths.contains(&dir.join("image_15.jpg")));
+    }
+
+    #[test]
+    fn attachment_header_keeps_arabic_names_and_blocks_header_injection() {
+        assert_eq!(
+            attachment_header("a b.txt"),
+            "attachment; filename=\"a b.txt\"; filename*=UTF-8''a%20b.txt"
+        );
+        assert_eq!(
+            attachment_header("\u{645}.pdf"),
+            "attachment; filename=\"_.pdf\"; filename*=UTF-8''%D9%85.pdf"
+        );
+        let hostile = attachment_header("x\"\r\nSet-Cookie: a");
+        assert!(!hostile.contains('\r') && !hostile.contains('\n'));
+    }
 
     #[test]
     fn sanitizes_upload_filenames() {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -33,6 +32,7 @@ import type {
 	TasksDensity,
 	TasksSnapshot
 } from "../types/tasks";
+import { subscribe } from "../hooks/useTauriEvent";
 
 export interface TasksTabProps {
 	tasksEnabled: boolean;
@@ -114,29 +114,19 @@ export function TasksTab(props: TasksTabProps) {
 			})
 			.catch(() => {});
 
-		let unlistenAuth: (() => void) | undefined;
-		let unlistenStore: (() => void) | undefined;
-		listen<GoogleAuthStatus>("tasks-auth-updated", (ev) => {
-			setGoogleStatus(ev.payload);
+		const unlistenAuth = subscribe<GoogleAuthStatus>("tasks-auth-updated", (payload) => {
+			setGoogleStatus(payload);
 			setGoogleAuthPending(false);
-		})
-			.then((fn) => {
-				unlistenAuth = fn;
-			})
-			.catch(() => {});
-		listen<TasksSnapshot>("tasks-store-updated", (ev) => {
-			setSyncing(ev.payload.sync_status.syncing);
-			setLastSyncedAt(ev.payload.sync_status.last_synced_at ?? null);
-			setSyncError(ev.payload.sync_status.last_error ?? null);
-		})
-			.then((fn) => {
-				unlistenStore = fn;
-			})
-			.catch(() => {});
+		});
+		const unlistenStore = subscribe<TasksSnapshot>("tasks-store-updated", (payload) => {
+			setSyncing(payload.sync_status.syncing);
+			setLastSyncedAt(payload.sync_status.last_synced_at ?? null);
+			setSyncError(payload.sync_status.last_error ?? null);
+		});
 
 		return () => {
-			unlistenAuth?.();
-			unlistenStore?.();
+			unlistenAuth();
+			unlistenStore();
 		};
 	}, []);
 

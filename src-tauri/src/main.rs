@@ -11,15 +11,18 @@ mod converter;
 mod diagnostics;
 mod dock_extras;
 mod dpapi;
+mod json_store;
 mod lan_drop;
 mod location;
 mod notifications;
 mod online_share;
+mod process_util;
 mod vortex;
 mod screen_recorder;
 mod services;
 mod shelf;
 mod shelf_preview;
+mod shutdown;
 mod side_huds;
 mod state;
 mod tasks;
@@ -45,21 +48,8 @@ use crate::utils::*;
 
 unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> BOOL {
     if ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT || ctrl_type == CTRL_CLOSE_EVENT {
-        SHUTTING_DOWN.store(true, Ordering::Relaxed);
-        crate::notifications::set_native_toast_suppressed(false);
-        crate::notifications::unhook_toast_win_event_hooks();
-        crate::converter::shutdown_converter();
-        crate::translator::shutdown();
-        crate::voice::shutdown();
-        crate::screen_recorder::shutdown();
-        crate::lan_drop::shutdown();
-        crate::online_share::shutdown();
-    crate::vortex::shutdown();
-        set_taskbar_visibility(true, true);
-        NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-        set_native_osd_suppressed(false);
-        crate::side_huds::restore_screen_warmth();
-        crate::commands::set_keep_awake_native(false);
+        crate::shutdown::stop_background_services();
+        crate::shutdown::restore_system_state();
         if let Ok(list) = NOTCH_HWNDS.lock() {
             for (_, h) in list.iter() {
                 if *h != 0 {
@@ -539,48 +529,18 @@ fn main() {
                         .on_menu_event(move |_, event| match event.id().as_ref() {
                             "quit" => {
                                 diagnostics::record("shutdown", "source=tray");
-                                SHUTTING_DOWN.store(true, Ordering::Relaxed);
                                 let _ = ah.remove_tray_by_id("helium-tray");
-                                cleanup_win32_tray_icon();
-                                crate::notifications::set_native_toast_suppressed(false);
-                                crate::notifications::unhook_toast_win_event_hooks();
-                                crate::converter::shutdown_converter();
-                                crate::translator::shutdown();
-                                crate::voice::shutdown();
-                                crate::screen_recorder::shutdown();
-                                crate::lan_drop::shutdown();
-                                crate::online_share::shutdown();
-    crate::vortex::shutdown();
-                                crate::clipboard::shutdown(&ah);
-                                crate::commands::release_appbars(&ah);
-                                set_taskbar_visibility(true, true);
-                                NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-                                set_native_osd_suppressed(false);
+                                crate::shutdown::teardown(&ah);
 
                                 ah.exit(0);
                             }
                             "restart" => {
                                 diagnostics::record("restart", "source=tray");
-                                SHUTTING_DOWN.store(true, Ordering::Relaxed);
                                 let _ = ah.remove_tray_by_id("helium-tray");
-                                cleanup_win32_tray_icon();
-                                crate::notifications::set_native_toast_suppressed(false);
-                                crate::notifications::unhook_toast_win_event_hooks();
-                                crate::converter::shutdown_converter();
-                                crate::translator::shutdown();
-                                crate::voice::shutdown();
-                                crate::screen_recorder::shutdown();
-                                crate::lan_drop::shutdown();
-                                crate::online_share::shutdown();
-    crate::vortex::shutdown();
-                                crate::clipboard::shutdown(&ah);
-                                crate::commands::release_appbars(&ah);
+                                crate::shutdown::teardown(&ah);
                                 if let Some(w) = ah.get_webview_window("settings") {
                                     let _ = w.destroy();
                                 }
-                                set_taskbar_visibility(true, true);
-                                NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-                                set_native_osd_suppressed(false);
                                 close_single_instance_handles();
 
                                 ah.restart();
@@ -946,20 +906,8 @@ fn main() {
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
             diagnostics::record("exit", "restoring native taskbar");
-            SHUTTING_DOWN.store(true, Ordering::Relaxed);
             let _ = app_handle.remove_tray_by_id("helium-tray");
-            cleanup_win32_tray_icon();
-            crate::notifications::set_native_toast_suppressed(false);
-            crate::notifications::unhook_toast_win_event_hooks();
-            crate::converter::shutdown_converter();
-            crate::translator::shutdown();
-            crate::voice::shutdown();
-            crate::screen_recorder::shutdown();
-            crate::lan_drop::shutdown();
-            crate::commands::release_appbars(app_handle);
-            set_taskbar_visibility(true, true);
-            NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-            set_native_osd_suppressed(false);
+            crate::shutdown::teardown(app_handle);
         }
     });
 }

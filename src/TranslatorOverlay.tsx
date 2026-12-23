@@ -1,10 +1,10 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { Check, Copy, Eye, X } from "lucide-react";
 import { initTheme } from "./theme";
 import "./TranslatorWindows.css";
+import { subscribe } from "./hooks/useTauriEvent";
 
 interface OcrBlock {
 	id: number;
@@ -49,35 +49,25 @@ function TranslatorOverlayApp() {
 
 	useEffect(() => {
 		let liveReceived = false;
-		let unInit: (() => void) | undefined;
-		let unUpd: (() => void) | undefined;
 
-		listen<OverlayPayload>("translator-overlay-init", (ev) => {
+		const unInit = subscribe<OverlayPayload>("translator-overlay-init", (payload) => {
 			liveReceived = true;
-			setPayload(ev.payload);
+			setPayload(payload);
 			setShowOriginal(false);
 			setCopiedAll(false);
-		})
-			.then((fn) => {
-				unInit = fn;
-			})
-			.catch(() => {});
+		});
 
-		listen<OverlayUpdate>("translator-overlay-update", (ev) => {
+		const unUpd = subscribe<OverlayUpdate>("translator-overlay-update", (payload) => {
 			setPayload((prev) => {
-				if (!prev || prev.generation !== ev.payload.generation) return prev;
+				if (!prev || prev.generation !== payload.generation) return prev;
 				return {
 					...prev,
-					status: ev.payload.status,
-					blocks: ev.payload.blocks,
-					error: ev.payload.error
+					status: payload.status,
+					blocks: payload.blocks,
+					error: payload.error
 				};
 			});
-		})
-			.then((fn) => {
-				unUpd = fn;
-			})
-			.catch(() => {});
+		});
 
 		invoke<OverlayPayload | null>("translator_get_initial_state", { window: "translator-overlay" })
 			.then((initial) => {
@@ -97,8 +87,8 @@ function TranslatorOverlayApp() {
 		window.addEventListener("keydown", onKey);
 
 		return () => {
-			unInit?.();
-			unUpd?.();
+			unInit();
+			unUpd();
 			window.removeEventListener("keydown", onKey);
 		};
 	}, []);

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
@@ -426,68 +426,6 @@ pub(super) fn mark_job_cancelled(job_id: &str) -> Option<u32> {
     state.pid.take()
 }
 
-pub(super) fn collect_descendant_pids(root_pid: u32) -> Vec<u32> {
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
-        TH32CS_SNAPPROCESS,
-    };
-
-    let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
-    unsafe {
-        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return vec![root_pid];
-        };
-        let mut entry = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
-        while more {
-            children_by_parent
-                .entry(entry.th32ParentProcessID)
-                .or_default()
-                .push(entry.th32ProcessID);
-            more = Process32NextW(snapshot, &mut entry).is_ok();
-        }
-        let _ = CloseHandle(snapshot);
-    }
-
-    let mut order = Vec::new();
-    let mut visited = HashSet::new();
-    let mut queue = VecDeque::new();
-    visited.insert(root_pid);
-    queue.push_back(root_pid);
-
-    while let Some(pid) = queue.pop_front() {
-        order.push(pid);
-        if let Some(kids) = children_by_parent.get(&pid) {
-            for &kid in kids {
-                if visited.insert(kid) {
-                    queue.push_back(kid);
-                }
-            }
-        }
-    }
-    // Terminate children before parent so subprocess handles close cleanly.
-    order.reverse();
-    order
-}
-
-pub(super) fn terminate_process_tree(root_pid: u32) {
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
-
-    for pid in collect_descendant_pids(root_pid) {
-        unsafe {
-            if let Ok(handle) = OpenProcess(PROCESS_TERMINATE, false, pid) {
-                let _ = TerminateProcess(handle, 1);
-                let _ = CloseHandle(handle);
-            }
-        }
-    }
-}
-
 pub(super) async fn wait_for_cancel(rx: &mut watch::Receiver<bool>) {
     if rx.wait_for(|&c| c).await.is_err() {
         std::future::pending::<()>().await;
@@ -496,7 +434,7 @@ pub(super) async fn wait_for_cancel(rx: &mut watch::Receiver<bool>) {
 
 pub(super) async fn terminate_child_and_tree(child: &mut tokio::process::Child, pid: Option<u32>) {
     if let Some(p) = pid {
-        terminate_process_tree(p);
+        crate::process_util::terminate_tree(p);
     }
     let _ = child.kill().await;
     let _ = child.wait().await;
@@ -1128,7 +1066,7 @@ pub async fn converter_convert(
 #[tauri::command]
 pub async fn converter_cancel(job_id: String) -> Result<(), String> {
     if let Some(pid) = mark_job_cancelled(&job_id) {
-        terminate_process_tree(pid);
+        crate::process_util::terminate_tree(pid);
     }
     Ok(())
 }

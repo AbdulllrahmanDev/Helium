@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { useTauriEvent } from "../../hooks/useTauriEvent";
 import { useSetting } from "../../settings/settingsStore";
 
 export interface WindowsNotificationAction {
@@ -21,6 +22,13 @@ export interface WindowsNotificationItem {
 	actions: WindowsNotificationAction[];
 	arrivalTimeMs: number;
 	isTest: boolean;
+	/** Created by Helium itself (an automation alert), so Windows doesn't know about it. */
+	isLocal?: boolean;
+}
+
+interface AutomationAlert {
+	task_name: string;
+	summary: string;
 }
 
 export interface UseWindowsNotificationsOptions {
@@ -173,14 +181,13 @@ export function useWindowsNotifications({
 		}
 	}, [canShowBanner, activeBanner]);
 
-	// Promote queued banners whenever the Notch is free to show one.
+	// Promote queued banners whenever the Notch is free to show one. The queue is
+	// emptied when Windows notifications are off, so only local alerts remain then.
 	useEffect(() => {
 		if (
 			!isPrimaryNotch ||
 			!canShowBanner ||
 			activeBanner !== null ||
-			!notificationsEnabled ||
-			!notificationsNotchEnabled ||
 			!isVisible ||
 			bannerQueueRef.current.length === 0
 		) {
@@ -199,10 +206,50 @@ export function useWindowsNotifications({
 		isPrimaryNotch,
 		canShowBanner,
 		activeBanner,
-		notificationsEnabled,
-		notificationsNotchEnabled,
 		isVisible
 	]);
+
+	const presentBanner = useCallback(
+		(item: WindowsNotificationItem) => {
+			if (canShowBannerRef.current && isVisibleRef.current && activeBannerRef.current === null) {
+				const dur = effectiveBannerDurationMs();
+				bannerRemainingMsRef.current = dur;
+				setBannerDurationMs(dur);
+				setBannerRemainingMs(dur);
+				setActiveBanner(item);
+				triggerEventPeekRef.current(dur + 200);
+			} else {
+				bannerQueueRef.current = [
+					...bannerQueueRef.current.filter((q) => q.id !== item.id),
+					item
+				].slice(-MAX_QUEUED_BANNERS);
+			}
+		},
+		[effectiveBannerDurationMs]
+	);
+
+	// "Notch Alert" automations. The user asked for these explicitly, so they show
+	// even when Windows notifications are turned off for the Notch.
+	const nextLocalIdRef = useRef(-1);
+	useTauriEvent<AutomationAlert>(
+		"automations-notch-alert",
+		(alert) => {
+			if (!silentRef.current) playNotificationChime();
+			presentBanner({
+				id: nextLocalIdRef.current--,
+				appId: "",
+				appName: "Helium",
+				title: alert.task_name,
+				body: alert.summary,
+				activationType: "dismiss",
+				actions: [],
+				arrivalTimeMs: Date.now(),
+				isTest: false,
+				isLocal: true
+			});
+		},
+		isPrimaryNotch
+	);
 
 	// Load initial notifications and subscribe to live Windows notification events.
 	useEffect(() => {
@@ -253,21 +300,7 @@ export function useWindowsNotifications({
 					playNotificationChime();
 				}
 
-				if (canShowBannerRef.current && activeBannerRef.current === null) {
-					const dur = effectiveBannerDurationMs();
-					bannerRemainingMsRef.current = dur;
-					setBannerDurationMs(dur);
-					setBannerRemainingMs(dur);
-					setActiveBanner(item);
-					triggerEventPeekRef.current(dur + 200);
-				} else {
-					const filtered = bannerQueueRef.current.filter((q) => q.id !== item.id);
-					filtered.push(item);
-					if (filtered.length > MAX_QUEUED_BANNERS) {
-						filtered.shift();
-					}
-					bannerQueueRef.current = filtered;
-				}
+				presentBanner(item);
 			})
 		);
 
@@ -281,7 +314,7 @@ export function useWindowsNotifications({
 			disposed = true;
 			for (const unlisten of unlisteners) unlisten();
 		};
-	}, [isPrimaryNotch]);
+	}, [isPrimaryNotch, presentBanner]);
 
 	const dismissBanner = useCallback(() => {
 		const dur = effectiveBannerDurationMs();
@@ -348,6 +381,7 @@ export function useWindowsNotifications({
 			setActiveBanner((prev) => (prev?.id === item.id ? null : prev));
 			bannerRemainingMsRef.current = BANNER_TIMEOUT_MS;
 			setBannerDurationMs(BANNER_TIMEOUT_MS);
+			if (item.isLocal) return;
 			try {
 				await invoke("activate_windows_notification", {
 					appId: item.appId,

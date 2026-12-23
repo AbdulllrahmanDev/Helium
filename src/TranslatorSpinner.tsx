@@ -1,9 +1,9 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { initTheme } from "./theme";
 import "./TranslatorWindows.css";
+import { subscribe } from "./hooks/useTauriEvent";
 
 interface SpinnerState {
 	visible: boolean;
@@ -19,17 +19,12 @@ function TranslatorSpinnerApp() {
 
 	useEffect(() => {
 		let liveReceived = false;
-		let unlisten: (() => void) | undefined;
-		listen<SpinnerState>("translator-spinner-state", (ev) => {
+		const unlisten = subscribe<SpinnerState>("translator-spinner-state", (payload) => {
 			liveReceived = true;
-			if (ev.payload?.label) {
-				setLabel(ev.payload.label);
+			if (payload?.label) {
+				setLabel(payload.label);
 			}
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 
 		invoke<SpinnerState | null>("translator_get_initial_state", { window: "translator-spinner" })
 			.then((initial) => {
@@ -40,7 +35,7 @@ function TranslatorSpinnerApp() {
 			.catch(() => {});
 
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, []);
 

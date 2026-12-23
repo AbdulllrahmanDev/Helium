@@ -144,22 +144,11 @@ fn store_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("ai_chats.json"))
 }
 
-fn write_json_atomic<T: Serialize>(path: &std::path::Path, data: &T) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(data).map_err(|e| e.to_string())?;
-    crate::utils::atomic_write_file(path, &json)?;
-    crate::diagnostics::rotate_auto_backup(path);
-    Ok(())
-}
-
 fn load_store(app: &AppHandle) -> AiChatStoreData {
     let _guard = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    let Ok(path) = store_path(app) else {
-        return AiChatStoreData::default();
-    };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return AiChatStoreData::default();
-    };
-    serde_json::from_str(&raw).unwrap_or_default()
+    store_path(app)
+        .and_then(|path| crate::json_store::load(&path))
+        .unwrap_or_default()
 }
 
 fn mutate_store<F, R>(app: &AppHandle, f: F) -> Result<(R, AiChatStoreData), String>
@@ -168,12 +157,9 @@ where
 {
     let _guard = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
     let path = store_path(app)?;
-    let mut store: AiChatStoreData = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut store: AiChatStoreData = crate::json_store::load(&path)?;
     let res = f(&mut store);
-    write_json_atomic(&path, &store)?;
+    crate::json_store::save(&path, &store)?;
     Ok((res, store))
 }
 

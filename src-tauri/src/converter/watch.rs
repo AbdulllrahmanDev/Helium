@@ -722,7 +722,7 @@ pub(super) async fn reconcile_watches(
     }
 
     for pid in pids_to_kill {
-        terminate_process_tree(pid);
+        crate::process_util::terminate_tree(pid);
     }
 
     for item in pending_spawns {
@@ -812,7 +812,7 @@ pub fn shutdown_converter() {
     }
 
     for pid in pids_to_kill {
-        terminate_process_tree(pid);
+        crate::process_util::terminate_tree(pid);
     }
 }
 

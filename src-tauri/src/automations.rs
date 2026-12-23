@@ -128,7 +128,10 @@ pub struct UpsertRuleInput {
 static STORE_MUTEX: OnceLock<Mutex<()>> = OnceLock::new();
 static WORKER_STARTED: AtomicBool = AtomicBool::new(false);
 static ID_COUNTER: AtomicU64 = AtomicU64::new(1);
-static LAST_FG_EXE: OnceLock<Mutex<String>> = OnceLock::new();
+/// How often "App Closed" rules look at the process list.
+const APP_CLOSED_POLL: Duration = Duration::from_secs(5);
+/// The time and power triggers run once per this many polls (30 seconds).
+const POLLS_PER_TICK: u32 = 6;
 
 fn store_mutex() -> &'static Mutex<()> {
     STORE_MUTEX.get_or_init(|| Mutex::new(()))
@@ -161,22 +164,7 @@ fn store_path(app: &AppHandle) -> PathBuf {
 
 pub fn load_store(app: &AppHandle) -> AutomationsStore {
     let _g = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    let path = store_path(app);
-    std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
-}
-
-fn write_store_unlocked(path: &PathBuf, store: &AutomationsStore) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Cannot create config dir: {e}"))?;
-    }
-    let json = serde_json::to_string_pretty(store)
-        .map_err(|e| format!("Failed to serialize automations store: {e}"))?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(|e| format!("Failed to write temp automations store: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("Failed to replace automations store: {e}"))
+    crate::json_store::load(&store_path(app)).unwrap_or_default()
 }
 
 pub fn mutate_store<R>(
@@ -185,15 +173,15 @@ pub fn mutate_store<R>(
 ) -> Result<(R, AutomationsStore), String> {
     let _g = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
     let path = store_path(app);
-    let mut store: AutomationsStore = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("Cannot create config dir: {e}"))?;
+    }
+    let mut store: AutomationsStore = crate::json_store::load(&path)?;
     let res = f(&mut store);
     if store.runs.len() > 40 {
         store.runs.truncate(40);
     }
-    write_store_unlocked(&path, &store)?;
+    crate::json_store::save(&path, &store)?;
     Ok((res, store))
 }
 
@@ -213,11 +201,17 @@ pub fn is_valid_open_url(raw: &str) -> bool {
     trimmed.starts_with("https://") && trimmed.len() > 8
 }
 
+/// HTTPS anywhere, or plain HTTP to this computer only. The host is parsed:
+/// a prefix check would accept `http://localhost.evil.com`.
 pub fn is_valid_webhook_url(raw: &str) -> bool {
-    let trimmed = raw.trim();
-    trimmed.starts_with("https://")
-        || trimmed.starts_with("http://127.0.0.1")
-        || trimmed.starts_with("http://localhost")
+    let Ok(url) = reqwest::Url::parse(raw.trim()) else {
+        return false;
+    };
+    match url.scheme() {
+        "https" => true,
+        "http" => matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
+        _ => false,
+    }
 }
 
 pub fn is_valid_launch_app_syntax(raw: &str) -> bool {
@@ -507,55 +501,93 @@ pub async fn execute_rule(app: AppHandle, rule_id: String, trigger: String) -> R
     Ok(log)
 }
 
+fn automations_enabled(app: &AppHandle) -> bool {
+    crate::utils::get_setting_str(app, "helium-automations-enabled").as_deref() != Some("false")
+}
+
+fn spawn_rule(app: &AppHandle, rule_id: &str, trigger: String) {
+    let app = app.clone();
+    let id = rule_id.to_string();
+    tauri::async_runtime::spawn(async move {
+        let _ = execute_rule(app, id, trigger).await;
+    });
+}
+
 pub fn on_foreground_app_changed(app: &AppHandle, fg_exe_lower: &str) {
-    let prev_fg = {
-        let cell = LAST_FG_EXE.get_or_init(|| Mutex::new(String::new()));
-        let mut guard = cell.lock().unwrap_or_else(|e| e.into_inner());
-        let prev = guard.clone();
-        if prev == fg_exe_lower {
-            return;
-        }
-        *guard = fg_exe_lower.to_string();
-        prev
-    };
-    if crate::utils::get_setting_str(app, "helium-automations-enabled").as_deref() == Some("false") {
+    if fg_exe_lower.is_empty() || !automations_enabled(app) {
         return;
     }
-    let store = load_store(app);
     let now = now_ms();
-    for rule in store.rules {
-        if !rule.enabled {
-            continue;
+    for rule in load_store(app).rules {
+        if let AutomationTrigger::AppFocused { exe } = &rule.trigger {
+            if rule.enabled
+                && matches_app_exe(exe, fg_exe_lower)
+                && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
+            {
+                spawn_rule(app, &rule.id, format!("app_focused:{fg_exe_lower}"));
+            }
         }
-        match rule.trigger {
-            AutomationTrigger::AppFocused { ref exe } => {
-                if !fg_exe_lower.is_empty()
-                    && matches_app_exe(exe, fg_exe_lower)
-                    && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
-                {
-                    let app_clone = app.clone();
-                    let id = rule.id.clone();
-                    let trig = format!("app_focused:{fg_exe_lower}");
-                    tauri::async_runtime::spawn(async move {
-                        let _ = execute_rule(app_clone, id, trig).await;
-                    });
-                }
+    }
+}
+
+/// Remembers which watched apps were running, to notice when one has ended.
+#[derive(Default)]
+struct AppCloseTracker {
+    /// `(rule id, exe)`, so editing a rule's app doesn't look like an app closing.
+    running: std::collections::HashSet<(String, String)>,
+}
+
+impl AppCloseTracker {
+    /// Takes the `(rule id, exe)` pairs to watch and the lowercase names of all
+    /// running processes. Returns the ids of rules whose app has just closed.
+    fn update(&mut self, watched: &[(String, String)], processes: &[String]) -> Vec<String> {
+        let mut still_running = std::collections::HashSet::new();
+        let mut closed = Vec::new();
+        for rule in watched {
+            if processes.iter().any(|p| matches_app_exe(&rule.1, p)) {
+                still_running.insert(rule.clone());
+            } else if self.running.contains(rule) {
+                closed.push(rule.0.clone());
             }
-            AutomationTrigger::AppClosed { ref exe } => {
-                if !prev_fg.is_empty()
-                    && matches_app_exe(exe, &prev_fg)
-                    && !matches_app_exe(exe, fg_exe_lower)
-                    && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
-                {
-                    let app_clone = app.clone();
-                    let id = rule.id.clone();
-                    let trig = format!("app_closed:{prev_fg}");
-                    tauri::async_runtime::spawn(async move {
-                        let _ = execute_rule(app_clone, id, trig).await;
-                    });
-                }
+        }
+        self.running = still_running;
+        closed
+    }
+}
+
+/// Fires "App Closed" rules. Costs nothing unless such a rule is enabled.
+fn check_closed_apps(app: &AppHandle, tracker: &mut AppCloseTracker) {
+    let rules = if automations_enabled(app) {
+        load_store(app).rules
+    } else {
+        Vec::new()
+    };
+    let watched: Vec<(String, String)> = rules
+        .iter()
+        .filter(|r| r.enabled)
+        .filter_map(|r| match &r.trigger {
+            AutomationTrigger::AppClosed { exe } => Some((r.id.clone(), exe.clone())),
+            _ => None,
+        })
+        .collect();
+    if watched.is_empty() {
+        *tracker = AppCloseTracker::default();
+        return;
+    }
+    // A failed snapshot says nothing about what is running, so skip this round.
+    let Some(processes) = crate::process_util::snapshot() else {
+        return;
+    };
+    let names: Vec<String> = processes.into_iter().map(|p| p.exe).collect();
+    let now = now_ms();
+    for rule_id in tracker.update(&watched, &names) {
+        let Some(rule) = rules.iter().find(|r| r.id == rule_id) else {
+            continue;
+        };
+        if let AutomationTrigger::AppClosed { exe } = &rule.trigger {
+            if is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now) {
+                spawn_rule(app, &rule.id, format!("app_closed:{exe}"));
             }
-            _ => {}
         }
     }
 }
@@ -575,29 +607,30 @@ pub fn start_automations_worker(app: AppHandle) {
 
             std::thread::sleep(Duration::from_secs(6));
             if !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed)
-                && crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref()
-                    != Some("false")
+                && automations_enabled(&app)
             {
                 let store = load_store(&app);
                 for rule in store.rules {
                     if rule.enabled && matches!(rule.trigger, AutomationTrigger::Startup) {
-                        let app_clone = app.clone();
-                        let id = rule.id.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = execute_rule(app_clone, id, "startup".to_string()).await;
-                        });
+                        spawn_rule(&app, &rule.id, "startup".to_string());
                     }
                 }
             }
 
+            let mut close_tracker = AppCloseTracker::default();
+            let mut polls: u32 = 0;
             while !crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_secs(30));
+                std::thread::sleep(APP_CLOSED_POLL);
                 if crate::state::SHUTTING_DOWN.load(Ordering::Relaxed) {
                     break;
                 }
-                if crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref()
-                    == Some("false")
-                {
+                check_closed_apps(&app, &mut close_tracker);
+                polls += 1;
+                if polls < POLLS_PER_TICK {
+                    continue;
+                }
+                polls = 0;
+                if !automations_enabled(&app) {
                     continue;
                 }
                 let (now_hhmm, now_wd) = local_hhmm_and_weekday();
@@ -636,42 +669,26 @@ pub fn start_automations_worker(app: AppHandle) {
                                 now_wd,
                                 now,
                             ) {
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "daily".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "daily".to_string());
                             }
                         }
                         AutomationTrigger::Interval { every_minutes } => {
                             if is_interval_due(every_minutes, rule.last_run_at, worker_started_at, now) {
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "interval".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "interval".to_string());
                             }
                         }
                         AutomationTrigger::PowerPlugged => {
                             if power_event == Some("power_plugged")
                                 && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
                             {
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "power_plugged".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "power_plugged".to_string());
                             }
                         }
                         AutomationTrigger::PowerUnplugged => {
                             if power_event == Some("power_unplugged")
                                 && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
                             {
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "power_unplugged".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "power_unplugged".to_string());
                             }
                         }
                         AutomationTrigger::LowBattery => {
@@ -682,11 +699,7 @@ pub fn start_automations_worker(app: AppHandle) {
                                     now,
                                 )
                             {
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "low_battery".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "low_battery".to_string());
                             }
                         }
                         AutomationTrigger::Idle { minutes } => {
@@ -694,11 +707,7 @@ pub fn start_automations_worker(app: AppHandle) {
                                 && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
                             {
                                 idle_fired_rules.insert(rule.id.clone());
-                                let app_clone = app.clone();
-                                let id = rule.id.clone();
-                                tauri::async_runtime::spawn(async move {
-                                    let _ = execute_rule(app_clone, id, "idle".to_string()).await;
-                                });
+                                spawn_rule(&app, &rule.id, "idle".to_string());
                             }
                         }
                         _ => {}
@@ -792,7 +801,7 @@ pub async fn automations_run_now(app: AppHandle, rule_id: String) -> Result<Auto
 
 #[tauri::command]
 pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Result<usize, String> {
-    if crate::utils::get_setting_str(&app, "helium-automations-enabled").as_deref() == Some("false") {
+    if !automations_enabled(&app) {
         return Ok(0);
     }
     let store = load_store(&app);
@@ -805,12 +814,7 @@ pub async fn automations_fire_event(app: AppHandle, event_kind: String) -> Resul
         if rule.trigger.kind_label() == event_kind
             && is_cooldown_elapsed(rule.last_run_at, rule.cooldown_secs, now)
         {
-            let app_clone = app.clone();
-            let id = rule.id.clone();
-            let trig = event_kind.clone();
-            tauri::async_runtime::spawn(async move {
-                let _ = execute_rule(app_clone, id, trig).await;
-            });
+            spawn_rule(&app, &rule.id, event_kind.clone());
             fired += 1;
         }
     }
@@ -846,6 +850,24 @@ mod tests {
     }
 
     #[test]
+    fn app_closed_fires_once_when_the_process_ends() {
+        let watched = [("r1".to_string(), "acad.exe".to_string())];
+        let on = ["explorer.exe".to_string(), "acad.exe".to_string()];
+        let off = ["explorer.exe".to_string()];
+        let mut tracker = AppCloseTracker::default();
+
+        assert!(tracker.update(&watched, &off).is_empty(), "never ran");
+        assert!(tracker.update(&watched, &on).is_empty());
+        assert!(tracker.update(&watched, &on).is_empty(), "still running");
+        assert_eq!(tracker.update(&watched, &off), vec!["r1"]);
+        assert!(tracker.update(&watched, &off).is_empty(), "only once");
+
+        tracker.update(&watched, &on);
+        let edited = [("r1".to_string(), "code.exe".to_string())];
+        assert!(tracker.update(&edited, &on).is_empty(), "rule was edited");
+    }
+
+    #[test]
     fn cooldown_blocks_rapid_retrigger() {
         let now = 1_000_000;
         assert!(is_cooldown_elapsed(None, 30, now));
@@ -871,7 +893,11 @@ mod tests {
 
         assert!(is_valid_webhook_url("https://hooks.example.com/123"));
         assert!(is_valid_webhook_url("http://127.0.0.1:8080/hook"));
+        assert!(is_valid_webhook_url("http://localhost:5678/webhook/x"));
         assert!(!is_valid_webhook_url("http://evil.com/hook"));
+        assert!(!is_valid_webhook_url("http://localhost.evil.com/hook"));
+        assert!(!is_valid_webhook_url("http://127.0.0.1.evil.com/hook"));
+        assert!(!is_valid_webhook_url("http://localhost@evil.com/hook"));
     }
 
     #[test]

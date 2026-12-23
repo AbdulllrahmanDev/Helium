@@ -19,6 +19,7 @@ import { LanguageProvider, useI18n } from "./i18n";
 import { type RadialWheelConfig } from "./radial/types";
 import { initTheme } from "./theme";
 import { createRegionSender, measureElements, type RegionRect } from "./windowRegion";
+import { subscribe } from "./hooks/useTauriEvent";
 
 // ─── App Volume Mixer ───────────────────────────────────────────────────────
 
@@ -1662,16 +1663,11 @@ function OverlayApp() {
 	}, [mode, currentSide]);
 
 	useEffect(() => {
-		let unlisten: (() => void) | undefined;
-		listen("overlay-cycle", () => {
+		const unlisten = subscribe("overlay-cycle", () => {
 			cycleCurrentSide();
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, [cycleCurrentSide]);
 

@@ -6,7 +6,6 @@ use windows::Win32::Foundation::HWND;
 use crate::services::unregister_appbar_native;
 use crate::state::*;
 use crate::types::AudioSessionInfo;
-use crate::utils::*;
 use std::collections::HashMap;
 #[allow(unused_imports)]
 use super::{window::*, apps::*, overlay::*, system::*, integrations::*};
@@ -413,20 +412,7 @@ pub fn release_appbars(handle: &AppHandle) {
 /// identically.
 pub fn restore_taskbar_and_exit(handle: &AppHandle) {
     crate::diagnostics::record("shutdown", "restoring taskbar and releasing AppBars");
-    SHUTTING_DOWN.store(true, Ordering::Relaxed);
-    crate::cleanup_win32_tray_icon();
-    crate::notifications::set_native_toast_suppressed(false);
-    crate::notifications::unhook_toast_win_event_hooks();
-    crate::converter::shutdown_converter();
-    crate::translator::shutdown();
-    crate::voice::shutdown();
-    crate::lan_drop::shutdown();
-    release_appbars(handle);
-    set_taskbar_visibility(true, true);
-    NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-    crate::services::set_native_osd_suppressed(false);
-    crate::side_huds::restore_screen_warmth();
-    crate::commands::set_keep_awake_native(false);
+    crate::shutdown::teardown(handle);
     // Destroy all webview windows before exiting so Chromium's UnregisterClass for
     // Chrome_WidgetWin_0 finds no open windows (avoids the harmless Error=1412 log).
     for (_, w) in handle.webview_windows() {
@@ -443,23 +429,10 @@ pub async fn quit_helium(handle: AppHandle) {
 #[tauri::command]
 pub async fn restart_helium(handle: AppHandle) {
     crate::diagnostics::record("restart", "restoring taskbar and releasing AppBars");
-    SHUTTING_DOWN.store(true, Ordering::Relaxed);
-    crate::cleanup_win32_tray_icon();
-    crate::notifications::set_native_toast_suppressed(false);
-    crate::notifications::unhook_toast_win_event_hooks();
-    crate::converter::shutdown_converter();
-    crate::translator::shutdown();
-    crate::voice::shutdown();
-    crate::lan_drop::shutdown();
-    release_appbars(&handle);
+    crate::shutdown::teardown(&handle);
     if let Some(w) = handle.get_webview_window("settings") {
         let _ = w.destroy();
     }
-    set_taskbar_visibility(true, true);
-    NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-    crate::services::set_native_osd_suppressed(false);
-    crate::side_huds::restore_screen_warmth();
-    crate::commands::set_keep_awake_native(false);
     close_single_instance_handles();
     handle.restart();
 }

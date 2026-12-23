@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { Play, Settings2, Workflow } from "lucide-react";
 import { useI18n } from "../i18n";
 import type { AutomationsSnapshot } from "../types/automations";
 import "./AutomationsNotchPanel.css";
+import { subscribe } from "../hooks/useTauriEvent";
 
 interface AutomationsNotchPanelProps {
 	lang?: string;
@@ -21,16 +21,11 @@ export function AutomationsNotchPanel({ lang: langProp }: AutomationsNotchPanelP
 		invoke<AutomationsSnapshot>("automations_get_snapshot")
 			.then(setSnapshot)
 			.catch(() => {});
-		let unlisten: (() => void) | undefined;
-		listen<AutomationsSnapshot>("automations-updated", (ev) => {
-			if (ev.payload) setSnapshot(ev.payload);
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		const unlisten = subscribe<AutomationsSnapshot>("automations-updated", (payload) => {
+			if (payload) setSnapshot(payload);
+		});
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, []);
 

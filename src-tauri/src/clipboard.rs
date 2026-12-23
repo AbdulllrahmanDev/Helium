@@ -91,22 +91,15 @@ fn load_history_from_disk(app: &AppHandle) -> Vec<ClipboardItem> {
     let Some(path) = history_file(app) else {
         return Vec::new();
     };
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    serde_json::from_str::<Vec<ClipboardItem>>(&raw).unwrap_or_default()
+    crate::json_store::load(&path).unwrap_or_default()
 }
 
 fn save_history_to_disk(app: &AppHandle, items: &[ClipboardItem]) {
     let Some(path) = history_file(app) else {
         return;
     };
-    let Ok(json) = serde_json::to_string(items) else {
-        return;
-    };
-    let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(&tmp, &path);
+    if let Err(e) = crate::json_store::save(&path, items) {
+        crate::diagnostics::record("clipboard_save_failed", &e);
     }
 }
 
@@ -668,6 +661,10 @@ pub fn shutdown(app: &AppHandle) {
     }
     let (snapshot, removed_paths) = {
         let mut guard = crate::utils::lock_recover(clipboard_cache());
+        // Pinned items must survive even if history was never loaded this run.
+        if guard.is_empty() {
+            *guard = load_history_from_disk(app);
+        }
         let removed = clear_unpinned_items(&mut guard);
         (guard.clone(), removed)
     };

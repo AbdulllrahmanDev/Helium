@@ -130,6 +130,7 @@ import { useNotchTimer } from "./notch/hooks/useNotchTimer";
 import { useNotchShare } from "./notch/hooks/useNotchShare";
 import { useVortexDownloader } from "./notch/hooks/useVortexDownloader";
 import { NotchCommandPalette } from "./notch/components/NotchCommandPalette";
+import { subscribe } from "./hooks/useTauriEvent";
 
 export { Visualizer };
 
@@ -2153,16 +2154,15 @@ function App() {
 	// Listen for translator results routed to the notch.
 	useEffect(() => {
 		if (windowLabel && windowLabel !== "main") return;
-		let unlisten: (() => void) | undefined;
-		listen<{
+		const unlisten = subscribe<{
 			status: "idle" | "loading" | "result";
 			title?: string;
 			text?: string;
 			error?: boolean;
 			font_size?: number;
 			timeout_sec?: number;
-		}>("translator-notch-state", (ev) => {
-			const p = ev.payload;
+		}>("translator-notch-state", (payload) => {
+			const p = payload;
 			if (!p || p.status === "idle") {
 				dismissNotchTranslation();
 				return;
@@ -2184,14 +2184,10 @@ function App() {
 			if (notchMode === "peek" || notchMode === "smart" || notchMode === "work") {
 				triggerEventPeek(p.status === "loading" ? 15000 : nextTimeout * 1000);
 			}
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, [windowLabel, notchMode, triggerEventPeek, dismissNotchTranslation]);
 

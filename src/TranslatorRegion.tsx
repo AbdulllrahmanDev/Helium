@@ -1,9 +1,9 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { initTheme } from "./theme";
 import "./TranslatorWindows.css";
+import { subscribe } from "./hooks/useTauriEvent";
 
 interface RegionPayload {
 	monitor_x: number;
@@ -24,17 +24,12 @@ function TranslatorRegionApp() {
 
 	useEffect(() => {
 		let liveReceived = false;
-		let unlisten: (() => void) | undefined;
-		listen<RegionPayload>("translator-region-init", (ev) => {
+		const unlisten = subscribe<RegionPayload>("translator-region-init", (payload) => {
 			liveReceived = true;
-			setRegion(ev.payload);
+			setRegion(payload);
 			setStartPt(null);
 			setCurrPt(null);
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 
 		invoke<RegionPayload | null>("translator_get_initial_state", { window: "translator-region" })
 			.then((initial) => {
@@ -53,7 +48,7 @@ function TranslatorRegionApp() {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => {
-			unlisten?.();
+			unlisten();
 			window.removeEventListener("keydown", onKey);
 		};
 	}, []);

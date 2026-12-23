@@ -15,7 +15,7 @@ use zip::{CompressionMethod, ZipWriter};
 use std::os::windows::process::CommandExt;
 
 #[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x08000000;
+use crate::utils::CREATE_NO_WINDOW;
 
 const LITTERBOX_ENDPOINT: &str = "https://litterbox.catbox.moe/resources/internals/api.php";
 const CLOUDFLARED_WIN_URL: &str =
@@ -566,28 +566,54 @@ async fn share_via_tunnel(
 
     emit_status(&app, "starting_tunnel", "Starting private tunnel...");
 
-    let (child, base) = match spawn_cloudflared_attempt(&binary, &local_target, &[], TUNNEL_READY_TIMEOUT) {
-        Ok(res) => res,
-        Err(_first_err) => {
-            emit_status(&app, "starting_tunnel", "Retrying private tunnel via HTTP/2...");
-            match spawn_cloudflared_attempt(
-                &binary,
-                &local_target,
-                &["--protocol", "http2"],
-                TUNNEL_READY_TIMEOUT,
-            ) {
-                Ok(res) => res,
-                Err(second_err) => {
-                    let _ = crate::lan_drop::lan_drop_stop();
-                    return Err(second_err);
+    // Waiting for cloudflared can take 40 seconds, so keep it off the async workers.
+    let app_for_retry = app.clone();
+    let token = session.token.clone();
+    let started = tauri::async_runtime::spawn_blocking(move || {
+        spawn_cloudflared_attempt(&binary, &local_target, &[], TUNNEL_READY_TIMEOUT).or_else(
+            |first_err| {
+                if !crate::lan_drop::is_session_active(&token) {
+                    return Err(first_err);
                 }
+                emit_status(
+                    &app_for_retry,
+                    "starting_tunnel",
+                    "Retrying private tunnel via HTTP/2...",
+                );
+                spawn_cloudflared_attempt(
+                    &binary,
+                    &local_target,
+                    &["--protocol", "http2"],
+                    TUNNEL_READY_TIMEOUT,
+                )
+            },
+        )
+    })
+    .await
+    .map_err(|e| format!("Tunnel task failed: {e}"))
+    .and_then(|res| res);
+
+    let (mut child, base) = match started {
+        Ok(res) => res,
+        Err(err) => {
+            // Only close our own session: the user may have started another one.
+            if crate::lan_drop::is_session_active(&session.token) {
+                let _ = crate::lan_drop::lan_drop_stop();
             }
+            return Err(err);
         }
     };
 
-    {
-        let mut guard = tunnel_child_mutex().lock().unwrap_or_else(|e| e.into_inner());
-        *guard = Some(child);
+    if !crate::lan_drop::is_session_active(&session.token) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Online share was stopped".to_string());
+    }
+    *tunnel_child_mutex().lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
+    // The session may have ended between the check and the line above.
+    if !crate::lan_drop::is_session_active(&session.token) {
+        stop_tunnel_process();
+        return Err("Online share was stopped".to_string());
     }
 
     let full_url = format!("{base}/{}", session.token);

@@ -1,11 +1,11 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Check, Copy, X } from "lucide-react";
 import { initTheme } from "./theme";
 import "./TranslatorWindows.css";
+import { subscribe } from "./hooks/useTauriEvent";
 
 interface CardPayload {
 	title: string;
@@ -40,17 +40,12 @@ function TranslatorCardApp() {
 
 	useEffect(() => {
 		let liveReceived = false;
-		let unlisten: (() => void) | undefined;
-		listen<CardPayload>("translator-card-data", (ev) => {
+		const unlisten = subscribe<CardPayload>("translator-card-data", (payload) => {
 			liveReceived = true;
-			setData(ev.payload);
+			setData(payload);
 			setCopied(false);
 			setRemainingMs(CARD_TIMEOUT_SECS * 1000);
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 
 		invoke<CardPayload | null>("translator_get_initial_state", { window: "translator-card" })
 			.then((initial) => {
@@ -69,7 +64,7 @@ function TranslatorCardApp() {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => {
-			unlisten?.();
+			unlisten();
 			window.removeEventListener("keydown", onKey);
 		};
 	}, []);

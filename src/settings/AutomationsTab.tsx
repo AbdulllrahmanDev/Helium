@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { AppWindow, Pencil, Play, Plus, Search, Trash2, Workflow, X } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { HeliumSelect } from "../components/HeliumSelect";
@@ -12,6 +11,7 @@ import type {
 	LocalAutomationRule
 } from "../types/automations";
 import "./AutomationsTab.css";
+import { subscribe } from "../hooks/useTauriEvent";
 
 interface AutomationsTabProps {
 	automationsEnabled: boolean;
@@ -177,16 +177,11 @@ export function AutomationsTab({
 		invoke<AutomationsSnapshot>("automations_get_snapshot")
 			.then(setSnapshot)
 			.catch(() => {});
-		let unlisten: (() => void) | undefined;
-		listen<AutomationsSnapshot>("automations-updated", (ev) => {
-			if (ev.payload) setSnapshot(ev.payload);
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		const unlisten = subscribe<AutomationsSnapshot>("automations-updated", (payload) => {
+			if (payload) setSnapshot(payload);
+		});
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, []);
 

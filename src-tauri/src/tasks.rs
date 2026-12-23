@@ -209,13 +209,6 @@ fn tokens_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(config_dir(app)?.join("tasks_tokens.json"))
 }
 
-fn write_json_atomic<T: Serialize>(path: &std::path::Path, data: &T) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(data).map_err(|e| e.to_string())?;
-    crate::utils::atomic_write_file(path, &json)?;
-    crate::diagnostics::rotate_auto_backup(path);
-    Ok(())
-}
-
 fn record_task_sync_error(app: &AppHandle, task_id: &str, msg: &str) {
     let _ = mutate_store(app, |s| {
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task_id) {
@@ -236,13 +229,9 @@ fn record_note_sync_error(app: &AppHandle, note_id: &str, msg: &str) {
 
 fn load_store(app: &AppHandle) -> TasksStoreData {
     let _guard = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    let Ok(path) = store_path(app) else {
-        return TasksStoreData::default();
-    };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return TasksStoreData::default();
-    };
-    serde_json::from_str(&raw).unwrap_or_default()
+    store_path(app)
+        .and_then(|path| crate::json_store::load(&path))
+        .unwrap_or_default()
 }
 
 fn mutate_store<F, R>(app: &AppHandle, f: F) -> Result<(R, TasksStoreData), String>
@@ -251,12 +240,9 @@ where
 {
     let _guard = store_mutex().lock().unwrap_or_else(|e| e.into_inner());
     let path = store_path(app)?;
-    let mut store: TasksStoreData = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut store: TasksStoreData = crate::json_store::load(&path)?;
     let res = f(&mut store);
-    write_json_atomic(&path, &store)?;
+    crate::json_store::save(&path, &store)?;
     Ok((res, store))
 }
 
@@ -288,7 +274,7 @@ fn save_tokens(app: &AppHandle, tokens: &GoogleTokensFile) -> Result<(), String>
     if !protected.refresh_token.is_empty() {
         protected.refresh_token = crate::dpapi::protect_secret(&protected.refresh_token)?;
     }
-    write_json_atomic(&path, &protected)
+    crate::json_store::save(&path, &protected)
 }
 
 fn build_snapshot(app: &AppHandle, store: &TasksStoreData) -> TasksSnapshot {

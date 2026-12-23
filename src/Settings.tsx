@@ -2,7 +2,6 @@ import { StrictMode, Suspense, lazy, useEffect, useMemo, useRef, useState } from
 import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { X, Minus, Maximize2, Minimize2, Settings, Palette, PanelTop, PanelBottom, PanelRight, MousePointer, Languages, Info, CheckSquare, Aperture, ArrowRightLeft, ChevronDown, Workflow, Search, Keyboard, SlidersHorizontal, Video, Moon, Music, Bell, Clipboard, Download } from "lucide-react";
 import { HeliumAiIcon } from "./icons/HeliumAiIcon";
 import { useSettings, GeneralTab } from "./settings/index";
@@ -27,6 +26,7 @@ const AboutTab = lazy(() => import("./settings/AboutTab").then((m) => ({ default
 import { LanguageProvider, useI18n } from "./i18n";
 import { initTheme } from "./theme";
 import "./Settings.css";
+import { subscribe } from "./hooks/useTauriEvent";
 
 const appWindow = getCurrentWebviewWindow();
 
@@ -246,41 +246,36 @@ function SettingsApp() {
 	}, []);
 
 	useEffect(() => {
-		let unlisten: (() => void) | undefined;
-		listen<string>("open-settings-tab", (ev) => {
+		const unlisten = subscribe<string>("open-settings-tab", (payload) => {
 			if (
-				ev.payload === "translator" ||
-				ev.payload === "tasks" ||
-				ev.payload === "ai" ||
-				ev.payload === "automations" ||
-				ev.payload === "mouse-compass" ||
-				ev.payload === "mouse-converter" ||
-				ev.payload === "notch-general" ||
-				ev.payload === "notch-recording" ||
-				ev.payload === "notch-prayer" ||
-				ev.payload === "notch-media" ||
-				ev.payload === "notch-notifications" ||
-				ev.payload === "notch-clipboard" ||
-				ev.payload === "notch-vortex"
+				payload === "translator" ||
+				payload === "tasks" ||
+				payload === "ai" ||
+				payload === "automations" ||
+				payload === "mouse-compass" ||
+				payload === "mouse-converter" ||
+				payload === "notch-general" ||
+				payload === "notch-recording" ||
+				payload === "notch-prayer" ||
+				payload === "notch-media" ||
+				payload === "notch-notifications" ||
+				payload === "notch-clipboard" ||
+				payload === "notch-vortex"
 			) {
-				setActiveTab(ev.payload);
+				setActiveTab(payload);
 			} else if (
-				ev.payload === "notch" ||
-				ev.payload === "notch-calendar" ||
-				ev.payload === "notch-weather" ||
-				ev.payload === "notch-shelf"
+				payload === "notch" ||
+				payload === "notch-calendar" ||
+				payload === "notch-weather" ||
+				payload === "notch-shelf"
 			) {
 				setActiveTab("notch-general");
-			} else if (ev.payload === "mouse") {
+			} else if (payload === "mouse") {
 				setActiveTab("mouse-compass");
 			}
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, []);
 

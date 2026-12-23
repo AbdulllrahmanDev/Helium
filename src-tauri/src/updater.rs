@@ -223,27 +223,9 @@ async fn install_inner(app: &AppHandle) -> Result<(), String> {
     let updater = app
         .updater_builder()
         .on_before_exit(move || {
-            // The installer exits the process without going through
-            // restore_taskbar_and_exit, so do the same teardown here.
-            crate::state::SHUTTING_DOWN.store(true, Ordering::Relaxed);
-            crate::cleanup_win32_tray_icon();
-            crate::notifications::set_native_toast_suppressed(false);
-            crate::notifications::unhook_toast_win_event_hooks();
-            crate::converter::shutdown_converter();
-            crate::translator::shutdown();
-            crate::voice::shutdown();
-            crate::screen_recorder::shutdown();
-            crate::lan_drop::shutdown();
-            // Child processes (cloudflared, local n8n) must not outlive this
-            // process while the installer replaces files.
-            crate::online_share::shutdown();
-            crate::clipboard::shutdown(&hook_handle);
-            crate::side_huds::restore_screen_warmth();
-            crate::commands::set_keep_awake_native(false);
-            crate::commands::release_appbars(&hook_handle);
-            crate::utils::set_taskbar_visibility(true, true);
-            crate::state::NATIVE_TASKBAR_HIDDEN.store(false, Ordering::Relaxed);
-            crate::services::set_native_osd_suppressed(false);
+            // The installer exits the process directly, so tear down here. Child
+            // processes must not outlive Helium while files are being replaced.
+            crate::shutdown::teardown(&hook_handle);
             crate::close_single_instance_handles();
             let _ = hook_handle.emit(
                 "auto-update-status",

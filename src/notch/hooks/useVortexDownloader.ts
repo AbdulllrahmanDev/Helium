@@ -114,6 +114,9 @@ export function useVortexDownloader({
 		mediaType: "video" | "audio";
 		quality: string;
 	} | null>(null);
+	// Identifies the current download, so a stopped one that settles late can't
+	// overwrite the state of the one that replaced it.
+	const runIdRef = useRef(0);
 	const progressStateRef = useRef<{ maxPct: number; phase: 0 | 1 }>({
 		maxPct: 0,
 		phase: 0
@@ -241,6 +244,8 @@ export function useVortexDownloader({
 				titleHint ??
 				(probeResult?.kind === "media" ? probeResult.media.title : targetUrl);
 
+			const runId = ++runIdRef.current;
+			const isCurrent = () => runIdRef.current === runId;
 			setDownloading(true);
 			setPaused(false);
 			setError(null);
@@ -281,9 +286,11 @@ export function useVortexDownloader({
 						title_hint: resolvedTitle
 					}
 				});
-				activeParamsRef.current = null;
-				setPaused(false);
-				setCompleted(res);
+				if (isCurrent()) {
+					activeParamsRef.current = null;
+					setPaused(false);
+					setCompleted(res);
+				}
 				setHistory((prev) => {
 					const next = [res, ...prev.filter((item) => item.filepath !== res.filepath)].slice(0, 8);
 					try {
@@ -295,14 +302,15 @@ export function useVortexDownloader({
 					onAutoAddToShelf?.(res.filepath);
 				}
 			} catch (e: unknown) {
-				const msg = typeof e === "string" ? e : t.vortexPanel.errorGeneric;
-				const low = msg.toLowerCase();
-				if (!low.includes("cancelled") && !low.includes("paused")) {
-					setError(msg);
+				// Pause and cancel retire the run first, so what is left is a real failure.
+				if (isCurrent()) {
+					setError(typeof e === "string" ? e : t.vortexPanel.errorGeneric);
 				}
 			} finally {
-				setDownloading(false);
-				setToolStatus(null);
+				if (isCurrent()) {
+					setDownloading(false);
+					setToolStatus(null);
+				}
 			}
 		},
 		[downloading, probeResult, query, mediaType, quality, format, onAutoAddToShelf, t.vortexPanel.errorGeneric]
@@ -338,6 +346,8 @@ export function useVortexDownloader({
 	);
 
 	const pauseDownload = useCallback(async () => {
+		runIdRef.current += 1;
+		setToolStatus(null);
 		setPaused(true);
 		setDownloading(false);
 		await invoke("vortex_pause").catch(() => {});
@@ -350,12 +360,14 @@ export function useVortexDownloader({
 	}, [startDownload]);
 
 	const cancelDownload = useCallback(async () => {
+		runIdRef.current += 1;
+		setToolStatus(null);
 		activeParamsRef.current = null;
 		progressStateRef.current = { maxPct: 0, phase: 0 };
 		setPaused(false);
-		await invoke("vortex_cancel").catch(() => {});
 		setDownloading(false);
 		setProgress(null);
+		await invoke("vortex_cancel").catch(() => {});
 	}, []);
 
 	const resetToIdle = useCallback(() => {

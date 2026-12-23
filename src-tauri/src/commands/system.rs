@@ -1108,7 +1108,7 @@ pub fn setup_settings_watcher(app: AppHandle) {
                         ) {
                             appbar_changed = true;
                         }
-                        if crate::dpapi::is_sensitive_setting_key(&key) {
+                        if crate::dpapi::is_sensitive_setting_key(key) {
                             let _ = app.emit_to(
                                 "settings",
                                 "settings-external-changed",

@@ -3,41 +3,111 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+
+use crate::process_util::kill_child_tree;
+use crate::utils::lock_recover;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
 #[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x08000000;
+use crate::utils::CREATE_NO_WINDOW;
 
 const YTDLP_WIN_URL: &str =
     "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
 
-static ACTIVE_DOWNLOAD: OnceLock<Mutex<Option<Child>>> = OnceLock::new();
-static CANCELLED: AtomicBool = AtomicBool::new(false);
-static PAUSED: AtomicBool = AtomicBool::new(false);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StopReason {
+    Cancelled,
+    Paused,
+}
 
-fn active_download_mutex() -> &'static Mutex<Option<Child>> {
-    ACTIVE_DOWNLOAD.get_or_init(|| Mutex::new(None))
+impl StopReason {
+    fn message(self) -> String {
+        match self {
+            Self::Cancelled => "Download cancelled",
+            Self::Paused => "Download paused",
+        }
+        .to_string()
+    }
+}
+
+#[derive(Default)]
+struct ControlState {
+    stop: Option<StopReason>,
+    child: Option<Child>,
+}
+
+/// Stop switch for one download. Each download owns its own, so stopping one
+/// can't affect the next. A stop requested before yt-dlp has started is
+/// remembered and applied as soon as the process is attached.
+#[derive(Default)]
+struct DownloadControl {
+    state: Mutex<ControlState>,
+}
+
+impl DownloadControl {
+    fn stop(&self, reason: StopReason) {
+        let child = {
+            let mut state = lock_recover(&self.state);
+            state.stop.get_or_insert(reason);
+            state.child.take()
+        };
+        if let Some(mut child) = child {
+            kill_child_tree(&mut child);
+        }
+    }
+
+    fn check(&self) -> Result<(), String> {
+        match lock_recover(&self.state).stop {
+            Some(reason) => Err(reason.message()),
+            None => Ok(()),
+        }
+    }
+
+    fn attach(&self, mut child: Child) -> Result<(), String> {
+        let mut state = lock_recover(&self.state);
+        if let Some(reason) = state.stop {
+            drop(state);
+            kill_child_tree(&mut child);
+            return Err(reason.message());
+        }
+        state.child = Some(child);
+        Ok(())
+    }
+
+    /// Waits for the attached process, or reports why the download was stopped.
+    fn wait(&self) -> Result<ExitStatus, String> {
+        let child = {
+            let mut state = lock_recover(&self.state);
+            if let Some(reason) = state.stop {
+                return Err(reason.message());
+            }
+            state.child.take()
+        };
+        child
+            .ok_or_else(|| "Download process ended unexpectedly".to_string())?
+            .wait()
+            .map_err(|e| format!("Failed waiting for yt-dlp: {e}"))
+    }
+}
+
+static ACTIVE_DOWNLOAD: Mutex<Option<Arc<DownloadControl>>> = Mutex::new(None);
+
+/// Stops whatever is running and makes `next` the active download.
+fn replace_active(next: Option<Arc<DownloadControl>>, reason: StopReason) {
+    let previous = std::mem::replace(&mut *lock_recover(&ACTIVE_DOWNLOAD), next);
+    if let Some(previous) = previous {
+        previous.stop(reason);
+    }
 }
 
 pub fn shutdown() {
-    CANCELLED.store(true, Ordering::Release);
-    let child = {
-        let mut guard = active_download_mutex()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        guard.take()
-    };
-    if let Some(mut child) = child {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    replace_active(None, StopReason::Cancelled);
 }
 
 pub fn is_allowed_ytdlp_redirect(url: &reqwest::Url) -> bool {
@@ -207,44 +277,48 @@ pub fn resolve_download_dir(app: &AppHandle) -> PathBuf {
     fallback
 }
 
+const KNOWN_SOURCES: &[(&str, &str)] = &[
+    ("youtube.com", "YouTube"),
+    ("youtu.be", "YouTube"),
+    ("tiktok.com", "TikTok"),
+    ("instagram.com", "Instagram"),
+    ("twitter.com", "X"),
+    ("x.com", "X"),
+    ("facebook.com", "Facebook"),
+    ("fb.watch", "Facebook"),
+    ("soundcloud.com", "SoundCloud"),
+    ("vimeo.com", "Vimeo"),
+    ("dailymotion.com", "Dailymotion"),
+    ("dai.ly", "Dailymotion"),
+    ("archive.org", "Archive.org"),
+    ("bilibili.com", "Bilibili"),
+    ("b23.tv", "Bilibili"),
+    ("reddit.com", "Reddit"),
+    ("redd.it", "Reddit"),
+    ("twitch.tv", "Twitch"),
+];
+
+fn host_matches(host: &str, domain: &str) -> bool {
+    host.strip_suffix(domain)
+        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+}
+
 pub fn detect_source_name(url: &str) -> String {
-    let lower = url.to_ascii_lowercase();
-    if lower.contains("youtube.com") || lower.contains("youtu.be") {
-        "YouTube".to_string()
-    } else if lower.contains("tiktok.com") {
-        "TikTok".to_string()
-    } else if lower.contains("instagram.com") {
-        "Instagram".to_string()
-    } else if lower.contains("twitter.com") || lower.contains("x.com") {
-        "X".to_string()
-    } else if lower.contains("facebook.com") || lower.contains("fb.watch") {
-        "Facebook".to_string()
-    } else if lower.contains("soundcloud.com") {
-        "SoundCloud".to_string()
-    } else if lower.contains("vimeo.com") {
-        "Vimeo".to_string()
-    } else if lower.contains("dailymotion.com") {
-        "Dailymotion".to_string()
-    } else if lower.contains("archive.org") {
-        "Archive.org".to_string()
-    } else if lower.contains("bilibili.com") || lower.contains("b23.tv") {
-        "Bilibili".to_string()
-    } else if lower.contains("reddit.com") || lower.contains("redd.it") {
-        "Reddit".to_string()
-    } else if lower.contains("twitch.tv") {
-        "Twitch".to_string()
-    } else if let Ok(parsed) = reqwest::Url::parse(url) {
-        let host = parsed
-            .host_str()
-            .unwrap_or("Web")
-            .trim_start_matches("www.");
-        let mut chars = host.chars();
-        match chars.next() {
-            Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
-            None => "Web".to_string(),
-        }
-    } else {
-        "Web".to_string()
+    let host = reqwest::Url::parse(url.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+        .unwrap_or_default();
+    if let Some((_, name)) = KNOWN_SOURCES
+        .iter()
+        .find(|(domain, _)| host_matches(&host, domain))
+    {
+        return (*name).to_string();
+    }
+    let bare = host.trim_start_matches("www.");
+    let mut chars = bare.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+        None => "Web".to_string(),
     }
 }
 
@@ -699,8 +773,7 @@ fn run_ytdlp_with_timeout(
             Ok(Some(st)) => break st,
             Ok(None) => {
                 if Instant::now() >= deadline {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    kill_child_tree(&mut child);
                     let _ = out_handle.join();
                     let _ = err_handle.join();
                     return Err("Timed out while fetching media info".to_string());
@@ -708,8 +781,7 @@ fn run_ytdlp_with_timeout(
                 std::thread::sleep(Duration::from_millis(80));
             }
             Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                kill_child_tree(&mut child);
                 return Err(format!("Failed waiting for yt-dlp: {e}"));
             }
         }
@@ -777,7 +849,6 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
                     "--no-playlist",
                     "--no-check-formats",
                     "--no-warnings",
-                    "--no-check-certificates",
                     "--socket-timeout",
                     "10",
                     "--extractor-retries",
@@ -801,7 +872,6 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
                         "--no-playlist",
                         "--no-check-formats",
                         "--no-warnings",
-                        "--no-check-certificates",
                         "--socket-timeout",
                         "10",
                         "--extractor-retries",
@@ -885,7 +955,6 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
                     "--dump-single-json",
                     "--no-check-formats",
                     "--no-warnings",
-                    "--no-check-certificates",
                     "--socket-timeout",
                     "10",
                     "--extractor-retries",
@@ -966,11 +1035,11 @@ pub async fn vortex_download(
         return Err("Invalid media URL".to_string());
     }
 
-    shutdown();
-    CANCELLED.store(false, Ordering::Release);
-    PAUSED.store(false, Ordering::Release);
+    let control = Arc::new(DownloadControl::default());
+    replace_active(Some(Arc::clone(&control)), StopReason::Cancelled);
 
     let ytdlp = ensure_ytdlp(&app).await?;
+    control.check()?;
     let download_dir = resolve_download_dir(&app);
     let ffmpeg = find_ffmpeg(&app);
     let has_ffmpeg = ffmpeg.is_some();
@@ -1045,7 +1114,6 @@ pub async fn vortex_download(
             "15".into(),
             "--no-check-formats".into(),
             "--no-warnings".into(),
-            "--no-check-certificates".into(),
             "--windows-filenames".into(),
             "--newline".into(),
             "--progress".into(),
@@ -1111,12 +1179,7 @@ pub async fn vortex_download(
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
 
-        {
-            let mut guard = active_download_mutex()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            *guard = Some(child);
-        }
+        control.attach(child)?;
 
         let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(10)));
         let err_handle = stderr.map(|err_stream| {
@@ -1180,27 +1243,11 @@ pub async fn vortex_download(
             let _ = h.join();
         }
 
-        let status = {
-            let mut guard = active_download_mutex()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            if let Some(mut c) = guard.take() {
-                c.wait().map_err(|e| format!("Failed waiting for yt-dlp: {e}"))?
-            } else if PAUSED.load(Ordering::Acquire) {
-                return Err("Download paused".to_string());
-            } else if CANCELLED.load(Ordering::Acquire) {
-                return Err("Download cancelled".to_string());
-            } else {
-                return Err("Download process ended unexpectedly".to_string());
-            }
-        };
-
-        if PAUSED.load(Ordering::Acquire) {
-            return Err("Download paused".to_string());
-        }
-        if CANCELLED.load(Ordering::Acquire) {
-            return Err("Download cancelled".to_string());
-        }
+        let status = control.wait();
+        // Read the path file before any early return so it never lingers in %TEMP%.
+        let path_report = std::fs::read_to_string(&path_file).ok();
+        let _ = std::fs::remove_file(&path_file);
+        let status = status?;
 
         if !status.success() {
             let detail = stderr_tail
@@ -1214,17 +1261,14 @@ pub async fn vortex_download(
             });
         }
 
-        let from_file = std::fs::read_to_string(&path_file)
-            .ok()
-            .and_then(|content| {
-                content
-                    .lines()
-                    .rev()
-                    .map(str::trim)
-                    .find(|l| !l.is_empty())
-                    .map(ToString::to_string)
-            });
-        let _ = std::fs::remove_file(&path_file);
+        let from_file = path_report.and_then(|content| {
+            content
+                .lines()
+                .rev()
+                .map(str::trim)
+                .find(|l| !l.is_empty())
+                .map(ToString::to_string)
+        });
 
         let mut resolved_path = from_file
             .filter(|p| Path::new(p).is_file())
@@ -1300,27 +1344,21 @@ pub async fn vortex_download(
     Ok(result)
 }
 
-#[tauri::command]
-pub fn vortex_cancel() -> Result<(), String> {
-    PAUSED.store(false, Ordering::Release);
-    shutdown();
-    Ok(())
+/// Runs off the UI thread: ending a process tree waits for it to exit.
+async fn stop_active(reason: StopReason) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || replace_active(None, reason))
+        .await
+        .map_err(|e| format!("Failed to stop download: {e}"))
 }
 
 #[tauri::command]
-pub fn vortex_pause() -> Result<(), String> {
-    PAUSED.store(true, Ordering::Release);
-    let child = {
-        let mut guard = active_download_mutex()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        guard.take()
-    };
-    if let Some(mut child) = child {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    Ok(())
+pub async fn vortex_cancel() -> Result<(), String> {
+    stop_active(StopReason::Cancelled).await
+}
+
+#[tauri::command]
+pub async fn vortex_pause() -> Result<(), String> {
+    stop_active(StopReason::Paused).await
 }
 
 #[tauri::command]
@@ -1741,6 +1779,56 @@ mod tests {
         assert_eq!(detect_source_name("https://x.com/user/status/123"), "X");
         assert_eq!(detect_source_name("https://soundcloud.com/artist/track"), "SoundCloud");
         assert_eq!(detect_source_name("https://vimeo.com/123456"), "Vimeo");
+    }
+
+    #[test]
+    fn source_name_matches_the_host_not_a_substring() {
+        assert_eq!(detect_source_name("https://www.dropbox.com/a.mp4"), "Dropbox.com");
+        assert_eq!(detect_source_name("https://example.org/?u=youtube.com"), "Example.org");
+        assert_eq!(detect_source_name("https://mobile.x.com/u/status/1"), "X");
+        assert_eq!(detect_source_name("not a url"), "Web");
+    }
+
+    fn long_running_child() -> Child {
+        // cmd starts ping, giving a parent and child pair like yt-dlp and ffmpeg.
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", "ping -n 60 127.0.0.1"]).stdout(Stdio::piped());
+        #[cfg(target_os = "windows")]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.spawn().unwrap()
+    }
+
+    #[test]
+    fn stop_before_the_process_starts_is_not_lost() {
+        let control = DownloadControl::default();
+        control.stop(StopReason::Cancelled);
+        assert_eq!(control.attach(long_running_child()), Err("Download cancelled".to_string()));
+        assert_eq!(control.check(), Err("Download cancelled".to_string()));
+    }
+
+    #[test]
+    fn pause_ends_the_whole_process_tree() {
+        let control = DownloadControl::default();
+        let mut child = long_running_child();
+        let mut stdout = child.stdout.take().unwrap();
+        control.attach(child).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+
+        let started = Instant::now();
+        control.stop(StopReason::Paused);
+        // The pipe only closes once every process holding it is gone.
+        let _ = stdout.read_to_end(&mut Vec::new());
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert_eq!(control.wait().unwrap_err(), "Download paused");
+    }
+
+    #[test]
+    fn stopping_one_download_leaves_the_next_alone() {
+        let first = DownloadControl::default();
+        let second = DownloadControl::default();
+        first.stop(StopReason::Cancelled);
+        assert!(first.check().is_err());
+        assert!(second.check().is_ok());
     }
 
     #[test]

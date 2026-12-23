@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -29,6 +28,7 @@ import { HeliumSelect } from "../components/HeliumSelect";
 import { HeliumAiIcon } from "../icons/HeliumAiIcon";
 import { useI18n } from "../i18n";
 import type { LocalModelCatalogEntry } from "../types/automations";
+import { subscribe } from "../hooks/useTauriEvent";
 
 export interface LocalDownloadStatus {
 	model_downloaded: boolean;
@@ -209,20 +209,15 @@ export function AiTab(props: AiTabProps) {
 	useEffect(() => {
 		refreshLocalModels();
 
-		let unlisten: (() => void) | undefined;
-		listen<LocalDownloadStatus>("translator-download-progress", (ev) => {
-			setLocalStatus(ev.payload);
-			if (!ev.payload.downloading) {
+		const unlisten = subscribe<LocalDownloadStatus>("translator-download-progress", (payload) => {
+			setLocalStatus(payload);
+			if (!payload.downloading) {
 				refreshLocalModels();
 			}
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		});
 
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, []);
 
@@ -231,17 +226,12 @@ export function AiTab(props: AiTabProps) {
 			.then(setVoiceStatus)
 			.catch(() => {});
 
-		let unlisten: (() => void) | undefined;
-		listen<VoiceDownloadStatus>("voice-download-progress", (ev) => {
-			setVoiceStatus(ev.payload);
-		})
-			.then((fn) => {
-				unlisten = fn;
-			})
-			.catch(() => {});
+		const unlisten = subscribe<VoiceDownloadStatus>("voice-download-progress", (payload) => {
+			setVoiceStatus(payload);
+		});
 
 		return () => {
-			unlisten?.();
+			unlisten();
 		};
 	}, [props.voiceModel]);
 
