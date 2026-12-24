@@ -730,6 +730,31 @@ fn run_ytdlp_with_timeout(
     Ok(String::from_utf8_lossy(&out_bytes).into_owned())
 }
 
+fn extract_json_object(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    match (trimmed.find('{'), trimmed.rfind('}')) {
+        (Some(start), Some(end)) if end >= start => &trimmed[start..=end],
+        _ => trimmed,
+    }
+}
+
+fn youtube_shorts_watch_fallback(url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(url.trim()).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    if !host.contains("youtube.com") {
+        return None;
+    }
+    let mut segments = parsed.path_segments()?;
+    if segments.next()? != "shorts" {
+        return None;
+    }
+    let id = segments.next()?.trim();
+    if id.is_empty() {
+        return None;
+    }
+    Some(format!("https://www.youtube.com/watch?v={id}"))
+}
+
 #[tauri::command]
 pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeResult, String> {
     let trimmed = query.trim().to_string();
@@ -745,7 +770,7 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
         let ytdlp_clone = ytdlp.clone();
         let url_clone = trimmed.clone();
         let raw_json = tauri::async_runtime::spawn_blocking(move || {
-            run_ytdlp_with_timeout(
+            let primary = run_ytdlp_with_timeout(
                 &ytdlp_clone,
                 &[
                     "--dump-single-json",
@@ -756,18 +781,49 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
                     "--socket-timeout",
                     "10",
                     "--extractor-retries",
-                    "1",
+                    "2",
                     &url_clone,
                 ],
-                Duration::from_secs(25),
+                Duration::from_secs(30),
                 "Could not read media info from URL",
-            )
+            );
+            if primary.is_ok() {
+                return primary;
+            }
+            let lower = url_clone.to_ascii_lowercase();
+            if lower.contains("youtube.com") || lower.contains("youtu.be") {
+                let fallback_url = youtube_shorts_watch_fallback(&url_clone)
+                    .unwrap_or_else(|| url_clone.clone());
+                let retry = run_ytdlp_with_timeout(
+                    &ytdlp_clone,
+                    &[
+                        "--dump-single-json",
+                        "--no-playlist",
+                        "--no-check-formats",
+                        "--no-warnings",
+                        "--no-check-certificates",
+                        "--socket-timeout",
+                        "10",
+                        "--extractor-retries",
+                        "2",
+                        "--extractor-args",
+                        "youtube:player_client=android,web",
+                        &fallback_url,
+                    ],
+                    Duration::from_secs(30),
+                    "Could not read media info from URL",
+                );
+                if retry.is_ok() {
+                    return retry;
+                }
+            }
+            primary
         })
         .await
         .map_err(|e| format!("Probe task failed: {e}"))??;
 
-        let mut info: serde_json::Value =
-            serde_json::from_str(&raw_json).map_err(|e| format!("Invalid media metadata: {e}"))?;
+        let mut info: serde_json::Value = serde_json::from_str(extract_json_object(&raw_json))
+            .map_err(|e| format!("Invalid media metadata: {e}"))?;
         if let Some(entries) = info.get("entries").and_then(|v| v.as_array()) {
             if let Some(first) = entries.iter().find(|e| !e.is_null()) {
                 info = first.clone();
@@ -1790,5 +1846,21 @@ mod tests {
         assert_eq!(parse_byte_range("bytes=1000-", 1000, 2_097_152), None);
         assert_eq!(parse_byte_range("bytes=500-200", 1000, 2_097_152), None);
         assert_eq!(parse_byte_range("items=0-10", 1000, 2_097_152), None);
+    }
+
+    #[test]
+    fn extracts_json_object_and_shorts_watch_fallback() {
+        assert_eq!(
+            extract_json_object("WARNING: something\n{\"id\":\"abc\"}\n"),
+            "{\"id\":\"abc\"}"
+        );
+        assert_eq!(
+            youtube_shorts_watch_fallback("https://www.youtube.com/shorts/6rCGviX1Ka8?feature=share"),
+            Some("https://www.youtube.com/watch?v=6rCGviX1Ka8".to_string())
+        );
+        assert_eq!(
+            youtube_shorts_watch_fallback("https://www.youtube.com/watch?v=6rCGviX1Ka8"),
+            None
+        );
     }
 }

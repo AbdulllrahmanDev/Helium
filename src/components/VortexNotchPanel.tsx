@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import {
 	AlertCircle,
@@ -21,6 +21,8 @@ import {
 	RotateCcw,
 	Search,
 	Trash2,
+	Volume2,
+	VolumeX,
 	X
 } from "lucide-react";
 import { useI18n } from "../i18n";
@@ -69,6 +71,136 @@ interface VortexNotchPanelProps {
 	onSelectHistory: (item: VortexDownloadResult) => void;
 	onRemoveHistoryItems: (filepaths: string[]) => void;
 	onAddToShelf: (filepath: string) => void;
+}
+
+function formatMediaTime(sec: number): string {
+	if (!Number.isFinite(sec) || sec < 0) return "0:00";
+	const total = Math.floor(sec);
+	const h = Math.floor(total / 3600);
+	const m = Math.floor((total % 3600) / 60);
+	const s = total % 60;
+	if (h > 0) {
+		return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+	}
+	return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function InlineMediaPreview({ src, isAudio }: { src: string; isAudio: boolean }) {
+	const videoRef = useRef<HTMLVideoElement | null>(null);
+	const audioRef = useRef<HTMLAudioElement | null>(null);
+	const [playing, setPlaying] = useState(false);
+	const [currentTime, setCurrentTime] = useState(0);
+	const [duration, setDuration] = useState(0);
+	const [muted, setMuted] = useState(false);
+
+	const getMediaEl = (): HTMLMediaElement | null =>
+		isAudio ? audioRef.current : videoRef.current;
+
+	useEffect(() => {
+		setPlaying(false);
+		setCurrentTime(0);
+		setDuration(0);
+		setMuted(false);
+		return () => {
+			const el = isAudio ? audioRef.current : videoRef.current;
+			if (el) el.pause();
+		};
+	}, [src, isAudio]);
+
+	const togglePlay = () => {
+		const el = getMediaEl();
+		if (!el) return;
+		if (el.paused) {
+			void el.play().catch(() => {});
+		} else {
+			el.pause();
+		}
+	};
+
+	const toggleMute = () => {
+		const el = getMediaEl();
+		if (!el) return;
+		el.muted = !el.muted;
+		setMuted(el.muted);
+	};
+
+	const handleSeek = (e: ChangeEvent<HTMLInputElement>) => {
+		const el = getMediaEl();
+		if (!el) return;
+		const nextTime = Number(e.target.value);
+		el.currentTime = nextTime;
+		setCurrentTime(nextTime);
+	};
+
+	const pct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+	const mediaEvents = {
+		onLoadedMetadata: (e: { currentTarget: HTMLMediaElement }) => {
+			const d = e.currentTarget.duration;
+			setDuration(Number.isFinite(d) ? d : 0);
+		},
+		onTimeUpdate: (e: { currentTarget: HTMLMediaElement }) => {
+			setCurrentTime(e.currentTarget.currentTime);
+		},
+		onPlay: () => setPlaying(true),
+		onPause: () => setPlaying(false),
+		onEnded: () => setPlaying(false)
+	};
+
+	return (
+		<div className={`vortex-player-wrap${isAudio ? " is-audio" : ""}`}>
+			{isAudio ? (
+				<audio ref={audioRef} preload="metadata" src={src} {...mediaEvents} />
+			) : (
+				<div className="vortex-video-stage" onClick={togglePlay}>
+					<video
+						ref={videoRef}
+						className="vortex-preview-video"
+						playsInline
+						preload="metadata"
+						src={src}
+						{...mediaEvents}
+					/>
+					{!playing && (
+						<span className="vortex-video-play-overlay" aria-hidden="true">
+							<Play size={13} fill="currentColor" />
+						</span>
+					)}
+				</div>
+			)}
+			<div className="vortex-player-bar" dir="ltr">
+				<button
+					type="button"
+					className="vortex-player-btn"
+					onClick={togglePlay}
+					aria-label={playing ? "Pause" : "Play"}
+				>
+					{playing ? <Pause size={13} /> : <Play size={13} />}
+				</button>
+				<span className="vortex-player-time">{formatMediaTime(currentTime)}</span>
+				<input
+					type="range"
+					className="vortex-player-range"
+					min={0}
+					max={duration || 0}
+					step={0.1}
+					value={currentTime}
+					onChange={handleSeek}
+					style={{ "--progress": `${pct}%` } as CSSProperties}
+					aria-label="Seek"
+				/>
+				<span className="vortex-player-time is-muted">{formatMediaTime(duration)}</span>
+				<button
+					type="button"
+					className="vortex-player-btn"
+					onClick={toggleMute}
+					aria-label={muted ? "Unmute" : "Mute"}
+				>
+					{muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+				</button>
+			</div>
+		</div>
+	);
 }
 
 function toHeliumMediaUrl(filepath: string): string {
@@ -415,17 +547,29 @@ export function VortexNotchPanel({
 									<div className="vortex-error-title">{friendly.title}</div>
 								</div>
 								<div className="vortex-error-tip">{friendly.tip}</div>
-								<button
-									type="button"
-									className="vortex-error-action"
-									onClick={() => {
-										onReset();
-										window.setTimeout(() => inputRef.current?.focus(), 20);
-									}}
-								>
-									<Search size={12} />
-									<span>{vp.trySearchBtn}</span>
-								</button>
+								<div className="vortex-error-actions">
+									{query.trim() && (
+										<button
+											type="button"
+											className="vortex-error-action"
+											onClick={() => void onProbe(query)}
+										>
+											<RotateCcw size={12} />
+											<span>{vp.retryBtn}</span>
+										</button>
+									)}
+									<button
+										type="button"
+										className="vortex-error-action"
+										onClick={() => {
+											onReset();
+											window.setTimeout(() => inputRef.current?.focus(), 20);
+										}}
+									>
+										<Search size={12} />
+										<span>{vp.trySearchBtn}</span>
+									</button>
+								</div>
 							</div>
 						);
 					})()
@@ -518,24 +662,11 @@ export function VortexNotchPanel({
 							</div>
 						</div>
 						{!missingPaths[completed.filepath] && completed.filepath && (
-							isAudioFile(completed) ? (
-								<audio
-									key={completed.filepath}
-									className="vortex-preview-audio"
-									controls
-									preload="metadata"
-									src={toHeliumMediaUrl(completed.filepath)}
-								/>
-							) : (
-								<video
-									key={completed.filepath}
-									className="vortex-preview-video"
-									controls
-									playsInline
-									preload="metadata"
-									src={toHeliumMediaUrl(completed.filepath)}
-								/>
-							)
+							<InlineMediaPreview
+								key={completed.filepath}
+								src={toHeliumMediaUrl(completed.filepath)}
+								isAudio={isAudioFile(completed)}
+							/>
 						)}
 						<div className="vortex-completed-actions">
 							{missingPaths[completed.filepath] && completed.source_url ? (

@@ -1073,7 +1073,9 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
                 }
 
                 // Independent per-feature visibility for Notch & Dock
-                let hide_notch = current_is_fs || suppress_notch;
+                let hide_notch = current_is_fs
+                    || suppress_notch
+                    || CAPTURE_UI_ACTIVE.load(Ordering::Relaxed);
                 if hide_notch != last_notch_hidden {
                     let _ = handle_visibility.emit("notch-visibility-change", !hide_notch);
                     last_notch_hidden = hide_notch;
@@ -1113,7 +1115,7 @@ pub fn setup_system_worker(app_handle: AppHandle) -> Sender<SystemCommand> {
             // (throttled to coalesce bursts of window events).
             let scan_now = now_ms();
             if CAPTURE_RECHECK.load(Ordering::Relaxed)
-                && scan_now - CAPTURE_LAST_SCAN_MS.load(Ordering::Relaxed) >= 400
+                && scan_now - CAPTURE_LAST_SCAN_MS.load(Ordering::Relaxed) >= 80
             {
                 CAPTURE_RECHECK.store(false, Ordering::Relaxed);
                 CAPTURE_LAST_SCAN_MS.store(scan_now, Ordering::Relaxed);

@@ -226,12 +226,33 @@ pub fn refresh_main_interaction(app_handle: &AppHandle) {
 /// Helium's notch sits exactly where that toolbar lives, so it must get out of
 /// the way even if the capture window isn't recognised as fullscreen.
 unsafe extern "system" fn capture_ui_enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
-    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic};
     let found = &mut *(lparam.0 as *mut bool);
     if *found {
         return BOOL(0);
     }
     if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+        return BOOL(1);
+    }
+
+    let mut cloaked: u32 = 0;
+    if DwmGetWindowAttribute(
+        hwnd,
+        DWMWA_CLOAKED,
+        &mut cloaked as *mut u32 as *mut _,
+        std::mem::size_of::<u32>() as u32,
+    )
+    .is_ok()
+        && cloaked != 0
+    {
+        return BOOL(1);
+    }
+
+    let mut rect = windows::Win32::Foundation::RECT::default();
+    if GetWindowRect(hwnd, &mut rect).is_ok()
+        && (rect.right - rect.left < 20 || rect.bottom - rect.top < 20)
+    {
         return BOOL(1);
     }
 
@@ -251,10 +272,18 @@ unsafe extern "system" fn capture_ui_enum_proc(hwnd: HWND, lparam: LPARAM) -> BO
             {
                 let path = String::from_utf16_lossy(&buf[..len as usize]).to_lowercase();
                 let name = path.rsplit('\\').next().unwrap_or("");
-                if name == "snippingtool.exe"
-                    || name == "screenclippinghost.exe"
-                    || name == "screensketch.exe"
-                {
+                if matches!(
+                    name,
+                    "snippingtool.exe"
+                        | "screenclippinghost.exe"
+                        | "screensketch.exe"
+                        | "sharex.exe"
+                        | "lightshot.exe"
+                        | "greenshot.exe"
+                        | "flameshot.exe"
+                        | "snagitcapture.exe"
+                        | "picpick.exe"
+                ) {
                     *found = true;
                 }
             }
@@ -302,7 +331,9 @@ pub(super) fn apply_capture_ui_state(app: &AppHandle, active: bool) {
                 set_click_through(hwnd, true);
             }
             let _ = main_win.hide();
-        } else {
+        } else if !CURRENT_FOREGROUND_FULLSCREEN.load(Ordering::Relaxed)
+            && !crate::state::APP_RULE_SUPPRESS_NOTCH.load(Ordering::Relaxed)
+        {
             let _ = main_win.show();
             reconcile_main_appbar(app);
         }
@@ -2374,20 +2405,24 @@ fn process_mouse_position(app_handle: &AppHandle, cursor: windows::Win32::Founda
         // While a capture UI (Snipping Tool) is up, Helium is fully
         // click-through and skipped entirely so the tool owns the screen.
         if CAPTURE_UI_ACTIVE.load(Ordering::Relaxed) {
-            if let Some(hwnd) = app_handle
-                .get_webview_window("main")
-                .and_then(|w| w.hwnd().ok())
-            {
-                set_click_through(hwnd, true);
+            if MH_LAST_MAIN_IGNORE.load(Ordering::Relaxed) != 1 {
+                if let Some(hwnd) = app_handle
+                    .get_webview_window("main")
+                    .and_then(|w| w.hwnd().ok())
+                {
+                    set_click_through(hwnd, true);
+                }
+                MH_LAST_MAIN_IGNORE.store(1, Ordering::Relaxed);
             }
-            MH_LAST_MAIN_IGNORE.store(1, Ordering::Relaxed);
-            if let Some(hwnd) = app_handle
-                .get_webview_window("dock")
-                .and_then(|w| w.hwnd().ok())
-            {
-                set_click_through(hwnd, true);
+            if MH_LAST_DOCK_IGNORE.load(Ordering::Relaxed) != 1 {
+                if let Some(hwnd) = app_handle
+                    .get_webview_window("dock")
+                    .and_then(|w| w.hwnd().ok())
+                {
+                    set_click_through(hwnd, true);
+                }
+                MH_LAST_DOCK_IGNORE.store(1, Ordering::Relaxed);
             }
-            MH_LAST_DOCK_IGNORE.store(1, Ordering::Relaxed);
             if MH_LAST_OV_IGNORE.load(Ordering::Relaxed) != 1 {
                 if let Some(hwnd) = app_handle
                     .get_webview_window("overlay")

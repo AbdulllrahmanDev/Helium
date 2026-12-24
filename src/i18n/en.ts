@@ -2225,6 +2225,7 @@ export const en = {
 		errGenericTitle: "Couldn't fetch media from this link",
 		errGenericTip: "Try again, or search for the video or audio by name above.",
 		trySearchBtn: "Search by name",
+		retryBtn: "Try again",
 		copyToDesktop: "Desktop",
 		copiedToDesktop: "Copied to Desktop",
 		fileMissingBadge: "Missing",

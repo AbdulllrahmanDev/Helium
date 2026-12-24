@@ -157,22 +157,7 @@ export function NotchVortexTab() {
 								saveStrSetting("helium-vortex-enabled", String(next));
 							}}
 						/>
-						<span className="toggle-slider" />
-					</label>
-				</SettingRow>
-
-				<SettingRow icon={Download} label={vs.autoDetectLabel} desc={vs.autoDetectDesc} divider>
-					<label className="toggle-switch">
-						<input
-							type="checkbox"
-							checked={autoDetect}
-							onChange={() => {
-								const next = !autoDetect;
-								setAutoDetect(next);
-								saveStrSetting("helium-vortex-auto-detect", String(next));
-							}}
-						/>
-						<span className="toggle-slider" />
+						<span className="slider" />
 					</label>
 				</SettingRow>
 
@@ -180,7 +165,7 @@ export function NotchVortexTab() {
 					icon={FolderOpen}
 					label={vs.folderLabel}
 					desc={downloadDir || engineStatus?.download_dir || vs.folderDesc}
-					divider
+					divider={false}
 				>
 					<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
 						<button type="button" className="settings-btn" onClick={() => void handleBrowseFolder()}>
@@ -218,7 +203,6 @@ export function NotchVortexTab() {
 					icon={Film}
 					label={vs.defaultVideoQualityLabel}
 					desc={vs.defaultVideoQualityDesc}
-					divider
 				>
 					<HeliumSelect
 						value={defaultVideoQuality}
@@ -240,7 +224,6 @@ export function NotchVortexTab() {
 					icon={Music}
 					label={vs.defaultAudioQualityLabel}
 					desc={vs.defaultAudioQualityDesc}
-					divider
 				>
 					<HeliumSelect
 						value={defaultAudioQuality}
@@ -256,7 +239,7 @@ export function NotchVortexTab() {
 					</HeliumSelect>
 				</SettingRow>
 
-				<SettingRow icon={Inbox} label={vs.autoShelfLabel} desc={vs.autoShelfDesc} divider>
+				<SettingRow icon={Inbox} label={vs.autoShelfLabel} desc={vs.autoShelfDesc}>
 					<label className="toggle-switch">
 						<input
 							type="checkbox"
@@ -267,11 +250,11 @@ export function NotchVortexTab() {
 								saveStrSetting("helium-vortex-auto-shelf", String(next));
 							}}
 						/>
-						<span className="toggle-slider" />
+						<span className="slider" />
 					</label>
 				</SettingRow>
 
-				<SettingRow icon={Download} label={vs.autoDetectLabel} desc={vs.autoDetectDesc} divider>
+				<SettingRow icon={Download} label={vs.autoDetectLabel} desc={vs.autoDetectDesc} divider={false}>
 					<label className="toggle-switch">
 						<input
 							type="checkbox"
@@ -282,7 +265,7 @@ export function NotchVortexTab() {
 								saveStrSetting("helium-vortex-auto-detect", String(next));
 							}}
 						/>
-						<span className="toggle-slider" />
+						<span className="slider" />
 					</label>
 				</SettingRow>
 			</div>
@@ -339,7 +322,7 @@ export function NotchVortexTab() {
 					</div>
 				</SettingRow>
 
-				<SettingRow icon={Film} label={vs.ffmpegLabel} desc={vs.ffmpegDesc} divider>
+				<SettingRow icon={Film} label={vs.ffmpegLabel} desc={vs.ffmpegDesc} divider={false}>
 					{engineStatus?.ffmpeg_ready ? (
 						<span
 							title={vs.readyBadge}
