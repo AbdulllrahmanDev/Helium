@@ -248,15 +248,10 @@ export function DockTray({
 			.catch(() => false);
 		emit("notch-open-panel", { target: visible ? pair : "main", mode }).catch(() => {});
 	};
-	const openApp = async (app: TrayApp) => {
+	// The app decides what a click does, as in the Windows tray. Its windows are
+	// mostly hidden helpers that must not be shown.
+	const openApp = (app: TrayApp) => {
 		close();
-		if (app.window_handles.length > 0) {
-			const shown = await invoke("focus_window", { hwnd: app.window_handles[0] }).then(
-				() => true,
-				() => false
-			);
-			if (shown) return;
-		}
 		if (app.tray_ids[0]) invoke("activate_tray_icon", { trayId: app.tray_ids[0] }).catch(() => {});
 	};
 	const appMenu = (e: MouseEvent, app: TrayApp) => {

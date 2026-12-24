@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { useI18n } from "../i18n";
 import type { BannerVariant } from "../hooks/usePrayerTimes";
 import { PRE_ALERT_MINUTES, type PrayerKey } from "../utils/prayerSchedule";
-import { MosqueScene, PrayerEmblem } from "./prayer/PrayerArt";
+import { MosqueArt } from "./prayer/MosqueArt";
+import { PrayerEmblem } from "./prayer/PrayerArt";
 import "./prayer/prayer.css";
 import "./AthanNotchBanner.css";
 
@@ -133,9 +134,9 @@ export const AthanNotchBanner: React.FC<AthanNotchBannerProps> = ({
 					</div>
 				</div>
 
-				{/* Unboxed architectural art with ambient glow */}
+				{/* A different mosque for each prayer */}
 				<div className="athan-side-media">
-					<MosqueScene prayer={prayerKey} className="athan-mosque-art" />
+					<MosqueArt prayer={prayerKey} className="athan-mosque-art" />
 				</div>
 			</div>
 		</motion.div>

@@ -1,6 +1,6 @@
 // @ts-expect-error -- bun:test is provided by Bun's test runner (@types/bun is not installed)
 import { describe, expect, test } from "bun:test";
-import { createSettingsStore, type StorageLike } from "./settingsStore";
+import { createSettingSaver, createSettingsStore, type StorageLike } from "./settingsStore";
 
 function createMemoryStorage(initial: Record<string, string> = {}): StorageLike {
 	const data = new Map<string, string>(Object.entries(initial));
@@ -106,5 +106,37 @@ describe("settingsStore", () => {
 		unsub();
 		store.setLocal("helium-k", "2");
 		expect(calls).toBe(1);
+	});
+});
+
+describe("createSettingSaver", () => {
+	const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+	test("writes the newest value of a drag, not every step", async () => {
+		const store = createSettingsStore();
+		const written: string[] = [];
+		const saver = createSettingSaver(
+			store,
+			async (_, value) => {
+				written.push(value);
+				await later();
+			},
+			0
+		);
+		for (const value of ["#111111", "#222222", "#333333"]) saver.save("k", value);
+		expect(store.get("k")).toBe("#333333");
+		expect(saver.isSaving("k")).toBe(true);
+		while (saver.isSaving("k")) await later();
+		expect(written).toEqual(["#111111", "#333333"]);
+		expect(store.get("k")).toBe("#333333");
+	});
+
+	test("goes back to the last saved value when a write fails", async () => {
+		const store = createSettingsStore();
+		store.setLocal("k", "old");
+		const saver = createSettingSaver(store, async () => Promise.reject(new Error("disk")), 0);
+		saver.save("k", "new");
+		while (saver.isSaving("k")) await later();
+		expect(store.get("k")).toBe("old");
 	});
 });

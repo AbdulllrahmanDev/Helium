@@ -113,6 +113,58 @@ export const settingsStore: SettingsStore = createSettingsStore(
 	typeof localStorage !== "undefined" ? localStorage : undefined
 );
 
+export interface SettingSaver {
+	save(key: string, value: string): void;
+	isSaving(key: string): boolean;
+}
+
+/**
+ * Saves values that change many times a second (a colour or a slider being
+ * dragged). The store shows each value at once, while only the newest one is
+ * written, one write at a time. Every write is announced back to all windows,
+ * so `isSaving` tells this window which announcements are its own older values.
+ */
+export function createSettingSaver(
+	store: SettingsStore,
+	write: (key: string, value: string) => Promise<unknown>,
+	pauseMs = 80
+): SettingSaver {
+	const wanted = new Map<string, string>();
+
+	async function run(key: string, before: string | null) {
+		let saved = before;
+		try {
+			for (;;) {
+				const value = wanted.get(key) as string;
+				await write(key, value);
+				saved = value;
+				if (wanted.get(key) === value) return;
+				await new Promise((resolve) => setTimeout(resolve, pauseMs));
+			}
+		} catch (error) {
+			console.error(`Failed to save ${key}:`, error);
+			store.setLocal(key, saved);
+		} finally {
+			wanted.delete(key);
+		}
+	}
+
+	return {
+		save(key, value) {
+			const before = store.get(key);
+			const running = wanted.has(key);
+			wanted.set(key, value);
+			store.setLocal(key, value);
+			if (!running) void run(key, before);
+		},
+		isSaving: (key) => wanted.has(key)
+	};
+}
+
+export const settingSaver = createSettingSaver(settingsStore, (key, value) =>
+	invoke("save_setting", { key, value })
+);
+
 const syncRefCounts = new WeakMap<SettingsStore, { count: number; teardown: () => void }>();
 
 /**
@@ -139,6 +191,7 @@ export function subscribeTauriSettingsSync(store: SettingsStore = settingsStore)
 	listen<{ key: string; value: unknown }>("settings-changed", (event) => {
 		if (cancelled) return;
 		const { key, value } = event.payload;
+		if (store === settingsStore && settingSaver.isSaving(key)) return;
 		const next = value === null || value === undefined ? null : String(value);
 		store.setLocal(key, next, { persist: false });
 	})

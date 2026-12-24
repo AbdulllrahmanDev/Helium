@@ -118,6 +118,251 @@ fn is_explorer_hosted_icon(path: &str) -> bool {
         .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("explorer.exe"))
 }
 
+/// Windows 10 and the first Windows 11 release (21H2) have no
+/// `NotifyIconSettings` key: their taskbar keeps the icons in plain toolbars.
+mod classic {
+    use super::*;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, WPARAM};
+    use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
+    use windows::Win32::System::Memory::{
+        VirtualAllocEx, VirtualFreeEx, MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE,
+    };
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE,
+    };
+
+    const KEY_PREFIX: &str = "toolbar:";
+    const TB_GETBUTTON: u32 = WM_USER + 23;
+    const TB_BUTTONCOUNT: u32 = WM_USER + 24;
+    const TBSTATE_HIDDEN: u8 = 8;
+    const NIN_SELECT: u32 = WM_USER;
+
+    /// The start of the record the taskbar keeps behind each toolbar button.
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct TrayData {
+        hwnd: isize,
+        uid: u32,
+        callback: u32,
+        flags: u32,
+        version: u32,
+    }
+
+    /// `TBBUTTON` as laid out in a 64-bit process.
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct Button {
+        bitmap: i32,
+        command: i32,
+        state: u8,
+        style: u8,
+        reserved: [u8; 6],
+        data: usize,
+        string: isize,
+    }
+
+    pub(super) struct ToolbarIcon {
+        pub key: String,
+        pub path: String,
+        data: TrayData,
+        pid: u32,
+    }
+
+    pub(super) fn is_key(key: &str) -> bool {
+        key.starts_with(KEY_PREFIX)
+    }
+
+    pub(super) unsafe fn in_use() -> bool {
+        open_key(HKEY_CURRENT_USER, "Control Panel\\NotifyIconSettings").is_none()
+    }
+
+    /// A buffer inside Explorer: toolbar messages write their answer there.
+    struct Remote {
+        process: HANDLE,
+        memory: *mut core::ffi::c_void,
+    }
+
+    impl Remote {
+        unsafe fn new(pid: u32) -> Option<Self> {
+            let process = OpenProcess(
+                PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
+                false,
+                pid,
+            )
+            .ok()?;
+            let memory = VirtualAllocEx(
+                process,
+                None,
+                std::mem::size_of::<Button>(),
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_READWRITE,
+            );
+            let remote = Self { process, memory };
+            (!memory.is_null()).then_some(remote)
+        }
+
+        unsafe fn read<T: Copy + Default>(&self, address: *const core::ffi::c_void) -> Option<T> {
+            let mut result = T::default();
+            ReadProcessMemory(
+                self.process,
+                address,
+                &mut result as *mut T as *mut _,
+                std::mem::size_of::<T>(),
+                None,
+            )
+            .ok()?;
+            Some(result)
+        }
+    }
+
+    impl Drop for Remote {
+        fn drop(&mut self) {
+            unsafe {
+                if !self.memory.is_null() {
+                    let _ = VirtualFreeEx(self.process, self.memory, 0, MEM_RELEASE);
+                }
+                let _ = CloseHandle(self.process);
+            }
+        }
+    }
+
+    unsafe fn send(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> Option<usize> {
+        let mut result = 0;
+        let sent = SendMessageTimeoutW(
+            hwnd,
+            message,
+            WPARAM(wparam),
+            LPARAM(lparam),
+            SMTO_ABORTIFHUNG,
+            500,
+            Some(&mut result),
+        );
+        (sent.0 != 0).then_some(result)
+    }
+
+    unsafe fn toolbars() -> Vec<HWND> {
+        let child = |parent: HWND, class| FindWindowExW(Some(parent), None, class, PCWSTR::null());
+        let overflow = FindWindowW(w!("NotifyIconOverflowWindow"), PCWSTR::null())
+            .and_then(|host| child(host, w!("ToolbarWindow32")));
+        let visible = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null())
+            .and_then(|taskbar| child(taskbar, w!("TrayNotifyWnd")))
+            .and_then(|area| child(area, w!("SysPager")))
+            .and_then(|pager| child(pager, w!("ToolbarWindow32")));
+        [visible, overflow].into_iter().flatten().collect()
+    }
+
+    pub(super) unsafe fn icons(include_own: bool) -> Vec<ToolbarIcon> {
+        let own = std::env::current_exe()
+            .map(|path| path.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let mut result = Vec::new();
+        for toolbar in toolbars() {
+            let mut explorer = 0;
+            GetWindowThreadProcessId(toolbar, Some(&mut explorer));
+            let Some(remote) = Remote::new(explorer) else {
+                continue;
+            };
+            let count = send(toolbar, TB_BUTTONCOUNT, 0, 0).unwrap_or(0);
+            for index in 0..count.min(256) {
+                if send(toolbar, TB_GETBUTTON, index, remote.memory as isize).unwrap_or(0) == 0 {
+                    continue;
+                }
+                let Some(button) = remote.read::<Button>(remote.memory) else {
+                    continue;
+                };
+                if button.state & TBSTATE_HIDDEN != 0 || button.data == 0 {
+                    continue;
+                }
+                let Some(data) = remote.read::<TrayData>(button.data as *const _) else {
+                    continue;
+                };
+                // An app that crashed leaves its icon behind until the pointer
+                // passes over it; its window is already gone.
+                let mut pid = 0;
+                GetWindowThreadProcessId(HWND(data.hwnd as _), Some(&mut pid));
+                if pid == 0 {
+                    continue;
+                }
+                let Some(path) = crate::commands::process_image_path(pid) else {
+                    continue;
+                };
+                if !include_own && path.eq_ignore_ascii_case(&own) {
+                    continue;
+                }
+                result.push(ToolbarIcon {
+                    key: format!("{KEY_PREFIX}{}:{}", data.hwnd, data.uid),
+                    path,
+                    data,
+                    pid,
+                });
+            }
+        }
+        result
+    }
+
+    /// What the taskbar sends an app for one mouse or select event on its icon.
+    /// Version 4 icons get the pointer position; older ones get their own id.
+    pub(super) fn callback_params(
+        version: u32,
+        uid: u32,
+        event: u32,
+        x: i32,
+        y: i32,
+    ) -> (usize, isize) {
+        let pack = |low: u32, high: u32| (low & 0xffff) | (high << 16);
+        if version >= 4 {
+            (
+                pack(x as u32, y as u32) as usize,
+                pack(event, uid) as i32 as isize,
+            )
+        } else {
+            (uid as usize, event as isize)
+        }
+    }
+
+    pub(super) unsafe fn interact(key: &str, context_menu: bool) -> Result<(), String> {
+        let icon = icons(true)
+            .into_iter()
+            .find(|icon| icon.key == key)
+            .ok_or("This tray icon is no longer running.")?;
+        let mut cursor = POINT::default();
+        let _ = GetCursorPos(&mut cursor);
+        let before = visible_windows();
+        // Lets the app come to the front, so its menu closes on an outside click.
+        let _ = AllowSetForegroundWindow(icon.pid);
+        let (mut events, select) = if context_menu {
+            (vec![WM_RBUTTONDOWN, WM_RBUTTONUP], WM_CONTEXTMENU)
+        } else {
+            (vec![WM_LBUTTONDOWN, WM_LBUTTONUP], NIN_SELECT)
+        };
+        if icon.data.version >= 3 {
+            events.push(select);
+        }
+        for event in events {
+            let (wparam, lparam) = callback_params(
+                icon.data.version,
+                icon.data.uid,
+                event,
+                cursor.x,
+                cursor.y,
+            );
+            PostMessageW(
+                Some(HWND(icon.data.hwnd as _)),
+                icon.data.callback,
+                WPARAM(wparam),
+                LPARAM(lparam),
+            )
+            .map_err(|_| "Windows could not activate this tray icon.".to_string())?;
+        }
+        if context_menu {
+            if let Some((menu, bottom)) = move_new_menu_to(&icon.path, &before, cursor) {
+                wait_for_menu_close(menu, bottom);
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The overflow chevron ("Show hidden icons"). Its name is localized, so it is
 /// identified by AutomationId and class: the other system buttons sharing the
 /// `SystemTrayIcon` id (network, volume, clock) use different classes.
@@ -242,23 +487,34 @@ pub fn enumerate() -> Vec<TrayApp> {
         let mut apps: HashMap<String, TrayApp> = HashMap::new();
         // Explorer-hosted system icons still occupy overflow positions, so
         // live_icons keeps them for interact(); they just aren't app trays.
-        for icon in live_icons(&windows, false)
+        let icons: Vec<(String, String)> = if classic::in_use() {
+            classic::icons(false)
+                .into_iter()
+                .map(|icon| (icon.key, icon.path))
+                .collect()
+        } else {
+            live_icons(&windows, false)
+                .into_iter()
+                .map(|icon| (icon.key, icon.path))
+                .collect()
+        };
+        for (key, path) in icons
             .into_iter()
-            .filter(|icon| !is_explorer_hosted_icon(&icon.path))
+            .filter(|(_, path)| !is_explorer_hosted_icon(path))
         {
             let app = apps
-                .entry(icon.path.to_lowercase())
+                .entry(path.to_lowercase())
                 .or_insert_with(|| TrayApp {
-                    name: crate::commands::app_display_name(&icon.path, None),
+                    name: crate::commands::app_display_name(&path, None),
                     window_handles: windows
                         .iter()
-                        .filter(|(_, p)| p.eq_ignore_ascii_case(&icon.path))
+                        .filter(|(_, p)| p.eq_ignore_ascii_case(&path))
                         .map(|(h, _)| *h)
                         .collect(),
-                    path: icon.path,
+                    path,
                     tray_ids: vec![],
                 });
-            app.tray_ids.push(icon.key);
+            app.tray_ids.push(key);
         }
         let mut apps: Vec<_> = apps.into_values().collect();
         apps.sort_by(|a, b| a.path.cmp(&b.path));
@@ -872,6 +1128,9 @@ unsafe fn wait_for_menu_close(menu: HWND, bottom: i32) {
 
 pub fn interact(key: &str, context_menu: bool) -> Result<(), String> {
     unsafe {
+        if classic::is_key(key) {
+            return classic::interact(key, context_menu);
+        }
         let _com = ComApartment::new()?;
         let windows = process_windows();
         let icons = live_icons(&windows, true);
@@ -1027,6 +1286,21 @@ mod tests {
         }
         println!("{} live tray apps", apps.len());
     }
+
+    #[test]
+    fn toolbar_icons_get_the_message_their_version_expects() {
+        assert_eq!(
+            classic::callback_params(0, 3, WM_RBUTTONUP, 10, 20),
+            (3, WM_RBUTTONUP as isize)
+        );
+        // Version 4: position (negative on a left monitor), then event and id.
+        let (wparam, lparam) = classic::callback_params(4, 7, WM_CONTEXTMENU, -5, 20);
+        assert_eq!((wparam & 0xffff) as u16 as i16, -5);
+        assert_eq!(wparam >> 16, 20);
+        assert_eq!(lparam & 0xffff, WM_CONTEXTMENU as isize);
+        assert_eq!((lparam >> 16) & 0xffff, 7);
+    }
+
     #[test]
     fn accepts_braced_guid_and_rejects_bad_identity() {
         assert!(parse_guid("{699E423D-73DA-42BA-B94E-881FF8672467}").is_some());

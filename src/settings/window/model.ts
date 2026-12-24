@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { parseEnabledFolders } from "../../dockExtras";
 import { DEFAULT_WORKSPACES } from "../../radial/types";
 import { isRadialSoundId, playRadialSound, setRadialSoundVolume } from "../../radial/radialSound";
-import { settingsStore } from "../settingsStore";
+import { settingSaver, settingsStore } from "../settingsStore";
 import type { useSettings } from "../useSettings";
 
 export type Settings = ReturnType<typeof useSettings>;
@@ -39,15 +39,6 @@ const pick = <T extends Value>(
 	def
 });
 
-function saveRaw(key: string, value: string) {
-	const before = settingsStore.get(key);
-	settingsStore.setLocal(key, value);
-	invoke("save_setting", { key, value }).catch((error) => {
-		console.error(`Failed to save ${key}:`, error);
-		settingsStore.setLocal(key, before);
-	});
-}
-
 /** Settings that `useSettings` does not hold, kept in the shared settings store. */
 const raw = <T extends string | number | boolean>(key: string, def: T): Binding => ({
 	get: () => {
@@ -57,7 +48,7 @@ const raw = <T extends string | number | boolean>(key: string, def: T): Binding 
 		if (typeof def === "number") return Number.isFinite(Number(stored)) ? Number(stored) : def;
 		return stored;
 	},
-	set: (_, v) => saveRaw(key, String(v)),
+	set: (_, v) => settingSaver.save(key, String(v)),
 	def
 });
 
