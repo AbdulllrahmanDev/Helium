@@ -621,6 +621,118 @@ pub(super) fn is_browser_host_process(path: &str) -> bool {
         || p.contains("firefox.exe")
 }
 
+/// The icon a package ships for use without a tile. The shell only returns the
+/// tile version: a small logo on a square in the user's Windows accent colour.
+fn unplated_package_icon(aumid: &str) -> Option<String> {
+    let (family, app_id) = aumid.split_once('!')?;
+    let root = package_install_dir(family)?;
+    let manifest = std::fs::read_to_string(root.join("AppxManifest.xml")).ok()?;
+    let logo = root.join(manifest_app_logo(&manifest, app_id)?);
+    let stem = logo.file_stem()?.to_str()?;
+    let names: Vec<String> = std::fs::read_dir(logo.parent()?)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    let (dark, light) = best_unplated_logo(&names, stem)?;
+    let dark = logo.with_file_name(dark);
+    // Different art for light backgrounds means neither version reads on both
+    // themes, so those apps keep their tile.
+    if let Some(light) = light {
+        if std::fs::read(&dark).ok()? != std::fs::read(logo.with_file_name(light)).ok()? {
+            return None;
+        }
+    }
+    image_file_to_base64(dark.to_str()?)
+}
+
+fn package_install_dir(family: &str) -> Option<std::path::PathBuf> {
+    use windows::core::{HSTRING, PWSTR};
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::Storage::Packaging::Appx::{
+        GetPackagePathByFullName, GetPackagesByPackageFamily,
+    };
+
+    let family = HSTRING::from(family);
+    let (mut count, mut len) = (0u32, 0u32);
+    unsafe {
+        // The first call only reports the sizes needed.
+        let _ = GetPackagesByPackageFamily(&family, &mut count, None, &mut len, None);
+        if count == 0 || len == 0 {
+            return None;
+        }
+        let mut names = vec![PWSTR::null(); count as usize];
+        let mut buffer = vec![0u16; len as usize];
+        if GetPackagesByPackageFamily(
+            &family,
+            &mut count,
+            Some(names.as_mut_ptr()),
+            &mut len,
+            Some(PWSTR(buffer.as_mut_ptr())),
+        ) != ERROR_SUCCESS
+        {
+            return None;
+        }
+        let full_name = *names.first()?;
+
+        let mut len = 0u32;
+        let _ = GetPackagePathByFullName(full_name, &mut len, None);
+        if len == 0 {
+            return None;
+        }
+        let mut path = vec![0u16; len as usize];
+        if GetPackagePathByFullName(full_name, &mut len, Some(PWSTR(path.as_mut_ptr())))
+            != ERROR_SUCCESS
+        {
+            return None;
+        }
+        let end = path.iter().position(|&c| c == 0).unwrap_or(path.len());
+        Some(String::from_utf16_lossy(&path[..end]).into())
+    }
+}
+
+/// `Square44x44Logo` of one `<Application>` in a package manifest.
+fn manifest_app_logo(manifest: &str, app_id: &str) -> Option<String> {
+    let attribute = |text: &str, name: &str| {
+        let (_, rest) = text.split_once(&format!("{name}=\""))?;
+        rest.split_once('"').map(|(value, _)| value.to_string())
+    };
+    manifest
+        .split("<Application ")
+        .skip(1)
+        .find(|app| attribute(app, "Id").is_some_and(|id| id.eq_ignore_ascii_case(app_id)))
+        .and_then(|app| attribute(app, "Square44x44Logo"))
+}
+
+/// The largest unplated file of a logo, with its light-background twin if there
+/// is one. Sizes under 48 px would look blurred in the dock.
+fn best_unplated_logo<'a>(
+    names: &'a [String],
+    stem: &str,
+) -> Option<(&'a String, Option<&'a String>)> {
+    let sized = |form: &str| {
+        let prefix = format!("{stem}.targetsize-").to_lowercase();
+        let suffix = format!("_altform-{form}.png");
+        names
+            .iter()
+            .filter_map(|name| {
+                let lower = name.to_lowercase();
+                let size = lower.strip_prefix(&prefix)?.strip_suffix(&suffix)?;
+                Some((size.parse::<u32>().ok()?, name))
+            })
+            .collect::<Vec<_>>()
+    };
+    let (size, dark) = sized("unplated")
+        .into_iter()
+        .max_by_key(|(size, _)| *size)
+        .filter(|(size, _)| *size >= 48)?;
+    let light = sized("lightunplated")
+        .into_iter()
+        .find(|(other, _)| *other == size)
+        .map(|(_, name)| name);
+    Some((dark, light))
+}
+
 /// Resolves the icon of a shell application id (Store/UWP/packaged PWA) through
 /// `shell:AppsFolder`. `SHGetFileInfoW` cannot handle these; `IShellItemImageFactory` can.
 pub(super) fn icon_from_aumid(aumid: &str) -> Option<String> {
@@ -634,6 +746,9 @@ pub(super) fn icon_from_aumid(aumid: &str) -> Option<String> {
         let id = aumid.trim().trim_start_matches("shell:AppsFolder\\");
         if id.is_empty() {
             return None;
+        }
+        if let Some(icon) = unplated_package_icon(id) {
+            return Some(icon);
         }
 
         let parsing_name = format!("shell:AppsFolder\\{}", id);
@@ -1007,6 +1122,9 @@ pub(super) fn image_size_score(path: &std::path::Path) -> u64 {
 
 pub(super) static LAST_ICON_SAVE_REQUEST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
+/// Renamed when the way icons are read changes, so old pictures are not reused.
+const ICON_CACHE_FILE: &str = "icons_cache_v2.json";
+
 pub fn schedule_icon_cache_save(app: AppHandle) {
     let now = crate::utils::get_now_ms();
     LAST_ICON_SAVE_REQUEST.store(now, Ordering::Relaxed);
@@ -1016,7 +1134,7 @@ pub fn schedule_icon_cache_save(app: AppHandle) {
         let last = LAST_ICON_SAVE_REQUEST.load(Ordering::Relaxed);
         if now == last || crate::utils::get_now_ms() - last >= 950 {
             if let Ok(dir) = app.path().app_config_dir() {
-                let cache_path = dir.join("icons_cache.json");
+                let cache_path = dir.join(ICON_CACHE_FILE);
                 if let Some(c) = crate::state::ICON_CACHE.get() {
                     let snapshot = if let Ok(lock) = c.lock() {
                         serde_json::to_string(&*lock).unwrap_or_default()
@@ -1043,7 +1161,7 @@ pub async fn get_app_icon(
     hwnd: Option<isize>,
 ) -> Result<Option<String>, String> {
     let cache_dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let cache_path = cache_dir.join("icons_cache.json");
+    let cache_path = cache_dir.join(ICON_CACHE_FILE);
     let cache_key = get_cache_key(&path, name.as_deref());
 
     // Strategy 0: Check for custom icon first
@@ -1058,6 +1176,7 @@ pub async fn get_app_icon(
     }
 
     let cache = ICON_CACHE.get_or_init(|| {
+        let _ = std::fs::remove_file(cache_dir.join("icons_cache.json"));
         let mut map = std::collections::HashMap::new();
         if let Ok(content) = std::fs::read_to_string(&cache_path) {
             if let Ok(existing) =
@@ -1379,7 +1498,7 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
 #[tauri::command]
 pub async fn clear_icon_cache(app: AppHandle) -> Result<(), String> {
     let cache_dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let cache_path = cache_dir.join("icons_cache.json");
+    let cache_path = cache_dir.join(ICON_CACHE_FILE);
     let _ = std::fs::remove_file(&cache_path);
     if let Some(c) = ICON_CACHE.get() {
         if let Ok(mut lock) = c.lock() {
@@ -1654,6 +1773,49 @@ pub async fn move_paths_to_recycle_bin(file_paths: Vec<String>) -> Result<usize,
 #[cfg(test)]
 mod phase3_tests {
     use super::{build_double_null_utf16, quote_shell_args};
+
+    #[test]
+    fn manifest_logo_belongs_to_the_requested_app() {
+        let manifest = r#"<Applications>
+            <Application Id="Helper"><uap:VisualElements Square44x44Logo="Assets\Helper.png"/></Application>
+            <Application Id="App"><uap:VisualElements Square44x44Logo="Assets\Main.png"/></Application>"#;
+        assert_eq!(
+            super::manifest_app_logo(manifest, "App").as_deref(),
+            Some("Assets\\Main.png")
+        );
+        assert_eq!(super::manifest_app_logo(manifest, "Other"), None);
+    }
+
+    #[test]
+    fn unplated_logo_prefers_the_largest_plain_file() {
+        let names = [
+            "Logo.targetsize-256.png",
+            "Logo.targetsize-48_altform-unplated.png",
+            "Logo.targetsize-256_altform-unplated.png",
+            "Logo.targetsize-256_altform-unplated_contrast-white.png",
+            "Logo.targetsize-256_altform-lightunplated.png",
+        ]
+        .map(String::from);
+        assert_eq!(
+            super::best_unplated_logo(&names, "logo"),
+            Some((&names[2], Some(&names[4])))
+        );
+        let small = ["Logo.targetsize-24_altform-unplated.png".to_string()];
+        assert_eq!(super::best_unplated_logo(&small, "Logo"), None);
+    }
+
+    /// Reads real installed apps: `cargo test installed_app_icons -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn installed_app_icons() {
+        for id in [
+            "Claude_pzs8sxrjxfjjc!Claude",
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            "Microsoft.WindowsStore_8wekyb3d8bbwe!App",
+        ] {
+            println!("{id}: {:?}", super::unplated_package_icon(id).map(|i| i.len()));
+        }
+    }
 
     #[test]
     fn quotes_shell_args_cleanly() {

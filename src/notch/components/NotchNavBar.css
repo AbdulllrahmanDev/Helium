@@ -17,9 +17,7 @@
 
 .notch-nav-rail {
 	background: var(--helium-bg, rgba(10, 10, 12, 0.88));
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
-	backdrop-filter: blur(18px);
-	-webkit-backdrop-filter: blur(18px);
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 	border-radius: 14px;
 	display: flex;
 	align-items: center;
@@ -54,7 +52,7 @@
 	background: transparent;
 	box-shadow: none;
 	color: var(--helium-text, #ffffff);
-	opacity: 0.42;
+	opacity: 0.78;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
@@ -62,15 +60,11 @@
 	transition: opacity 0.15s ease;
 }
 
-.notch-nav-btn svg {
-	transition: stroke-width 0.15s ease;
-}
-
 .notch-nav-btn:hover {
 	background: transparent;
 	border: none;
 	box-shadow: none;
-	opacity: 0.85;
+	opacity: 1;
 	transform: none;
 }
 
@@ -78,17 +72,8 @@
 	transform: none;
 }
 
-.notch-nav-btn:hover svg,
-.notch-nav-btn.active svg {
-	stroke-width: 2.3;
-}
-
-.notch-nav-btn:hover .notch-nav-ai-mark,
-.notch-nav-btn.active .notch-nav-ai-mark {
-	text-shadow: 0 0 0.45px currentColor;
-}
-
 .notch-nav-btn.active {
+	color: var(--helium-accent);
 	background: transparent;
 	border: none;
 	box-shadow: none;
@@ -98,7 +83,7 @@
 .notch-nav-btn.active::after {
 	content: "";
 	position: absolute;
-	background: var(--helium-text, #ffffff);
+	background: currentColor;
 	border-radius: 2px;
 }
 
@@ -126,21 +111,47 @@
 	height: 12px;
 }
 
-.notch-nav-ai-mark {
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	line-height: 1;
-	font-family:
-		"Inter",
-		-apple-system,
-		BlinkMacSystemFont,
-		"Segoe UI",
-		sans-serif;
+.notch-nav-icon {
+	display: grid;
+	place-items: center;
+}
+
+.notch-nav-icon > * {
+	grid-area: 1 / 1;
+	transition: opacity 0.16s;
+}
+
+.notch-nav-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.notch-nav-icon b {
+	font: 800 12.5px/1 "Segoe UI", sans-serif;
+	letter-spacing: 0.4px;
+}
+
+.notch-nav-icon b.is-outline {
+	color: transparent;
+	-webkit-text-stroke: 0.7px var(--helium-text);
+}
+
+.notch-nav-icon .is-filled,
+.notch-nav-btn:is(:hover, :focus-visible, .active) .is-outline {
+	opacity: 0;
+}
+
+.notch-nav-btn:is(:hover, :focus-visible, .active) .is-filled {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.notch-nav-icon > * {
+		transition: none;
+	}
 }
 
 /* Offset all expanded Notch panels cleanly below the 36px clock row + 30px integrated nav bar */
-.helium-notch.has-integrated-nav .qp,
 .helium-notch.has-integrated-nav .calendar-timer-content,
 .helium-notch.has-integrated-nav .command-center-content-minimal,
 .helium-notch.has-integrated-nav .prayer-content-wrapper,

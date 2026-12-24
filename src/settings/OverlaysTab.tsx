@@ -44,7 +44,7 @@ function SideSelector({
 							fontWeight: active ? 600 : 500,
 							cursor: "pointer",
 							background: active ? "var(--helium-accent, rgba(255, 255, 255, 0.2))" : "transparent",
-							color: active ? "#fff" : "var(--text-secondary, rgba(255, 255, 255, 0.65))",
+							color: active ? "var(--helium-on-accent, #fff)" : "var(--text-secondary, rgba(255, 255, 255, 0.65))",
 							transition: "background 0.15s ease, color 0.15s ease"
 						}}
 					>

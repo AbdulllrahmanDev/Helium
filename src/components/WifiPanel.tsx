@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { Lock, Settings, Trash2 } from "lucide-react";
+import { useTauriEvent } from "../hooks/useTauriEvent";
 import { useI18n } from "../i18n";
-import {
-	ChevronLeft,
-	LoaderCircle,
-	Lock,
-	MapPin,
-	RefreshCw,
-	Wifi,
-	WifiHigh,
-	WifiLow,
-	WifiZero
-} from "lucide-react";
-import "./QuickPanel.css";
+import { QuickIconButton, QuickSwitch, QuickView } from "./QuickView";
 
 interface WifiNetwork {
 	ssid: string;
@@ -31,23 +21,26 @@ interface WifiNetworkList {
 // Personal networks take a typed password; anything else that isn't open
 // (work networks with sign-in, WEP) is handed to Windows Settings.
 const PERSONAL = new Set(["wpa", "wpa2", "wpa3"]);
-
-const ERROR_TEXT: Record<string, string> = {
-	"wrong-password": "Wrong password",
-	"password-required": "Enter the password",
-	"password-length": "Wi-Fi passwords are 8 to 63 characters",
-	unsupported: "Connect to this network in Windows Settings",
-	"not-found": "This network is out of range",
-	timeout: "Couldn't connect in time",
-	"no-adapter": "No Wi-Fi adapter found",
-	"location-denied": "Location access is off"
-};
+const MIN_PASSWORD = 8;
+const RESCAN_MS = 15000;
 
 function SignalIcon({ signal }: { signal: number }) {
-	if (signal >= 75) return <Wifi />;
-	if (signal >= 50) return <WifiHigh />;
-	if (signal >= 25) return <WifiLow />;
-	return <WifiZero />;
+	return (
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M12 20h.01" />
+			<path d="M8.5 16.4a5 5 0 0 1 7 0" />
+			<path d="M5 12.9a10 10 0 0 1 14 0" opacity={signal >= 40 ? 1 : 0.28} />
+			<path d="M2 8.8a15 15 0 0 1 20 0" opacity={signal >= 70 ? 1 : 0.28} />
+		</svg>
+	);
 }
 
 interface WifiPanelProps {
@@ -61,16 +54,19 @@ interface WifiPanelProps {
 export function WifiPanel({ enabled, onToggle, onBack, onPinChange }: WifiPanelProps) {
 	const { t, dir } = useI18n();
 	const w = t.quickPanels.wifi;
-	const backLabel = t.quickPanels.backToControls;
 	const [list, setList] = useState<WifiNetworkList | null>(null);
-	const [scanning, setScanning] = useState(false);
-	const [selected, setSelected] = useState<string | null>(null);
-	// A saved network whose stored password stopped working also gets a field.
-	const [askPassword, setAskPassword] = useState<string | null>(null);
+	/** The network whose password is being asked for. */
+	const [asking, setAsking] = useState<string | null>(null);
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState<string | null>(null);
 	const [error, setError] = useState<{ ssid: string; text: string } | null>(null);
-	const scanFallback = useRef<number | null>(null);
+	const settle = useRef(0);
+	const askingRow = useRef<HTMLLIElement>(null);
+
+	// The password field and its error open below the row, often past the list's edge.
+	useEffect(() => {
+		askingRow.current?.scrollIntoView({ block: "nearest" });
+	}, [asking, error]);
 
 	const refresh = useCallback(async () => {
 		try {
@@ -81,265 +77,237 @@ export function WifiPanel({ enabled, onToggle, onBack, onPinChange }: WifiPanelP
 		}
 	}, []);
 
-	const scan = useCallback(async () => {
-		setScanning(true);
-		if (scanFallback.current !== null) window.clearTimeout(scanFallback.current);
-		// Results arrive as a wifi-changed event; stop the spinner regardless.
-		scanFallback.current = window.setTimeout(() => setScanning(false), 8000);
-		try {
-			await invoke("wifi_scan");
-		} catch (e) {
-			console.error("[wifi] scan failed:", e);
-			setScanning(false);
-		}
-	}, []);
-
 	useEffect(() => {
 		if (!enabled) return;
+		// Results arrive as a wifi-changed event.
+		const scan = () =>
+			void invoke("wifi_scan").catch((e) => console.error("[wifi] scan failed:", e));
 		void refresh();
-		void scan();
-	}, [enabled, refresh, scan]);
+		scan();
+		const timer = window.setInterval(scan, RESCAN_MS);
+		return () => window.clearInterval(timer);
+	}, [enabled, refresh]);
 
-	useEffect(() => {
-		let debounce: number | null = null;
-		const unlisten = listen("wifi-changed", () => {
-			if (debounce !== null) window.clearTimeout(debounce);
-			debounce = window.setTimeout(() => {
-				debounce = null;
-				setScanning(false);
-				void refresh();
-			}, 250);
-		});
-		return () => {
-			if (debounce !== null) window.clearTimeout(debounce);
-			if (scanFallback.current !== null) window.clearTimeout(scanFallback.current);
-			unlisten.then((f) => f());
-			invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-			onPinChange(false);
-		};
-	}, [refresh, onPinChange]);
+	useTauriEvent("wifi-changed", () => {
+		window.clearTimeout(settle.current);
+		settle.current = window.setTimeout(() => void refresh(), 250);
+	});
 
-	const collapse = () => {
-		setSelected(null);
-		setAskPassword(null);
+	const typing = useCallback(
+		(active: boolean) => {
+			onPinChange(active);
+			invoke("set_notch_keyboard_focus", { focused: active }).catch(() => {});
+		},
+		[onPinChange]
+	);
+	useEffect(
+		() => () => {
+			window.clearTimeout(settle.current);
+			typing(false);
+		},
+		[typing]
+	);
+
+	const ask = (ssid: string | null) => {
+		setAsking(ssid);
 		setPassword("");
-		setError(null);
-		invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-		onPinChange(false);
+		if (!ssid) typing(false);
 	};
 
-	const toggleRow = (ssid: string) => {
-		if (selected === ssid) {
-			collapse();
-			return;
-		}
-		collapse();
-		setSelected(ssid);
-	};
-
-	const connect = async (network: WifiNetwork, withPassword: boolean) => {
+	const run = async (network: WifiNetwork, command: string, args?: Record<string, unknown>) => {
 		setBusy(network.ssid);
 		setError(null);
 		try {
-			await invoke("wifi_connect", {
-				ssid: network.ssid,
-				password: withPassword ? password : null
-			});
-			collapse();
+			await invoke(command, args);
+			ask(null);
 		} catch (e) {
 			const code = String(e);
-			if (network.saved && PERSONAL.has(network.security) && !withPassword) {
-				setAskPassword(network.ssid);
+			// A saved network whose stored password stopped working gets a field too.
+			if (command === "wifi_connect" && PERSONAL.has(network.security) && asking !== network.ssid) {
+				ask(network.ssid);
 			}
-			setError({ ssid: network.ssid, text: w.errors[code] ?? ERROR_TEXT[code] ?? code });
+			const known: Record<string, string> = w.errors;
+			setError({ ssid: network.ssid, text: known[code] ?? code });
 		} finally {
 			setBusy(null);
 			void refresh();
 		}
 	};
+	const connect = (n: WifiNetwork, typed: string | null) =>
+		run(n, "wifi_connect", { ssid: n.ssid, password: typed });
 
-	const disconnect = async () => {
-		try {
-			await invoke("wifi_disconnect");
-			collapse();
-		} catch (e) {
-			console.error("[wifi] disconnect failed:", e);
+	const pick = (n: WifiNetwork) => {
+		setError(null);
+		if (asking === n.ssid) return ask(null);
+		if (n.saved || n.security === "open") {
+			ask(null);
+			return void connect(n, null);
 		}
+		if (PERSONAL.has(n.security)) return ask(n.ssid);
+		invoke("wifi_open_settings", { page: "wifi" }).catch(() => {});
 	};
 
-	const forget = async (network: WifiNetwork) => {
-		try {
-			await invoke("wifi_forget", { ssid: network.ssid });
-			collapse();
-			void refresh();
-		} catch (e) {
-			const code = String(e);
-			setError({ ssid: network.ssid, text: w.errors[code] ?? ERROR_TEXT[code] ?? code });
-		}
-	};
-
-	const statusText = (n: WifiNetwork) => {
+	const status = (n: WifiNetwork) => {
 		if (busy === n.ssid) return w.connecting;
 		if (n.connected) return w.connected;
-		if (n.saved) return w.saved;
-		return n.security === "open" ? w.open : w.secured;
+		if (n.security === "open") return w.open;
+		return n.saved || PERSONAL.has(n.security) ? w.secured : w.portalNote;
 	};
 
-	const renderActions = (n: WifiNetwork) => {
+	const row = (n: WifiNetwork) => {
+		const body = (
+			<>
+				<span className="q-ico">
+					<SignalIcon signal={n.signal} />
+				</span>
+				<span className="q-txt">
+					<b>
+						<bdi>{n.ssid}</bdi>
+					</b>
+					<span>{status(n)}</span>
+				</span>
+			</>
+		);
 		const isBusy = busy === n.ssid;
-		const needsPassword = (!n.saved && PERSONAL.has(n.security)) || askPassword === n.ssid;
-		const handledByWindows = !n.saved && n.security !== "open" && !PERSONAL.has(n.security);
-
-		if (handledByWindows) {
-			return (
-				<div className="qp-row-actions">
-					<span className="qp-note">{w.portalNote}</span>
-					<button className="qp-btn" onClick={() => invoke("wifi_open_settings", { page: "wifi" })}>
-						{w.openSettings}
-					</button>
-				</div>
-			);
-		}
-
 		return (
-			<div className="qp-row-actions">
-				{needsPassword && !n.connected && (
-					<input
-						className="qp-input"
-						type="password"
-						placeholder={w.passwordPlaceholder}
-						autoFocus
-						value={password}
-						disabled={isBusy}
-						onChange={(e) => setPassword(e.target.value)}
-						onFocus={() => {
-							onPinChange(true);
-							invoke("set_notch_keyboard_focus", { focused: true }).catch(() => {});
-						}}
-						onBlur={() => {
-							onPinChange(false);
-							invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-						}}
-						onKeyDown={(e) => {
-							e.stopPropagation();
-							if (e.key === "Enter" && password) void connect(n, true);
-							if (e.key === "Escape") collapse();
-						}}
-					/>
+			<li
+				key={n.ssid}
+				ref={asking === n.ssid || error?.ssid === n.ssid ? askingRow : undefined}
+				className={`q-row${n.connected ? " on" : ""}${isBusy ? " busy" : ""}`}
+			>
+				{n.connected ? (
+					<div className="q-rm">{body}</div>
+				) : (
+					<button
+						type="button"
+						className="q-rm"
+						disabled={busy !== null}
+						aria-expanded={asking === n.ssid}
+						onClick={() => pick(n)}
+					>
+						{body}
+						{n.security !== "open" && <Lock className="q-lock" aria-hidden="true" />}
+					</button>
 				)}
-				<div className="qp-btn-row">
-					{n.connected ? (
-						<button className="qp-btn" onClick={disconnect}>
-							{w.disconnect}
-						</button>
-					) : (
+				{n.saved && !isBusy && (
+					<QuickIconButton
+						className="q-quiet"
+						label={`${w.forget}: ${n.ssid}`}
+						onClick={() => void run(n, "wifi_forget", { ssid: n.ssid })}
+					>
+						<Trash2 aria-hidden="true" />
+					</QuickIconButton>
+				)}
+				{n.connected && (
+					<button
+						type="button"
+						className="q-btn"
+						disabled={isBusy}
+						aria-label={`${w.disconnect}: ${n.ssid}`}
+						onClick={() => void run(n, "wifi_disconnect")}
+					>
+						{w.disconnect}
+					</button>
+				)}
+				{asking === n.ssid && !n.connected && (
+					<form
+						className="q-more-row"
+						onSubmit={(e) => {
+							e.preventDefault();
+							void connect(n, password);
+						}}
+					>
+						<input
+							type="password"
+							dir="ltr"
+							autoFocus
+							autoComplete="off"
+							placeholder={w.passwordPlaceholder}
+							aria-label={`${w.passwordPlaceholder}: ${n.ssid}`}
+							value={password}
+							disabled={isBusy}
+							onChange={(e) => setPassword(e.target.value)}
+							onFocus={() => typing(true)}
+							onBlur={() => typing(false)}
+							onKeyDown={(e) => {
+								e.stopPropagation();
+								if (e.key === "Escape") ask(null);
+							}}
+						/>
 						<button
-							className="qp-btn primary"
-							disabled={isBusy || (needsPassword && !password)}
-							onClick={() => void connect(n, needsPassword)}
+							type="submit"
+							className="q-btn pri"
+							disabled={isBusy || password.length < MIN_PASSWORD}
 						>
-							{isBusy ? <LoaderCircle className="qp-spin" /> : w.connect}
+							{w.connect}
 						</button>
-					)}
-					{n.saved && (
-						<button className="qp-btn" disabled={isBusy} onClick={() => void forget(n)}>
-							{w.forget}
-						</button>
-					)}
-				</div>
-			</div>
+					</form>
+				)}
+				{error?.ssid === n.ssid && (
+					<div className="q-error" role="alert">
+						{error.text}
+					</div>
+				)}
+			</li>
 		);
 	};
 
-	const renderBody = () => {
-		if (!enabled) return <div className="qp-empty">{w.off}</div>;
-		if (list?.location_denied) {
-			return (
-				<div className="qp-empty">
-					<MapPin />
+	const section = (title: string, networks: WifiNetwork[]) =>
+		networks.length > 0 && (
+			<>
+				<h3>{title}</h3>
+				<ul>{networks.map(row)}</ul>
+			</>
+		);
+
+	const known = (n: WifiNetwork) => n.saved || n.connected;
+	const networks = list?.networks ?? [];
+
+	return (
+		<QuickView
+			dir={dir}
+			title={w.title}
+			backLabel={t.quickPanels.backToControls}
+			onBack={onBack}
+			actions={
+				<>
+					<QuickIconButton
+						label={w.moreSettings}
+						onClick={() => void invoke("wifi_open_settings", { page: "wifi" }).catch(() => {})}
+					>
+						<Settings aria-hidden="true" />
+					</QuickIconButton>
+					<QuickSwitch on={enabled} label={w.title} onToggle={onToggle} />
+				</>
+			}
+		>
+			{!enabled ? (
+				<p className="q-none">{w.off}</p>
+			) : list?.location_denied ? (
+				<div className="q-none">
 					<span>{w.locationDenied}</span>
 					<button
-						className="qp-btn"
-						onClick={() => invoke("wifi_open_settings", { page: "location" })}
+						type="button"
+						className="q-btn"
+						onClick={() => void invoke("wifi_open_settings", { page: "location" }).catch(() => {})}
 					>
 						{w.openLocationSettings}
 					</button>
 				</div>
-			);
-		}
-		if (list === null) {
-			return (
-				<div className="qp-empty">
-					<LoaderCircle className="qp-spin" />
+			) : networks.length === 0 ? (
+				<p className="q-none">{list === null ? w.looking : w.noNetworks}</p>
+			) : (
+				<div className="q-list">
+					{section(
+						t.quickPanels.usedBefore,
+						networks.filter(known).sort((a, b) => Number(b.connected) - Number(a.connected))
+					)}
+					{section(
+						w.available,
+						networks.filter((n) => !known(n))
+					)}
 				</div>
-			);
-		}
-		if (list.networks.length === 0) {
-			return (
-				<div className="qp-empty">{scanning ? w.looking : w.noNetworks}</div>
-			);
-		}
-		return (
-			<ul className="qp-list">
-				{list.networks.map((n) => {
-					const expanded = selected === n.ssid;
-					return (
-						<li
-							key={n.ssid}
-							className={`qp-row ${expanded ? "expanded" : ""} ${n.connected ? "active" : ""}`}
-						>
-							<button
-								className="qp-row-main"
-								onClick={() => toggleRow(n.ssid)}
-								aria-expanded={expanded}
-							>
-								<span className="qp-row-icon">
-									<SignalIcon signal={n.signal} />
-								</span>
-								<span className="qp-row-text">
-									<span className="qp-row-name">{n.ssid}</span>
-									<span className="qp-row-sub">{statusText(n)}</span>
-								</span>
-								{n.security !== "open" && <Lock className="qp-row-badge" />}
-							</button>
-							{expanded && renderActions(n)}
-							{error?.ssid === n.ssid && <div className="qp-error">{error.text}</div>}
-						</li>
-					);
-				})}
-			</ul>
-		);
-	};
-
-	return (
-		<div className="qp" dir={dir} onClick={(e) => e.stopPropagation()}>
-			<div className="qp-header">
-				<button className="qp-icon-btn" onClick={onBack} aria-label={backLabel}>
-					<ChevronLeft />
-				</button>
-				<span className="qp-title">{w.title}</span>
-				<button
-					className="qp-icon-btn"
-					onClick={() => void scan()}
-					disabled={!enabled || scanning}
-					aria-label={w.scanAria}
-				>
-					<RefreshCw className={scanning ? "qp-spin" : ""} />
-				</button>
-				<button
-					className={`qp-switch ${enabled ? "on" : ""}`}
-					role="switch"
-					aria-checked={enabled}
-					aria-label={w.title}
-					onClick={onToggle}
-				>
-					<span />
-				</button>
-			</div>
-			<div className="qp-body">{renderBody()}</div>
-			<button className="qp-footer" onClick={() => invoke("wifi_open_settings", { page: "wifi" })}>
-				{w.moreSettings}
-			</button>
-		</div>
+			)}
+		</QuickView>
 	);
 }

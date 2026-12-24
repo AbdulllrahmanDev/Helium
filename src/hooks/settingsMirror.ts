@@ -17,12 +17,21 @@ const LOCAL_ONLY_KEYS = new Set([
 	"helium-prayer-cache-key",
 	"helium-prayer-resolved-location",
 	"helium-prayer-fired",
+	"helium-prayer-lat",
+	"helium-prayer-lon",
+	"bloom-prayer-lat",
+	"bloom-prayer-lon",
+	"helium-weather-city",
 	"helium-last-resolved-location",
 	"helium-language",
 	"zenith-first-run",
 	"zenith-app-version",
 	"zenith-language"
 ]);
+
+let reloadTriggered = false;
+const MIRROR_RELOAD_COOLDOWN_KEY = "helium-mirror-last-reload";
+const MIRROR_RELOAD_COOLDOWN_MS = 10_000;
 
 // What this window's first render saw: useState initializers read localStorage.
 const mirroredAtStartup =
@@ -35,11 +44,20 @@ const mirroredAtStartup =
 			)
 		: [];
 
-function getAlternateKey(key: string): string | null {
-	if (key.startsWith("helium-")) return "zenith-" + key.slice("helium-".length);
-	if (key.startsWith("zenith-")) return "helium-" + key.slice("zenith-".length);
-	if (key.startsWith("bloom-")) return "helium-" + key.slice("bloom-".length);
-	return null;
+function getAlternateKeys(key: string): string[] {
+	if (key.startsWith("helium-")) {
+		const suffix = key.slice("helium-".length);
+		return ["zenith-" + suffix, "bloom-" + suffix];
+	}
+	if (key.startsWith("zenith-")) {
+		const suffix = key.slice("zenith-".length);
+		return ["helium-" + suffix, "bloom-" + suffix];
+	}
+	if (key.startsWith("bloom-")) {
+		const suffix = key.slice("bloom-".length);
+		return ["helium-" + suffix, "zenith-" + suffix];
+	}
+	return [];
 }
 
 /**
@@ -65,16 +83,18 @@ export async function reloadIfMirrorWasStale(settings: Record<string, unknown> |
 			if (isSensitiveSettingKey(k)) {
 				try {
 					localStorage.removeItem(k);
-					const alt = getAlternateKey(k);
-					if (alt) localStorage.removeItem(alt);
+					for (const alt of getAlternateKeys(k)) {
+						localStorage.removeItem(alt);
+					}
 				} catch {}
 				continue;
 			}
 			if (!LOCAL_ONLY_KEYS.has(k) && v !== null && v !== undefined) {
 				try {
 					localStorage.setItem(k, String(v));
-					const alt = getAlternateKey(k);
-					if (alt) localStorage.setItem(alt, String(v));
+					if (k.startsWith("helium-")) {
+						localStorage.setItem("zenith-" + k.slice("helium-".length), String(v));
+					}
 				} catch {}
 			}
 		}
@@ -90,8 +110,7 @@ export async function reloadIfMirrorWasStale(settings: Record<string, unknown> |
 	const stale = mirroredAtStartup.filter((key) => {
 		if (LOCAL_ONLY_KEYS.has(key)) return false;
 		if (fileKeys.has(key)) return false;
-		const alt = getAlternateKey(key);
-		if (alt && fileKeys.has(alt)) return false;
+		if (getAlternateKeys(key).some((alt) => fileKeys.has(alt))) return false;
 		return true;
 	});
 	if (stale.length === 0) return false;
@@ -103,7 +122,21 @@ export async function reloadIfMirrorWasStale(settings: Record<string, unknown> |
 	) {
 		return false;
 	}
-	stale.forEach((key) => localStorage.removeItem(key));
+	stale.forEach((key) => {
+		try {
+			localStorage.removeItem(key);
+		} catch {}
+	});
+	if (reloadTriggered) return false;
+	try {
+		const lastReloadRaw = sessionStorage.getItem(MIRROR_RELOAD_COOLDOWN_KEY);
+		const lastReload = lastReloadRaw ? Number(lastReloadRaw) : 0;
+		if (Number.isFinite(lastReload) && Date.now() - lastReload < MIRROR_RELOAD_COOLDOWN_MS) {
+			return false;
+		}
+		sessionStorage.setItem(MIRROR_RELOAD_COOLDOWN_KEY, String(Date.now()));
+	} catch {}
+	reloadTriggered = true;
 	location.reload();
 	return true;
 }

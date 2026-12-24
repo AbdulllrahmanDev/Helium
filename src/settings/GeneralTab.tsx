@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Power, Download, Clock, BatteryWarning, RefreshCw, RotateCcw, LogOut, Languages, Keyboard } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingsSlider } from "./SettingsSlider";
-import { HeliumSelect } from "../components/HeliumSelect";
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { AppRulesSection } from "./AppRulesSection";
 import { useI18n, type AppLanguage } from "../i18n";
+
+const LANGUAGES: AppLanguage[] = ["en", "ar"];
 
 interface GeneralTabProps {
 	autostart: boolean;
@@ -48,27 +49,24 @@ export function GeneralTab({
 
 	return (
 		<>
-			<div className="setting-group-label">{g.languageGroup}</div>
-			<div className="setting-group">
-				<SettingRow
-					icon={Languages}
-					label={g.languageLabel}
-					desc={g.languageDesc}
-					divider={false}
-				>
-					<HeliumSelect
-						className="settings-select"
-						value={lang}
-						onChange={(e) => setLanguage(e.target.value as AppLanguage)}
-					>
-						<option value="en">{g.langEnglish}</option>
-						<option value="ar">{g.langArabic}</option>
-					</HeliumSelect>
-				</SettingRow>
-			</div>
-
 			<div className="setting-group-label">{g.systemGroup}</div>
 			<div className="setting-group">
+				<SettingRow icon={Languages} label={g.languageLabel} desc={g.languageDesc}>
+					<div className="tr-segmented" role="group" aria-label={g.languageLabel}>
+						{LANGUAGES.map((id) => (
+							<button
+								key={id}
+								type="button"
+								className={`tr-seg-btn ${lang === id ? "active" : ""}`}
+								aria-pressed={lang === id}
+								onClick={() => setLanguage(id)}
+							>
+								{id === "en" ? g.langEnglish : g.langArabic}
+							</button>
+						))}
+					</div>
+				</SettingRow>
+
 				<SettingRow icon={Power} label={g.launchAtLogin} desc={g.launchAtLoginDesc}>
 					<label className="toggle-switch">
 						<input type="checkbox" checked={autostart} onChange={toggleAutostart} />

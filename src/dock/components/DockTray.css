@@ -1,0 +1,360 @@
+/* Status controls at the end of the dock, and the panels that open from them. */
+.dock-tray {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	direction: ltr;
+	color: var(--dock-ink);
+	font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+
+.dock-vertical .dock-tray {
+	flex-direction: column;
+}
+
+.dock-tray button {
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-width: 30px;
+	height: 34px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	transition: background 0.12s;
+}
+
+.dock-vertical .dock-tray button {
+	padding: 0 2px;
+}
+
+.dock-tray button:is(:hover, [aria-expanded="true"]) {
+	background: var(--dock-hover);
+}
+
+.dock-tray button:focus-visible,
+.dock-popover :focus-visible {
+	outline: 2px solid var(--helium-accent);
+	outline-offset: 1px;
+}
+
+.dock-tray svg {
+	width: 18px;
+	height: 18px;
+}
+
+.dock-tray button > b {
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.dock-tray-time {
+	display: grid;
+	justify-items: center;
+	line-height: 1.25;
+	white-space: nowrap;
+}
+
+.dock-tray-time b {
+	font-size: 12.5px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.dock-tray-time span {
+	font-size: 11px;
+}
+
+.dock-tray-tip {
+	position: absolute;
+	bottom: calc(100% + 14px);
+	left: 50%;
+	translate: -50% 0;
+	padding: 4px 10px;
+	border-radius: 6px;
+	background: #0f1a26;
+	color: #f2f2f2;
+	font-size: 12px;
+	white-space: nowrap;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.12s;
+}
+
+.dock-tray button:is(:hover, :focus-visible) .dock-tray-tip {
+	opacity: 1;
+}
+
+.dock-pos-left .dock-tray-tip {
+	inset: 50% auto auto calc(100% + 18px);
+	translate: 0 -50%;
+}
+
+.dock-pos-right .dock-tray-tip {
+	inset: 50% calc(100% + 18px) auto auto;
+	translate: 0 -50%;
+}
+
+/* ---------- Panels ---------- */
+.dock-popover {
+	position: fixed;
+	z-index: 50;
+	width: 264px;
+	box-sizing: border-box;
+	padding: 12px;
+	border: 1px solid var(--dock-pop-line);
+	border-radius: 14px;
+	background: var(--dock-pop);
+	color: var(--dock-pop-text);
+	box-shadow:
+		0 14px 36px rgba(0, 0, 0, 0.34),
+		0 2px 8px rgba(0, 0, 0, 0.18);
+	font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+	animation: dock-popover-in 0.14s ease-out;
+}
+
+:root {
+	--dock-pop: #242424;
+	--dock-pop-text: #ededed;
+	--dock-pop-muted: #bfbfbf;
+	--dock-pop-line: #3d3d3d;
+	--dock-pop-control: rgba(255, 255, 255, 0.08);
+}
+
+:root.light-mode {
+	--dock-pop: #ffffff;
+	--dock-pop-text: #1b1b1b;
+	--dock-pop-muted: #555555;
+	--dock-pop-line: rgba(0, 0, 0, 0.14);
+	--dock-pop-control: rgba(0, 0, 0, 0.06);
+}
+
+@keyframes dock-popover-in {
+	from {
+		opacity: 0;
+		translate: 0 6px;
+	}
+}
+
+.dock-popover p {
+	margin: 0;
+	text-align: center;
+}
+
+.dock-popover button {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.dock-popover button:hover {
+	background: var(--dock-pop-control);
+}
+
+.dock-popover svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+
+.dock-popover.is-apps {
+	width: auto;
+	padding: 6px;
+	border-radius: 12px;
+}
+
+.dock-popover-apps {
+	display: grid;
+	grid-template-columns: repeat(3, 42px);
+	gap: 2px;
+}
+
+.dock-popover-apps button {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 42px;
+	height: 42px;
+	padding: 0;
+	border-radius: 8px;
+}
+
+.dock-popover-apps img {
+	width: 22px;
+	height: 22px;
+	object-fit: contain;
+}
+
+.dock-popover-apps i {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 6px;
+	background: var(--dock-pop-control);
+	font-size: 12px;
+	font-style: normal;
+	font-weight: 600;
+}
+
+.dock-popover-name {
+	position: absolute;
+	z-index: 1;
+	bottom: calc(100% + 4px);
+	left: 50%;
+	translate: -50% 0;
+	max-width: 200px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 3px 9px;
+	border-radius: 7px;
+	background: #0f1a26;
+	color: #f2f2f2;
+	font-size: 12px;
+	white-space: nowrap;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.1s;
+}
+
+.dock-popover-apps button:is(:hover, :focus-visible) .dock-popover-name {
+	opacity: 1;
+}
+
+.dock-popover-volume {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.dock-popover-volume button {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border-radius: 9px;
+	flex: none;
+}
+
+.dock-popover-volume input {
+	flex: 1;
+	min-width: 0;
+	height: 20px;
+	margin: 0;
+	appearance: none;
+	background: none;
+	cursor: pointer;
+}
+
+.dock-popover-volume input::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 2px;
+	background: linear-gradient(
+		to right,
+		var(--helium-accent) var(--p),
+		var(--dock-pop-line) var(--p)
+	);
+}
+
+[dir="rtl"] .dock-popover-volume input::-webkit-slider-runnable-track {
+	background: linear-gradient(
+		to left,
+		var(--helium-accent) var(--p),
+		var(--dock-pop-line) var(--p)
+	);
+}
+
+.dock-popover[dir="rtl"] .dock-popover-volume input::-webkit-slider-runnable-track {
+	background: linear-gradient(
+		to left,
+		var(--helium-accent) var(--p),
+		var(--dock-pop-line) var(--p)
+	);
+}
+
+.dock-popover-volume input::-webkit-slider-thumb {
+	appearance: none;
+	width: 16px;
+	height: 16px;
+	margin-top: -6px;
+	border: 4px solid var(--dock-pop);
+	border-radius: 50%;
+	background: var(--helium-accent);
+	box-shadow: 0 0 0 1px var(--dock-pop-line);
+}
+
+.dock-popover-volume output {
+	width: 36px;
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.dock-popover h3 {
+	margin: 10px 6px 4px;
+	color: var(--dock-pop-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.dock-popover-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: 36px;
+	padding: 0 8px;
+	border-radius: 9px;
+	text-align: start;
+}
+
+.dock-popover-row > span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: start;
+}
+
+.dock-popover-row > small {
+	color: var(--dock-pop-muted);
+	font-size: 12px;
+}
+
+.dock-popover-row[aria-checked="true"] > svg:last-child {
+	color: var(--helium-accent);
+}
+
+.dock-popover-battery {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+	padding: 2px 4px 10px;
+	border-bottom: 1px solid var(--dock-pop-line);
+}
+
+.dock-popover-battery b {
+	font-size: 16px;
+}
+
+.dock-popover-battery span {
+	margin-inline-start: auto;
+	color: var(--dock-pop-muted);
+	font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dock-popover {
+		animation: none;
+	}
+}

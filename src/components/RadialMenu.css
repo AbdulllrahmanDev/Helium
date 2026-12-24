@@ -68,6 +68,32 @@
 	--zn-dur-op: 100ms;
 }
 
+/* ── Ring ── */
+.zn-radial-ring {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: visible;
+	pointer-events: none;
+	transform: var(--zn-tf, none);
+	opacity: var(--zn-op, 1);
+	transition:
+		transform 220ms cubic-bezier(0.16, 0.86, 0.24, 1),
+		opacity 165ms ease-out;
+	will-change: transform, opacity;
+}
+
+.zn-radial-wedge {
+	cursor: pointer;
+	transition:
+		fill 130ms ease-out,
+		opacity 130ms ease-out;
+}
+
+.zn-radial--closing .zn-radial-ring {
+	transition-duration: 110ms, 100ms;
+}
+
 /* ── Area Targeting Sectors ── */
 .zn-radial-sectors {
 	opacity: var(--zn-op, 1);
@@ -323,7 +349,9 @@
 	.zn-radial-pill,
 	.zn-radial-scrim,
 	.zn-radial-sectors,
-	.zn-radial-sector {
+	.zn-radial-sector,
+	.zn-radial-ring,
+	.zn-radial-wedge {
 		transition-duration: 0.01ms !important;
 	}
 	.zn-launch-pop,

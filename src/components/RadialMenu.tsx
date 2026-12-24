@@ -29,12 +29,11 @@ import {
 	getReadableForeground,
 	getSlicePresence,
 	normalizeHoverColor,
-	roundedRectPathFromTop,
 	snapToDevicePixel,
-	RadialSectors,
 	LAUNCH_ECHO_MS,
 	FIRED_SLICE_SCALE
 } from "../radial/radialLayout";
+import { computeRingGeometry, RadialRing, RING_COLOR } from "../radial/RadialRing";
 import "./RadialMenu.css";
 
 const INSTANT_ARM_DELAY_MS = 120;
@@ -79,14 +78,13 @@ interface RadialSliceProps {
 	actualMenuRadius: number;
 	actualIconSize: number;
 	totalApps: number;
-	backdropOpacity: number;
+	/** From the icon to just outside the ring. */
+	labelOffset: number;
 	hoverColor: string;
 	showLabels: boolean;
 	alwaysShowAppLabels: boolean;
 	revealed: boolean;
 	numberHint?: string;
-	dwellMs?: number;
-	dwellKey?: number;
 	echo?: "fired" | "faded";
 	echoMs?: number;
 	onClick: (item: RadialItem) => void;
@@ -101,14 +99,12 @@ const RadialSlice = React.memo(
 		actualMenuRadius,
 		actualIconSize,
 		totalApps,
-		backdropOpacity,
+		labelOffset,
 		hoverColor,
 		showLabels,
 		alwaysShowAppLabels,
 		revealed,
 		numberHint,
-		dwellMs,
-		dwellKey,
 		echo,
 		echoMs,
 		onClick
@@ -122,21 +118,19 @@ const RadialSlice = React.memo(
 		};
 
 		const labelPlacement = useMemo(
-			() => getLabelPlacement(angleDeg, actualIconSize),
-			[angleDeg, actualIconSize]
+			() => ({
+				...getLabelPlacement(angleDeg, 0),
+				x: labelOffset * Math.cos(angleRad),
+				y: labelOffset * Math.sin(angleRad)
+			}),
+			[angleDeg, angleRad, labelOffset]
 		);
 
 		const presence = getSlicePresence(angularDistance);
 		const activeForeground = getReadableForeground(hoverColor);
 
-		const dwellRingSize = actualIconSize + 14;
-		const dwellRingInset = (dwellRingSize - actualIconSize) / 2 - 1.25;
-		const dwellRingRadius = Math.min(18 + dwellRingInset, (dwellRingSize - 2.5) / 2);
-		const dwellRingPath = roundedRectPathFromTop(dwellRingSize, 1.25, dwellRingRadius);
-
 		const fired = echo === "fired";
 		const waveSize = actualIconSize + 6;
-		const waveRadius = 21;
 
 		return (
 			<div
@@ -181,38 +175,6 @@ const RadialSlice = React.memo(
 						transform: "translate(-50%, -50%)"
 					}}
 				>
-					{/* Dwell Progress Ring */}
-					{dwellMs != null && (
-						<svg
-							key={dwellKey}
-							style={{
-								position: "absolute",
-								left: "50%",
-								top: "50%",
-								transform: "translate(-50%, -50%)",
-								pointerEvents: "none",
-								zIndex: 10
-							}}
-							width={dwellRingSize}
-							height={dwellRingSize}
-							viewBox={`0 0 ${dwellRingSize} ${dwellRingSize}`}
-							shapeRendering="geometricPrecision"
-							aria-hidden
-						>
-							<path d={dwellRingPath} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={4.5} />
-							<path d={dwellRingPath} fill="none" stroke="rgba(255,255,255,0.30)" strokeWidth={2.5} />
-							<path
-								className="zn-dwell-arc"
-								d={dwellRingPath}
-								fill="none"
-								stroke={hoverColor}
-								strokeWidth={2.5}
-								pathLength={1}
-								style={{ ["--zn-dwell-ms" as string]: `${dwellMs}ms` }}
-							/>
-						</svg>
-					)}
-
 					{/* Launch Echo Waves */}
 					{fired && (
 						<>
@@ -223,7 +185,7 @@ const RadialSlice = React.memo(
 									top: "50%",
 									width: `${waveSize}px`,
 									height: `${waveSize}px`,
-									borderRadius: `${waveRadius}px`,
+									borderRadius: "50%",
 									border: `2px solid ${hoverColor}`,
 									zIndex: 0
 								}}
@@ -236,7 +198,7 @@ const RadialSlice = React.memo(
 									top: "50%",
 									width: `${waveSize}px`,
 									height: `${waveSize}px`,
-									borderRadius: `${waveRadius}px`,
+									borderRadius: "50%",
 									border: `2px solid ${hoverColor}`,
 									zIndex: 0
 								}}
@@ -245,7 +207,7 @@ const RadialSlice = React.memo(
 						</>
 					)}
 
-					{/* Tile Plate Wrapper */}
+					{/* Icon */}
 					<div
 						className={fired ? "zn-launch-pop" : undefined}
 						style={{
@@ -261,23 +223,11 @@ const RadialSlice = React.memo(
 							style={{
 								width: "100%",
 								height: "100%",
-								borderRadius: "18px",
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
-								position: "relative",
-								overflow: "hidden",
-								transition: "background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease",
-								backgroundColor: isActive
-									? hoverColor
-									: `rgb(${12 + Math.round(backdropOpacity * 10)}, ${12 + Math.round(backdropOpacity * 10)}, ${14 + Math.round(backdropOpacity * 10)})`,
-								border: isActive
-									? `1px solid ${hoverColor}`
-									: `1px solid rgba(255,255,255,${(0.28 + backdropOpacity * 0.08).toFixed(2)})`,
-								color: isActive ? activeForeground : "#ffffff",
-								boxShadow: isActive
-									? `0 0 0 1px rgba(0,0,0,0.45), 0 0 0 4px ${hoverColor}2e, 0 0 22px ${hoverColor}38, 0 12px 28px rgba(0,0,0,0.5)`
-									: "inset 0 1px 0 rgba(255,255,255,0.08), 0 0 0 1px rgba(0,0,0,0.5), 0 8px 22px rgba(0,0,0,0.42)"
+								transition: "color 130ms ease-out",
+								color: isActive ? activeForeground : "#ECEEF2"
 							}}
 						>
 							<SmartIcon item={item} size={actualIconSize} />
@@ -288,8 +238,9 @@ const RadialSlice = React.memo(
 							<div
 								style={{
 									position: "absolute",
-									top: "-4px",
-									left: "-4px",
+									top: "6px",
+									left: "6px",
+									boxSizing: "border-box",
 									minWidth: "18px",
 									height: "18px",
 									padding: "0 4px",
@@ -502,7 +453,7 @@ export default function RadialMenu({
 	const hoverColor = normalizeHoverColor(cfg.hoverColor);
 	const hoverForeground = getReadableForeground(hoverColor);
 
-	const { actualMenuRadius, actualIconSize } = useMemo(
+	const { actualMenuRadius: baseRadius, actualIconSize } = useMemo(
 		() =>
 			computeRadialLayout({
 				numberOfApps: currentLevelItems.length,
@@ -527,12 +478,18 @@ export default function RadialMenu({
 			32,
 			Math.min(
 				Math.round(cfg.iconSize * 0.82 * 1.2),
-				Math.round((actualMenuRadius - actualIconSize / 2 - 10) * 2)
+				Math.round((baseRadius - actualIconSize / 2 - 10) * 2)
 			)
 		) & ~1;
+	const {
+		inner: ringInner,
+		outer: ringOuter,
+		iconRadius: actualMenuRadius
+	} = computeRingGeometry(baseRadius, actualIconSize, hubDiameter);
 	const hubHitSize = Math.round(hubDiameter * 1.06) + 4;
 	const deadZoneRadius = Math.max(
-		cfg.activationThreshold ?? 60,
+		// The ring starts selecting where it starts being drawn.
+		Math.min(cfg.activationThreshold ?? 60, ringInner),
 		Math.ceil((hubDiameter / 2) * 1.06 * Math.SQRT2) + 4
 	);
 
@@ -664,8 +621,7 @@ export default function RadialMenu({
 		currentLevelItems,
 		folderStack,
 		selectionMode,
-		actualMenuRadius,
-		actualIconSize,
+		ringOuter,
 		deadZoneRadius,
 		activeIndex,
 		isCenterActive,
@@ -683,8 +639,7 @@ export default function RadialMenu({
 			currentLevelItems,
 			folderStack,
 			selectionMode,
-			actualMenuRadius,
-			actualIconSize,
+			ringOuter,
 			deadZoneRadius,
 			activeIndex,
 			isCenterActive,
@@ -702,8 +657,7 @@ export default function RadialMenu({
 				centerPos: pos,
 				currentLevelItems: items,
 				selectionMode: selMode,
-				actualMenuRadius: radius,
-				actualIconSize: iconSz,
+				ringOuter: reach,
 				deadZoneRadius: deadZone
 			} = stateRef.current;
 
@@ -716,20 +670,9 @@ export default function RadialMenu({
 			if (items.length === 0) return { isCenter: false, index: null };
 
 			const candidateIndex = sectorIndexForDelta(dx, dy, items.length);
-			if (selMode === "cursor") {
-				if (candidateIndex === null) return { isCenter: false, index: null };
-				const sliceAngle = 360 / items.length;
-				const hitRadius = Math.max(iconSz * 0.85, 22);
-				const itemRad = (candidateIndex * sliceAngle - 90) * (Math.PI / 180);
-				const targetX = radius * Math.cos(itemRad);
-				const targetY = radius * Math.sin(itemRad);
-				const diffX = dx - targetX;
-				const diffY = dy - targetY;
-				return {
-					isCenter: false,
-					index: diffX * diffX + diffY * diffY <= hitRadius * hitRadius ? candidateIndex : null
-				};
-			}
+			// Direct mode only picks a slice while the pointer is really on it.
+			if (selMode === "cursor" && dx * dx + dy * dy > reach * reach)
+				return { isCenter: false, index: null };
 
 			return { isCenter: false, index: candidateIndex };
 		},
@@ -973,12 +916,12 @@ export default function RadialMenu({
 					disarmDwell();
 				}
 				e.stopPropagation();
-				const { viewportSize: vp, actualMenuRadius: r, actualIconSize: sz } = stateRef.current;
+				const { viewportSize: vp, ringOuter: reach } = stateRef.current;
 				setCenterPos(
 					clampWheelCenter(
 						{ x: e.clientX - drag.offset.x, y: e.clientY - drag.offset.y },
 						vp,
-						r + sz / 2
+						reach
 					)
 				);
 			};
@@ -1311,20 +1254,7 @@ export default function RadialMenu({
 		return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
 	}, [numberLaunch, dismissWithAnimation, handleCenterActivate, executeItem]);
 
-	const backdropRadius = Math.ceil(
-		actualMenuRadius + actualIconSize * 0.75 + Math.max(18, cfg.appSpacing)
-	);
-	const sectorOuterRadius = Math.max(
-		Math.round(actualMenuRadius + actualIconSize * 0.6),
-		Math.floor(
-			Math.min(
-				centerPos.x,
-				centerPos.y,
-				viewportSize.width - centerPos.x,
-				viewportSize.height - centerPos.y
-			)
-		)
-	);
+	const backdropRadius = Math.ceil(ringOuter + Math.max(18, cfg.appSpacing));
 
 	const overlayDim = useMemo(
 		() => radialScrimGradient(centerPos, cfg.backdropOpacity, backdropRadius),
@@ -1333,7 +1263,6 @@ export default function RadialMenu({
 
 	const echoActive = launchEcho !== null;
 	const isRoot = folderStack.length === 0;
-	const areaMode = areaWedges;
 	const numberBadgesOn = numberLaunch && numberLabels;
 
 	return (
@@ -1387,17 +1316,20 @@ export default function RadialMenu({
 					pointerEvents: "none"
 				}}
 			>
-				{/* Area Wedges & Seams */}
-				{areaMode && currentLevelItems.length > 0 && (
-					<RadialSectors
+				{/* Ring */}
+				{currentLevelItems.length > 0 && (
+					<RadialRing
+						key={folderStack.length}
 						count={currentLevelItems.length}
 						activeIndex={launchEcho ? launchEcho.index : activeIndex}
-						radiusInner={Math.max(deadZoneRadius, hubDiameter / 2 + 8)}
-						radiusOuter={sectorOuterRadius}
-						falloffRadius={backdropRadius}
+						inner={ringInner}
+						outer={ringOuter}
 						hoverColor={hoverColor}
+						gaps={areaWedges}
 						visible={!isExiting && revealed}
-						dimmed={echoActive}
+						firedIndex={launchEcho ? launchEcho.index : null}
+						dwell={dwellTick ? { ...dwellTick, ms: dwellRunMs } : null}
+						onPick={(index) => executeItem(currentLevelItems[index], index)}
 					/>
 				)}
 
@@ -1443,12 +1375,9 @@ export default function RadialMenu({
 						zIndex: 20,
 						pointerEvents: "auto",
 						cursor: "pointer",
-						backgroundColor: isCenterActive ? hoverColor : "rgba(6,7,9,0.90)",
+						backgroundColor: isCenterActive ? hoverColor : RING_COLOR,
 						border: "none",
 						color: isCenterActive ? hoverForeground : "rgba(255,255,255,0.75)",
-						boxShadow: isCenterActive
-							? `0 0 22px ${hoverColor}3d, 0 8px 22px rgba(0,0,0,0.55)`
-							: "0 1px 3px rgba(0,0,0,0.55), 0 8px 20px rgba(0,0,0,0.5)",
 						["--zn-tf" as string]: `translate(-50%, -50%) scale(${
 							revealed && !isExiting ? (isCenterActive ? 1.06 : 1) : 0.82
 						})`,
@@ -1463,26 +1392,6 @@ export default function RadialMenu({
 						handleCenterActivate();
 					}}
 				>
-					{/* Crisp Vector Hub Ring */}
-					<svg
-						style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-						width={hubDiameter}
-						height={hubDiameter}
-						viewBox={`0 0 ${hubDiameter} ${hubDiameter}`}
-						shapeRendering="geometricPrecision"
-						aria-hidden
-					>
-						<circle
-							cx={hubDiameter / 2}
-							cy={hubDiameter / 2}
-							r={(hubDiameter - 1.5) / 2}
-							fill="none"
-							stroke={isCenterActive ? hoverColor : "rgba(255,255,255,0.30)"}
-							strokeWidth={1.5}
-							vectorEffect="non-scaling-stroke"
-						/>
-					</svg>
-
 					{isRoot ? (
 						<div
 							style={{
@@ -1521,7 +1430,7 @@ export default function RadialMenu({
 							top: 0,
 							zIndex: 30,
 							["--zn-tf" as string]: `translate(-50%, 0) translate3d(0, ${Math.round(
-								actualMenuRadius + actualIconSize * 0.75 + 34
+								ringOuter + 44
 							)}px, 0)`,
 							["--zn-op" as string]: !isExiting && revealed && !echoActive ? 1 : 0,
 							...(echoActive ? { ["--zn-dur-op" as string]: "130ms" } : null)
@@ -1669,14 +1578,12 @@ export default function RadialMenu({
 							actualMenuRadius={actualMenuRadius}
 							actualIconSize={actualIconSize}
 							totalApps={currentLevelItems.length}
-							backdropOpacity={cfg.backdropOpacity}
+							labelOffset={ringOuter - actualMenuRadius + 10}
 							hoverColor={hoverColor}
 							showLabels={cfg.showLabels}
 							alwaysShowAppLabels={cfg.alwaysShowAppLabels}
 							revealed={!isExiting && revealed}
 							numberHint={numberHint}
-							dwellMs={dwellTick && dwellTick.index === index ? dwellRunMs : undefined}
-							dwellKey={dwellTick && dwellTick.index === index ? dwellTick.key : undefined}
 							echo={launchEcho ? (launchEcho.index === index ? "fired" : "faded") : undefined}
 							echoMs={launchEcho ? LAUNCH_ECHO_MS : undefined}
 							onClick={(clickedItem) => executeItem(clickedItem, index)}

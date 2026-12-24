@@ -1,6 +1,6 @@
-import { useState, useCallback, useMemo } from "react";
+import { Fragment, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronLeft, ChevronDown, Bell, BellOff, Trash2, X } from "lucide-react";
+import { BellOff, Settings, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { settingsStore, useSetting } from "../settings/settingsStore";
 import type {
@@ -8,17 +8,14 @@ import type {
 	WindowsNotificationItem
 } from "../notch/hooks/useWindowsNotifications";
 import { formatNotificationRelativeTime } from "../notch/components/NotchNotificationBanner";
-import "./QuickPanel.css";
+import { QuickIconButton, QuickView } from "./QuickView";
 
 interface NotificationPanelProps {
 	onBack: () => void;
 	openSettingsWindow: () => void;
 	notificationsEnabled: boolean;
-	onToggleNotifications: () => void;
 	notificationsSilent: boolean;
 	onToggleSilent: () => void;
-	notificationsNotchEnabled: boolean;
-	onToggleNotchDelivery: () => void;
 	notifications: WindowsNotificationItem[];
 	onDismissNotification: (id: number) => void;
 	onClearAllNotifications: () => void;
@@ -29,11 +26,8 @@ export function NotificationPanel({
 	onBack,
 	openSettingsWindow,
 	notificationsEnabled,
-	onToggleNotifications,
 	notificationsSilent,
 	onToggleSilent,
-	notificationsNotchEnabled,
-	onToggleNotchDelivery,
 	notifications,
 	onDismissNotification,
 	onClearAllNotifications,
@@ -41,7 +35,6 @@ export function NotificationPanel({
 }: NotificationPanelProps) {
 	const { t, dir } = useI18n();
 	const n = t.quickPanels.notifications;
-	const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 	const mutedAppsJson = useSetting("helium-notifications-muted-apps");
 
 	const mutedApps = useMemo(() => {
@@ -88,248 +81,104 @@ export function NotificationPanel({
 		return Array.from(map.entries()).map(([appName, items]) => ({ appName, items }));
 	}, [notifications]);
 
-	const toggleGroup = useCallback((appName: string) => {
-		setCollapsedGroups((prev) => ({ ...prev, [appName]: !prev[appName] }));
-	}, []);
-
 	return (
-		<div className="qp" dir={dir} onClick={(e) => e.stopPropagation()}>
-			{/* Header */}
-			<div className="qp-header">
-				<button
-					className="qp-icon-btn"
-					onClick={onBack}
-					aria-label={t.quickPanels.backToControls}
-					title={n.backTitle}
-				>
-					<ChevronLeft />
-				</button>
-				<span className="qp-title">{n.title}</span>
-				<button
-					className={`qp-switch ${notificationsEnabled ? "on" : ""}`}
-					role="switch"
-					aria-checked={notificationsEnabled}
-					aria-label={n.masterAria}
-					onClick={onToggleNotifications}
-					title={notificationsEnabled ? n.disableTitle : n.enableTitle}
-				>
-					<span />
-				</button>
-			</div>
-
-			{/* Body */}
-			<div className="qp-body notif-scroll-body" style={{ gap: 6, padding: "2px 0 0" }}>
-				{!notificationsEnabled ? (
-					<div className="qp-empty">
-						<BellOff size={22} strokeWidth={1.5} />
-						<span>{n.offState}</span>
-					</div>
-				) : (
-					<>
-						{/* Compact Delivery + Sound Controls */}
-						<div className="notif-controls-card">
-							<div className="notif-control-row">
-								<div className="notif-control-copy">
-									<span className="notif-control-label">{n.showInNotch}</span>
-									<span className="notif-control-sub">
-										{notificationsNotchEnabled ? n.showInNotchOn : n.showInNotchOff}
-									</span>
-								</div>
-								<button
-									className={`qp-switch ${notificationsNotchEnabled ? "on" : ""}`}
-									role="switch"
-									aria-checked={notificationsNotchEnabled}
-									onClick={onToggleNotchDelivery}
-									title={n.toggleDeliveryTitle}
-								>
-									<span />
-								</button>
-							</div>
-
-							<div className="notif-control-row">
-								<div className="notif-control-copy">
-									<span className="notif-control-label">{n.silentMode}</span>
-									<span className="notif-control-sub">
-										{notificationsSilent ? n.soundMuted : n.soundEnabled}
-									</span>
-								</div>
-								<button
-									className={`qp-switch ${notificationsSilent ? "on" : ""}`}
-									role="switch"
-									aria-checked={notificationsSilent}
-									onClick={onToggleSilent}
-									title={n.toggleSilentTitle}
-								>
-									<span />
-								</button>
-							</div>
-						</div>
-
-						{/* Windows Notifications Inbox */}
-						<div className="notif-inbox-header">
-							<span className="notif-inbox-heading">
-								{n.recentTitle}
-								{notifications.length > 0 && (
-									<span className="notif-inbox-count">{notifications.length}</span>
-								)}
-							</span>
-							{notifications.length > 0 && (
-								<button
-									type="button"
-									className="notif-clear-btn"
-									onClick={onClearAllNotifications}
-								>
-									<Trash2 size={10} strokeWidth={2.2} />
-									<span>{n.clearAll}</span>
-								</button>
-							)}
-						</div>
-
-						{mutedApps.length > 0 && (
-							<div className="notif-muted-bar">
-								{mutedApps.map((app) => (
-									<button
-										key={app}
-										type="button"
-										className="notif-muted-chip"
-										onClick={() => toggleMuteApp(app)}
-										title={n.enableTitle}
+		<QuickView
+			dir={dir}
+			title={n.title}
+			backLabel={t.quickPanels.backToControls}
+			onBack={onBack}
+			actions={
+				<>
+					{notificationsEnabled && (
+						<QuickIconButton
+							label={n.silentMode}
+							pressed={notificationsSilent}
+							onClick={onToggleSilent}
+						>
+							<BellOff aria-hidden="true" />
+						</QuickIconButton>
+					)}
+					<QuickIconButton label={n.moreSettings} onClick={openSettingsWindow}>
+						<Settings aria-hidden="true" />
+					</QuickIconButton>
+					{notificationsEnabled && notifications.length > 0 && (
+						<button type="button" className="q-btn" onClick={onClearAllNotifications}>
+							{n.clearAll}
+						</button>
+					)}
+				</>
+			}
+		>
+			{!notificationsEnabled || notifications.length === 0 ? (
+				<p className="q-none">{notificationsEnabled ? n.noNotifications : n.offState}</p>
+			) : (
+				<div className="q-list">
+					{groupedNotifications.map(({ appName, items }) => {
+						const muted = mutedSet.has(appName.trim().toLowerCase());
+						return (
+							<Fragment key={appName}>
+								<h3>
+									<i aria-hidden="true">{(appName.trim()[0] || "?").toUpperCase()}</i>
+									<bdi>{appName}</bdi>
+									<QuickIconButton
+										label={`${muted ? n.unmuteApp : n.muteApp}: ${appName}`}
+										pressed={muted}
+										onClick={() => toggleMuteApp(appName)}
 									>
-										<BellOff size={9} strokeWidth={2.2} />
-										<span>{app}</span>
-										<X size={9} strokeWidth={2.2} />
-									</button>
-								))}
-							</div>
-						)}
-
-						{notifications.length === 0 ? (
-							<div className="notif-inbox-empty">{n.noNotifications}</div>
-						) : (
-							<div className="notif-groups-list">
-								{groupedNotifications.map(({ appName, items }) => {
-									const isCollapsed = Boolean(collapsedGroups[appName]);
-									const isAppMuted = mutedSet.has(appName.trim().toLowerCase());
-									return (
-										<div key={appName} className="notif-group">
-											<div
-												className="notif-group-header"
-												role="button"
-												tabIndex={0}
-												onClick={() => items.length > 1 && toggleGroup(appName)}
-												onKeyDown={(e) => {
-													if (items.length > 1 && (e.key === "Enter" || e.key === " ")) {
-														e.preventDefault();
-														toggleGroup(appName);
-													}
-												}}
+										<BellOff aria-hidden="true" />
+									</QuickIconButton>
+								</h3>
+								<ul>
+									{items.map((item) => (
+										<li key={item.id} className="q-row">
+											<button
+												type="button"
+												className="q-rm"
+												onClick={() => onActivateNotification(item)}
 											>
-												<span className="notif-group-name" dir="auto">
-													{appName}
-												</span>
-												<span className="notif-group-count">{items.length}</span>
-												<button
-													type="button"
-													className={`notif-group-mute ${isAppMuted ? "muted" : ""}`}
-													onClick={(e) => {
-														e.stopPropagation();
-														toggleMuteApp(appName);
-													}}
-													title={isAppMuted ? n.enableTitle : n.disableTitle}
-													aria-label={isAppMuted ? n.enableTitle : n.disableTitle}
-												>
-													{isAppMuted ? (
-														<BellOff size={10} strokeWidth={2.2} />
-													) : (
-														<Bell size={10} strokeWidth={2.2} />
+												<span className="q-txt">
+													<b>
+														<bdi>{item.title}</bdi>
+													</b>
+													{item.body && (
+														<span title={item.body}>
+															<bdi>{item.body}</bdi>
+														</span>
 													)}
-												</button>
-												{items.length > 1 && (
-													<ChevronDown
-														size={11}
-														strokeWidth={2.2}
-														className={`notif-group-chevron ${isCollapsed ? "collapsed" : ""}`}
-													/>
-												)}
-											</div>
-											{!isCollapsed && (
-												<ul className="notif-inbox-list">
-													{items.map((item) => (
-														<li key={item.id} className="notif-inbox-item">
-															<div
-																className="notif-inbox-card"
-																role="button"
-																tabIndex={0}
-																onClick={() => onActivateNotification(item)}
-																onKeyDown={(e) => {
-																	if (e.key === "Enter" || e.key === " ") {
-																		e.preventDefault();
-																		onActivateNotification(item);
-																	}
-																}}
-																title={n.openApp}
-															>
-																<div className="notif-inbox-meta">
-																	<span className="notif-inbox-time">
-																		{formatNotificationRelativeTime(item.arrivalTimeMs, n)}
-																	</span>
-																	<button
-																		type="button"
-																		className="notif-inbox-dismiss"
-																		onClick={(e) => {
-																			e.stopPropagation();
-																			onDismissNotification(item.id);
-																		}}
-																		aria-label={n.dismiss}
-																		title={n.dismiss}
-																	>
-																		<X size={11} strokeWidth={2.2} />
-																	</button>
-																</div>
-																<div className="notif-inbox-title" dir="auto">
-																	{item.title}
-																</div>
-																{item.body && (
-																	<div className="notif-inbox-body" dir="auto">
-																		{item.body}
-																	</div>
-																)}
-																{item.actions.length > 0 && (
-																	<div className="notif-inbox-actions">
-																		{item.actions.slice(0, 3).map((action, idx) => (
-																			<button
-																				key={`${item.id}-act-${idx}`}
-																				type="button"
-																				className="notif-inbox-action-btn"
-																				onClick={(e) => {
-																					e.stopPropagation();
-																					onActivateNotification(item, action);
-																				}}
-																				dir="auto"
-																			>
-																				{action.label}
-																			</button>
-																		))}
-																	</div>
-																)}
-															</div>
-														</li>
+												</span>
+												<span className="q-ago">
+													{formatNotificationRelativeTime(item.arrivalTimeMs, n)}
+												</span>
+											</button>
+											<QuickIconButton
+												label={`${n.dismiss}: ${item.title}`}
+												onClick={() => onDismissNotification(item.id)}
+											>
+												<X aria-hidden="true" />
+											</QuickIconButton>
+											{item.actions.length > 0 && (
+												<div className="q-more-row">
+													{item.actions.slice(0, 3).map((action, i) => (
+														<button
+															key={i}
+															type="button"
+															className="q-btn"
+															dir="auto"
+															onClick={() => onActivateNotification(item, action)}
+														>
+															{action.label}
+														</button>
 													))}
-												</ul>
+												</div>
 											)}
-										</div>
-									);
-								})}
-							</div>
-						)}
-					</>
-				)}
-			</div>
-
-			{/* Footer: Link to full Settings */}
-			<button className="qp-footer" onClick={openSettingsWindow}>
-				{n.moreSettings}
-			</button>
-		</div>
+										</li>
+									))}
+								</ul>
+							</Fragment>
+						);
+					})}
+				</div>
+			)}
+		</QuickView>
 	);
 }

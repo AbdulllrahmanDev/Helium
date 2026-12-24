@@ -408,7 +408,6 @@ export function VortexNotchPanel({
 			className="vortex-panel"
 			dir={dir}
 			onClick={(e) => e.stopPropagation()}
-			onWheel={(e) => e.stopPropagation()}
 		>
 			{/* Top Input Bar */}
 			<form

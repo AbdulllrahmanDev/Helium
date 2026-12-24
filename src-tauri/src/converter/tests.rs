@@ -2004,6 +2004,14 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  Filee-2.5.0-wi
     }
 
     #[test]
+    fn converter_scroll_switches_once_per_spin() {
+        assert!(scroll_flips(None, 0, true));
+        assert!(!scroll_flips(Some((0, true)), 20, true));
+        assert!(scroll_flips(Some((0, true)), 60, true));
+        assert!(scroll_flips(Some((0, true)), 5, false));
+    }
+
+    #[test]
     fn converter_flip_key_state_machine_requires_release_then_flips_without_repeat() {
         // Case 1: Opened while trigger key (e.g. Ctrl) is still held down -> wait for release first.
         let mut wait_release = true;

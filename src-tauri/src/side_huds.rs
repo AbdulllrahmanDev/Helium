@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use windows::core::{BOOL, PCWSTR};
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
@@ -18,7 +18,10 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, GetKeyboardLayout, VK_CAPITAL, VK_NUMLOCK,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, INPUTLANGCHANGE_FORWARD,
+    WM_INPUTLANGCHANGEREQUEST,
+};
 
 #[link(name = "gdi32")]
 extern "system" {
@@ -350,6 +353,30 @@ fn current_foreground_lang_code() -> Option<&'static str> {
     }
 }
 
+/// Language code of the keyboard layout in use, such as "EN".
+#[tauri::command]
+pub fn get_keyboard_layout() -> Option<&'static str> {
+    current_foreground_lang_code()
+}
+
+/// Switches the window being typed in to the next installed keyboard layout.
+#[tauri::command]
+pub fn next_keyboard_layout() -> Result<(), String> {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return Err("No window to switch".into());
+        }
+        PostMessageW(
+            Some(hwnd),
+            WM_INPUTLANGCHANGEREQUEST,
+            WPARAM(INPUTLANGCHANGE_FORWARD as usize),
+            LPARAM(0),
+        )
+        .map_err(|e| e.to_string())
+    }
+}
+
 pub fn start_side_huds_worker(app: AppHandle) {
     std::thread::spawn(move || {
         let _com = crate::utils::ComGuard::new_mta();
@@ -401,13 +428,16 @@ pub fn start_side_huds_worker(app: AppHandle) {
                         },
                     );
                 }
+            }
 
-                let lang = current_foreground_lang_code();
-                if let Some(code) = lang {
-                    if Some(code) != prev_lang {
-                        if pending_lang == Some(code) {
-                            prev_lang = Some(code);
-                            pending_lang = None;
+            // The dock shows the language too, so this runs without the HUD.
+            match current_foreground_lang_code() {
+                Some(code) if Some(code) != prev_lang => {
+                    if pending_lang == Some(code) {
+                        prev_lang = Some(code);
+                        pending_lang = None;
+                        let _ = app.emit("keyboard-layout-change", code);
+                        if is_setting_enabled("helium-keyboard-overlay-enabled") {
                             let _ = app.emit(
                                 "keyboard-hud-change",
                                 KeyboardHudEvent {
@@ -417,15 +447,12 @@ pub fn start_side_huds_worker(app: AppHandle) {
                                     lang: code.to_string(),
                                 },
                             );
-                        } else {
-                            pending_lang = Some(code);
                         }
                     } else {
-                        pending_lang = None;
+                        pending_lang = Some(code);
                     }
-                } else {
-                    pending_lang = None;
                 }
+                _ => pending_lang = None,
             }
 
             if is_setting_enabled("helium-mic-overlay-enabled") {

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { reloadIfMirrorWasStale } from "./hooks/settingsMirror";
+import { inkOn, toRgb, visibleAccent, type Rgb } from "./utils/colorContrast";
 
 // Convert a hex color string to rgba with a specified alpha
 function hexToRgba(hex: string, alpha: number): string {
@@ -107,6 +108,37 @@ function hslToHex(h: number, s: number, l: number): string {
 	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
+/** The theme colour as the dock and the notch wear it. */
+function barTint({ h, s }: HSL, light: boolean): Rgb {
+	return toRgb(hslToHex(h, s, light ? 80 : 30));
+}
+
+/** What the dock and the notch need to know about the theme. */
+export interface BarTheme {
+	tint: Rgb;
+	light: boolean;
+	/** The theme has a hue of its own. */
+	colored: boolean;
+}
+
+let barTheme: BarTheme | null = null;
+const barThemeListeners = new Set<(theme: BarTheme) => void>();
+
+function publishBarTheme(theme: BarTheme) {
+	barTheme = theme;
+	document.documentElement.style.setProperty("--helium-dock-tint", theme.tint.join(", "));
+	barThemeListeners.forEach((notify) => notify(theme));
+}
+
+/** Calls back now, and after every time the theme is applied. */
+export function subscribeBarTheme(notify: (theme: BarTheme) => void): () => void {
+	barThemeListeners.add(notify);
+	if (barTheme) notify(barTheme);
+	return () => {
+		barThemeListeners.delete(notify);
+	};
+}
+
 function resolveOrbGlow(hsl: HSL | null) {
 	// Switch to complementary sky-cyan glow when the theme background is warm orange/amber/red-orange.
 	if (hsl && (hsl.h <= 52 || hsl.h >= 345) && hsl.s >= 22) {
@@ -154,6 +186,11 @@ export async function applyTheme(
 		root.style.setProperty(`--helium-${key}`, val);
 	};
 
+	const setAccent = (color: string) => {
+		setVar("accent", color);
+		setVar("on-accent", inkOn(color));
+	};
+
 	const setOrbGlow = (hsl: HSL | null) => {
 		const glow = resolveOrbGlow(hsl);
 		setVar("orb-glow", glow.color);
@@ -163,12 +200,13 @@ export async function applyTheme(
 
 	if (mode === "light") {
 		setVar("bg", `rgba(255, 255, 255, ${op})`);
+		setVar("window-bg", `rgba(255, 255, 255, ${op})`);
 		setVar("bg-expanded", `rgba(245, 245, 247, ${opExpanded})`);
 		setVar("text", "#1c1c1e");
 		setVar("text-muted", "rgba(28, 28, 30, 0.65)");
 		setVar("border", "rgba(0, 0, 0, 0.12)");
 		setVar("group-bg", "rgba(0, 0, 0, 0.04)");
-		setVar("accent", "#007aff");
+		setAccent("#1D4ED8");
 		setVar("bg-solid", "#ffffff");
 		setVar("scrollbar-thumb", "rgba(0, 0, 0, 0.15)");
 		setOrbGlow(null);
@@ -176,6 +214,7 @@ export async function applyTheme(
 		root.classList.remove("dark-mode");
 		root.classList.add("theme-light");
 		root.classList.remove("theme-dark", "theme-custom", "theme-adaptive");
+		publishBarTheme({ tint: [255, 255, 255], light: true, colored: false });
 	} else if (mode === "custom") {
 		const hsl = hexToHsl(customColor);
 		hsl.s = saturation * 100;
@@ -184,12 +223,13 @@ export async function applyTheme(
 		const isLight = brightness > 0.55;
 
 		setVar("bg", hexToRgba(finalBgColor, op));
+		setVar("window-bg", hexToRgba(finalBgColor, op));
 		setVar("bg-expanded", hexToRgba(finalBgColor, opExpanded));
 		setVar("text", isLight ? "#1c1c1e" : "#ffffff");
 		setVar("text-muted", isLight ? "rgba(28, 28, 30, 0.65)" : "rgba(255, 255, 255, 0.65)");
 		setVar("border", isLight ? "rgba(0, 0, 0, 0.12)" : "rgba(255, 255, 255, 0.12)");
 		setVar("group-bg", isLight ? "rgba(0, 0, 0, 0.04)" : "rgba(255, 255, 255, 0.04)");
-		setVar("accent", customColor);
+		setAccent(visibleAccent(customColor, finalBgColor));
 		setVar("bg-solid", isLight ? "#ffffff" : "#111113");
 		setVar("scrollbar-thumb", isLight ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.15)");
 		setOrbGlow(hsl);
@@ -202,6 +242,7 @@ export async function applyTheme(
 			root.classList.add("dark-mode");
 			root.classList.remove("light-mode");
 		}
+		publishBarTheme({ tint: barTint(hsl, isLight), light: isLight, colored: true });
 	} else if (mode === "adaptive") {
 		try {
 			const accentHex = await invoke<string>("get_system_accent_color");
@@ -212,12 +253,13 @@ export async function applyTheme(
 			const isLight = brightness > 0.55;
 
 			setVar("bg", hexToRgba(finalBgColor, op));
+			setVar("window-bg", hexToRgba(finalBgColor, op));
 			setVar("bg-expanded", hexToRgba(finalBgColor, opExpanded));
 			setVar("text", isLight ? "#1c1c1e" : "#ffffff");
 			setVar("text-muted", isLight ? "rgba(28, 28, 30, 0.65)" : "rgba(255, 255, 255, 0.65)");
 			setVar("border", isLight ? "rgba(0, 0, 0, 0.12)" : "rgba(255, 255, 255, 0.12)");
 			setVar("group-bg", isLight ? "rgba(0, 0, 0, 0.04)" : "rgba(255, 255, 255, 0.04)");
-			setVar("accent", accentHex);
+			setAccent(visibleAccent(accentHex, finalBgColor));
 			setVar("bg-solid", isLight ? "#ffffff" : "#111113");
 			setVar("scrollbar-thumb", isLight ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.15)");
 			setOrbGlow(hsl);
@@ -230,6 +272,7 @@ export async function applyTheme(
 				root.classList.add("dark-mode");
 				root.classList.remove("light-mode");
 			}
+			publishBarTheme({ tint: barTint(hsl, isLight), light: isLight, colored: true });
 		} catch (e) {
 			console.error("Failed to apply adaptive theme:", e);
 			applyTheme("dark", customColor, op, saturation, brightness);
@@ -237,12 +280,13 @@ export async function applyTheme(
 	} else {
 		// default/dark
 		setVar("bg", `rgba(0, 0, 0, ${op})`);
+		setVar("window-bg", `rgba(25, 25, 25, ${op})`);
 		setVar("bg-expanded", `rgba(0, 0, 0, ${opExpanded})`);
 		setVar("text", "#ffffff");
 		setVar("text-muted", "rgba(255, 255, 255, 0.6)");
 		setVar("border", "rgba(255, 255, 255, 0.1)");
 		setVar("group-bg", "rgba(255, 255, 255, 0.04)");
-		setVar("accent", "#007aff");
+		setAccent("#56B4FC");
 		setVar("bg-solid", "#111113");
 		setVar("scrollbar-thumb", "rgba(255, 255, 255, 0.1)");
 		setOrbGlow(null);
@@ -250,6 +294,7 @@ export async function applyTheme(
 		root.classList.remove("light-mode");
 		root.classList.add("theme-dark");
 		root.classList.remove("theme-light", "theme-custom", "theme-adaptive");
+		publishBarTheme({ tint: [25, 25, 25], light: false, colored: false });
 	}
 }
 

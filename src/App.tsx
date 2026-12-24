@@ -18,6 +18,8 @@ import {
 import { currentNotchScreenFactor } from "./notchScale";
 import "./App.css";
 import { initTheme } from "./theme";
+import { useTauriEvent } from "./hooks/useTauriEvent";
+import { useNotchLook } from "./notch/notchLook";
 import {
 	PlayIcon,
 	PauseIcon,
@@ -848,15 +850,6 @@ function App() {
 		() => localStorage.getItem("helium-notifications-notch-enabled") !== "false"
 	);
 
-	const toggleNotificationsSetting = () => {
-		setNotificationsEnabled((prev) => {
-			const next = !prev;
-			localStorage.setItem("helium-notifications-enabled", String(next));
-			invoke("save_setting", { key: "helium-notifications-enabled", value: String(next) }).catch(console.error);
-			return next;
-		});
-	};
-
 	const setNotificationsSilentValue = useCallback((silent: boolean) => {
 		setNotificationsSilent(silent);
 		localStorage.setItem("helium-notifications-silent", String(silent));
@@ -865,15 +858,6 @@ function App() {
 
 	const toggleNotificationsSilentSetting = () => {
 		setNotificationsSilentValue(!notificationsSilent);
-	};
-
-	const toggleNotificationsNotchSetting = () => {
-		setNotificationsNotchEnabled((prev) => {
-			const next = !prev;
-			localStorage.setItem("helium-notifications-notch-enabled", String(next));
-			invoke("save_setting", { key: "helium-notifications-notch-enabled", value: String(next) }).catch(console.error);
-			return next;
-		});
 	};
 
 	const [settingsTimerSoundEnabled, setSettingsTimerSoundEnabled] = useState(
@@ -2318,30 +2302,33 @@ function App() {
 
 	// Window height is now kept constant to prevent rendering layout lag and sharp corners
 
+	const notchLook = useNotchLook(isOpen);
+
 	const lastScrollTime = useRef(0);
 	const handleWheel = (e: React.WheelEvent) => {
 		const target = e.target as HTMLElement;
+		// A list that has more to show scrolls instead.
+		for (let el: Element | null = target; el && el !== e.currentTarget; el = el.parentElement) {
+			if (
+				el.scrollHeight > el.clientHeight + 1 &&
+				/auto|scroll/.test(getComputedStyle(el).overflowY)
+			) {
+				return;
+			}
+		}
 		if (
-			target.closest(".calendar-grid") ||
-			target.closest(".timer-column") ||
-			target.closest(".shelf-content") ||
-			target.closest(".qp-list") ||
-			target.closest(".prayer-split-view") ||
-			target.closest(".tasks-content-pane") ||
-			target.closest(".ai-chat-messages") ||
-			target.closest(".ai-chat-history-list") ||
-			target.closest(".ai-chat-staged-row") ||
-			target.closest(".ai-chat-input") ||
-			target.closest(".auto-notch-body") ||
-			target.closest(".clipboard-list") ||
-			target.closest(".clipboard-search-input") ||
-			target.closest(".palette-list") ||
-			target.closest(".palette-input") ||
-			target.closest(".translator-notch-content") ||
-			target.closest(".converter-notch-content") ||
-			target.closest(".notification-notch-body") ||
-			target.closest(".notif-scroll-body") ||
-			target.closest(".notif-inbox-list")
+			isOpen &&
+			(notchPanelMode === "wifi" ||
+				notchPanelMode === "bluetooth" ||
+				notchPanelMode === "notifications")
+		) {
+			return;
+		}
+		// Rows of tiles that the wheel moves sideways, and cards on a timer.
+		if (
+			target.closest(
+				".shelf-content, .ai-chat-staged-row, .translator-notch-content, .converter-notch-content, .notification-notch-body"
+			)
 		) {
 			return;
 		}
@@ -2500,7 +2487,7 @@ function App() {
 	};
 
 	// Expands the notch into a panel, or into an activity's own view.
-	const openNotch = (view: NotchPanel | "music" | "shelf") => {
+	const openNotch = (view: NotchPanel | "music" | "shelf" | "wifi") => {
 		if (
 			notificationBannerOpenRef.current ||
 			notchPanelMode === "translator" ||
@@ -2604,6 +2591,26 @@ function App() {
 			void unsub.then((f) => f());
 		};
 	}, [windowLabel]);
+
+	// The dock's Wi-Fi and clock buttons open their panel here.
+	const openedByDockRef = useRef(0);
+	const isNotchHoveredRef = useRef(isNotchHovered);
+	isNotchHoveredRef.current = isNotchHovered;
+	useTauriEvent<{ target: string; mode: "wifi" | "calendar" }>(
+		"notch-open-panel",
+		({ target, mode }) => {
+			if (target !== windowLabel) return;
+			const panel = mode === "calendar" && !panelAvailable("calendar") ? openingPanel() : mode;
+			setIsHovered(true);
+			openNotch(panel);
+			// The pointer is still at the dock: close again if it never comes.
+			window.clearTimeout(openedByDockRef.current);
+			openedByDockRef.current = window.setTimeout(() => {
+				if (!isNotchHoveredRef.current && !isEdgeHoveredRef.current) releaseNotchHover();
+			}, 8000);
+		}
+	);
+	useEffect(() => () => window.clearTimeout(openedByDockRef.current), []);
 
 	const rememberTasksSubTab = useCallback((tab: TasksSubTab) => {
 		setTasksConfig((prev) => ({ ...prev, lastTab: tab }));
@@ -3172,15 +3179,6 @@ function App() {
 	);
 
 	// Open system tray (unhide taskbar and invoke Win+B)
-	const openSystemTray = useCallback(async (e: React.MouseEvent) => {
-		e.stopPropagation();
-		try {
-			await invoke("open_system_tray");
-		} catch (e) {
-			console.error("Failed to open system tray:", e);
-		}
-	}, []);
-
 	const openSettingsWindow = useCallback(async () => {
 		try {
 			await invoke("open_settings_window");
@@ -3196,39 +3194,20 @@ function App() {
 		setNotchPanelMode("wifi");
 	}, []);
 
-	const toggleDockModeSetting = useCallback(
-		async (e: React.MouseEvent) => {
-			e.stopPropagation();
-			const nextMode = dockMode === "fixed" ? "smart" : dockMode === "smart" ? "peek" : "fixed";
-			setDockMode(nextMode);
-			localStorage.setItem("helium-dock-mode", nextMode);
-			invoke("save_setting", { key: "helium-dock-mode", value: nextMode }).catch(console.error);
-			try {
-				await invoke("change_dock_mode", { mode: nextMode });
-			} catch (err) {
-				console.error("Failed to change dock mode:", err);
-			}
-		},
-		[dockMode]
-	);
+	const chooseDockMode = useCallback((mode: string) => {
+		setDockMode(mode);
+		localStorage.setItem("helium-dock-mode", mode);
+		invoke("save_setting", { key: "helium-dock-mode", value: mode }).catch(console.error);
+		invoke("change_dock_mode", { mode }).catch((err) =>
+			console.error("Failed to change dock mode:", err)
+		);
+	}, []);
 
-	const toggleNotchModeSetting = useCallback(
-		(e: React.MouseEvent) => {
-			e.stopPropagation();
-			const nextMode =
-				notchMode === "fixed"
-					? "smart"
-					: notchMode === "smart"
-						? "work"
-						: notchMode === "work"
-							? "peek"
-							: "fixed";
-			setNotchMode(nextMode);
-			localStorage.setItem("helium-notch-mode", nextMode);
-			invoke("save_setting", { key: "helium-notch-mode", value: nextMode }).catch(console.error);
-		},
-		[notchMode]
-	);
+	const chooseNotchMode = useCallback((mode: string) => {
+		setNotchMode(mode);
+		localStorage.setItem("helium-notch-mode", mode);
+		invoke("save_setting", { key: "helium-notch-mode", value: mode }).catch(console.error);
+	}, []);
 
 	const handleBluetoothRightClick = useCallback((e: React.MouseEvent) => {
 		e.preventDefault();
@@ -3634,9 +3613,14 @@ function App() {
 		if (notchPanelMode === "screen-recorder" && isOpen) return 480;
 		if (notchPanelMode === "meeting-ai" && isOpen) return 440;
 		if (notchPanelMode === "shelf") return showShelfQr ? 480 : 380;
-		if (notchPanelMode === "command-center" && isOpen) return 350;
-		if (notchPanelMode === "notifications") return 370;
-		if (notchPanelMode === "wifi" || notchPanelMode === "bluetooth") return 350;
+		if (notchPanelMode === "command-center" && isOpen) return 404;
+		if (
+			notchPanelMode === "wifi" ||
+			notchPanelMode === "bluetooth" ||
+			notchPanelMode === "notifications"
+		) {
+			return 404;
+		}
 		if (showMusicOnStatusHover) {
 			return 170 + (settingsVisualizerEnabled ? 30 : 0);
 		}
@@ -3704,9 +3688,14 @@ function App() {
 			if (shelfItems.length === 0) return 148;
 			return shelfOverflowing ? 214 : 200;
 		}
-		if (notchPanelMode === "command-center") return isOpen ? 230 : 36;
-		if (notchPanelMode === "wifi" || notchPanelMode === "bluetooth") return 300;
-		if (notchPanelMode === "notifications") return 310;
+		if (notchPanelMode === "command-center") return isOpen ? 322 : 36;
+		if (
+			notchPanelMode === "wifi" ||
+			notchPanelMode === "bluetooth" ||
+			notchPanelMode === "notifications"
+		) {
+			return 322;
+		}
 		if (notchPanelMode === "status") return 36;
 		if (isMusicMode && isOpen) {
 			const hasProgressBar = (mediaInfo.duration_ms ?? 0) > 0;
@@ -4154,7 +4143,7 @@ function App() {
 				>
 				<motion.div
 					ref={notchRef}
-					className={`helium-notch ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isDragHovering ? "drag-hover" : ""} ${showFixedWings ? "is-topbar-merged" : ""} ${holdRightAnchor ? "is-right-cc" : ""} ${isOpen ? "is-open" : ""} ${showNotchNav && notchNavPosition === "integrated" ? "has-integrated-nav" : ""} ${notchPanelMode === "translator" && notchTranslation ? "is-translator" : ""} ${notchPanelMode === "converter" && notchConverterToast ? `is-converter is-converter-${notchConverterToast.status}` : ""} ${showNotificationBanner ? "is-notification-banner" : ""}`}
+					className={`helium-notch ${isHovered ? "expanded" : ""} ${isImpacted ? "is-impacted" : ""} ${isDragHovering ? "drag-hover" : ""} ${showFixedWings ? "is-topbar-merged" : ""} ${holdRightAnchor ? "is-right-cc" : ""} ${isOpen ? "is-open" : ""} ${showNotchNav && notchNavPosition === "integrated" ? "has-integrated-nav" : ""} ${notchPanelMode === "translator" && notchTranslation ? "is-translator" : ""} ${notchPanelMode === "converter" && notchConverterToast ? `is-converter is-converter-${notchConverterToast.status}` : ""} ${showNotificationBanner ? "is-notification-banner" : ""} ${notchLook.clear ? "is-clear" : ""}`}
 					onMouseEnter={() => {
 						if (!notchEnabled || (notchMode === "work" && isHidden)) return;
 						setIsNotchHovered(true);
@@ -4993,11 +4982,8 @@ function App() {
 												onBack={() => setNotchPanelMode("command-center")}
 												openSettingsWindow={openSettingsWindow}
 												notificationsEnabled={notificationsEnabled}
-												onToggleNotifications={toggleNotificationsSetting}
 												notificationsSilent={notificationsSilent}
 												onToggleSilent={toggleNotificationsSilentSetting}
-												notificationsNotchEnabled={notificationsNotchEnabled}
-												onToggleNotchDelivery={toggleNotificationsNotchSetting}
 												notifications={winNotifications.notifications}
 												onDismissNotification={winNotifications.dismissNotification}
 												onClearAllNotifications={winNotifications.clearAllNotifications}
@@ -5033,14 +5019,15 @@ function App() {
 											toggleWifi={toggleWifi}
 											handleWifiRightClick={handleWifiRightClick}
 											dockMode={dockMode}
-											toggleDockModeSetting={toggleDockModeSetting}
+											onDockMode={chooseDockMode}
 											bluetoothEnabled={bluetoothEnabled}
 											bluetoothBusy={bluetoothBusy}
 											btConnectedNames={btConnectedNames}
 											toggleBluetooth={toggleBluetooth}
 											handleBluetoothRightClick={handleBluetoothRightClick}
 											notchMode={notchMode}
-											toggleNotchModeSetting={toggleNotchModeSetting}
+											onNotchMode={chooseNotchMode}
+											hasNotifications={notificationsEnabled && winNotifications.notifications.length > 0}
 											notificationsSilent={notificationsSilent}
 											toggleNotificationsSilentSetting={toggleNotificationsSilentSetting}
 											batteryDetails={batteryDetails}
@@ -5048,8 +5035,7 @@ function App() {
 											openBatterySaverSettings={openBatterySaverSettings}
 											keepAwakeEnabled={keepAwakeEnabled}
 											toggleKeepAwake={toggleKeepAwake}
-											dockEnabled={dockEnabled}
-											openSystemTray={openSystemTray}
+											clipboardEnabled={settingsClipboardEnabled}
 											openSettingsWindow={openSettingsWindow}
 											setNotchPanelMode={setNotchPanelMode}
 											displayVolume={displayVolume}
@@ -5526,6 +5512,7 @@ function App() {
 						railRef={navRailRef}
 						onMouseEnter={() => setIsNotchHovered(true)}
 						onMouseLeave={() => setIsNotchHovered(false)}
+						onWheel={handleWheel}
 						style={{
 							top: pillTargetY + pillTargetHeight / 2,
 							transform: "translateY(-50%)"

@@ -31,7 +31,7 @@ const ARABIC_TO_LATIN_KEY: Record<string, string> = {
 	ة: "M"
 };
 
-function formatKeyEvent(e: KeyboardEvent, allowModifierChord = false): string | null {
+export function formatKeyEvent(e: KeyboardEvent, allowModifierChord = false): string | null {
 	const ignored = new Set(["Control", "Alt", "Shift", "Meta", "OS", "Process", "Dead"]);
 
 	const mods: string[] = [];

@@ -201,11 +201,13 @@ body {
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
-	padding: 8px 8px;
+	gap: 7px;
+	padding: 7px 9px 10px;
 	border-radius: 18px 18px 0 0;
-	/* Painted by the .edge-surface child (see components/EdgeSurface.css). */
-	--surface-bg: var(--helium-bg, rgba(0, 0, 0, 0.8));
+	--dock-ink: #fff;
+	--dock-line: rgba(255, 255, 255, 0.35);
+	--dock-hover: rgba(255, 255, 255, 0.16);
+	--dock-rim: rgba(255, 255, 255, 0.24);
 	isolation: isolate;
 	border: none;
 	color: var(--helium-text, white);
@@ -219,14 +221,15 @@ body {
 }
 
 .dock.dock-impacted {
-	padding: 8px 14px;
+	padding: 7px 14px 10px;
 }
 
 .dock-reorder-container {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
+	gap: 7px;
+	flex: none;
 	overflow: visible;
 }
 
@@ -234,7 +237,7 @@ body {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
+	gap: 7px;
 }
 
 .dock-app-divider {
@@ -243,7 +246,7 @@ body {
 	flex: none;
 	margin: 0 2px;
 	border-radius: 1px;
-	background: color-mix(in srgb, var(--helium-text, white) 24%, transparent);
+	background: var(--dock-line);
 	pointer-events: none;
 }
 
@@ -281,7 +284,7 @@ body {
 .dock-icon svg {
 	width: var(--dock-svg-size, 24px);
 	height: var(--dock-svg-size, 24px);
-	stroke: rgba(255, 255, 255, 0.9);
+	stroke: var(--dock-ink);
 }
 
 .dock-icon-only .dock-icon {
@@ -302,17 +305,16 @@ body {
 /* Active application indicator */
 .active-indicator {
 	position: absolute;
-	bottom: -4px;
+	bottom: -7px;
 	width: 4px;
 	height: 4px;
-	background: white;
+	background: var(--dock-ink);
 	border-radius: 50%;
-	box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
 }
 
 .window-dots {
 	position: absolute;
-	bottom: -4px;
+	bottom: -7px;
 	display: flex;
 	gap: 3px;
 }
@@ -1060,23 +1062,6 @@ body {
 	box-sizing: border-box;
 }
 
-.dock.dock-floating {
-	box-shadow:
-		0 10px 30px rgba(0, 0, 0, 0.35),
-		inset 0 0 0 1px var(--helium-border, rgba(255, 255, 255, 0.1));
-}
-
-.dock.dock-adaptive::after {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 1px;
-	background: var(--helium-border, rgba(255, 255, 255, 0.08));
-	pointer-events: none;
-}
-
 .dock-icon-wrapper {
 	cursor: pointer;
 }
@@ -1088,7 +1073,7 @@ body {
 }
 
 .dock-vertical .dock {
-	padding: 10px 8px;
+	padding: 9px 7px 9px 10px;
 	max-height: calc(100vh - 32px);
 }
 
@@ -1099,7 +1084,7 @@ body {
 }
 
 .dock-pos-left .tooltip {
-	left: calc(100% + 12px);
+	left: calc(100% + 14px + (var(--swell, 1) - 1) * var(--dock-icon-size));
 	top: 50%;
 	transform: translate(-4px, -50%) scale(0.95);
 }
@@ -1109,7 +1094,7 @@ body {
 }
 
 .dock-pos-right .tooltip {
-	right: calc(100% + 12px);
+	right: calc(100% + 14px + (var(--swell, 1) - 1) * var(--dock-icon-size));
 	left: auto;
 	top: 50%;
 	transform: translate(4px, -50%) scale(0.95);
@@ -1132,4 +1117,118 @@ body {
 	top: 50%;
 	bottom: auto;
 	transform: translateY(-50%) !important;
+}
+
+.dock-pos-right .dock {
+	padding: 9px 10px 9px 7px;
+}
+
+/* ---------- Bar surface: tinted by the theme, as strong as its transparency setting allows ---------- */
+.dock-surface {
+	--grow: calc(-1px - var(--dock-grow, 0px));
+	position: absolute;
+	inset: -1px var(--grow);
+	z-index: -1;
+	box-sizing: border-box;
+	border: 1px solid var(--dock-rim);
+	border-radius: inherit;
+	opacity: var(--dock-surface-opacity, 1);
+	background:
+		linear-gradient(rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.05)),
+		rgba(var(--helium-dock-tint, 25, 25, 25), var(--dock-tint-alpha, 0.47));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.3),
+		var(--dock-shadow, 0 12px 34px rgba(0, 0, 0, 0.3));
+	pointer-events: none;
+	transition: inset 0.11s ease-out;
+}
+
+.dock-vertical .dock-surface {
+	inset: var(--grow) -1px;
+}
+
+.light-mode .dock {
+	--dock-ink: #12304a;
+	--dock-line: rgba(18, 48, 74, 0.35);
+	--dock-hover: rgba(18, 48, 74, 0.12);
+	--dock-rim: rgba(255, 255, 255, 0.75);
+}
+
+.dock.dock-no-shadow {
+	--dock-shadow: 0 0 transparent;
+}
+
+/* Simple: one flat colour, with no light edges or shine. */
+.dock-flat .dock-surface {
+	border-color: transparent;
+	background: rgba(var(--helium-dock-tint, 25, 25, 25), var(--dock-tint-alpha, 0.47));
+	box-shadow: var(--dock-shadow, 0 12px 34px rgba(0, 0, 0, 0.3));
+}
+
+.dock-flat .dock-icon {
+	box-shadow: none;
+}
+
+/* Almost no background: icons and dots must hold on any wallpaper. */
+.dock.dock-clear {
+	--dock-ink: #fff;
+	--dock-line: rgba(255, 255, 255, 0.6);
+}
+
+.dock-clear :is(.dock-icon, .dock-app-divider, .dock-tray > button > :not(.dock-tray-tip)) {
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+
+.dock-clear .active-indicator {
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.35),
+		0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Icons swell towards the pointer (see dock/magnify.ts) ---------- */
+.dock :is(.dock-icon-wrapper, .dock-app-divider, .dock-custom-spacer, .dock-tray) {
+	translate: var(--swell-shift, 0) 0;
+	transition: translate 0.11s ease-out;
+}
+
+.dock-vertical
+	.dock
+	:is(.dock-icon-wrapper, .dock-app-divider, .dock-custom-spacer, .dock-tray) {
+	translate: 0 var(--swell-shift, 0);
+}
+
+.dock-icon-wrapper > .dock-icon,
+.dock-icon-wrapper > .dock-stack-tile {
+	scale: var(--swell, 1);
+	transform-origin: bottom !important;
+	transition: scale 0.11s ease-out;
+}
+
+.dock-pos-left .dock-icon-wrapper > :is(.dock-icon, .dock-stack-tile) {
+	transform-origin: left !important;
+}
+
+.dock-pos-right .dock-icon-wrapper > :is(.dock-icon, .dock-stack-tile) {
+	transform-origin: right !important;
+}
+
+.dock-pos-bottom .dock-icon-wrapper > .tooltip {
+	top: calc(-36px - (var(--swell, 1) - 1) * var(--dock-icon-size));
+}
+
+.dock-pos-bottom .dock-icon-wrapper > .preview-tooltip {
+	bottom: calc(100% + 20px + (var(--swell, 1) - 1) * var(--dock-icon-size));
+}
+
+.dock-vertical .window-dots {
+	bottom: auto;
+	flex-direction: column;
+}
+
+.dock-pos-left .window-dots {
+	left: -7px;
+}
+
+.dock-pos-right .window-dots {
+	right: -7px;
 }

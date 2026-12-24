@@ -540,6 +540,19 @@ pub fn get_ram_usage() -> Result<f32, String> {
     }
 }
 
+/// Installed memory in GB, rounded because hardware reserves a little of it.
+#[tauri::command]
+pub fn get_total_ram_gb() -> Result<u32, String> {
+    unsafe {
+        let mut mem = windows::Win32::System::SystemInformation::MEMORYSTATUSEX::default();
+        mem.dwLength =
+            std::mem::size_of::<windows::Win32::System::SystemInformation::MEMORYSTATUSEX>() as u32;
+        windows::Win32::System::SystemInformation::GlobalMemoryStatusEx(&mut mem)
+            .map_err(|e| format!("GlobalMemoryStatusEx failed: {e}"))?;
+        Ok((mem.ullTotalPhys as f64 / 1_073_741_824.0).round() as u32)
+    }
+}
+
 #[tauri::command]
 pub fn get_disk_space() -> Result<u64, String> {
     let mut drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_string());

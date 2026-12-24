@@ -63,31 +63,36 @@ fn open_settings_window_worker(app: &AppHandle) {
     let _guard = crate::utils::lock_recover(&SETTINGS_WINDOW_LOCK);
     sync_language_from_cache(app);
     if let Some(win) = ensure_settings_window(app) {
-        unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-            let mut pt = windows::Win32::Foundation::POINT::default();
-            if GetCursorPos(&mut pt).is_ok() {
-                if let Ok(monitors) = app.available_monitors() {
-                    let clicked_mon = monitors.into_iter().find(|m| {
-                        let pos = m.position();
-                        let size = m.size();
-                        pt.x >= pos.x && pt.x <= pos.x + size.width as i32
-                            && pt.y >= pos.y && pt.y <= pos.y + size.height as i32
-                    });
-                    if let Some(m) = clicked_mon {
-                        let m_pos = m.position();
-                        let m_size = m.size();
-                        if let Ok(w_size) = win.outer_size() {
-                            let cx = m_pos.x + (m_size.width as i32 - w_size.width as i32) / 2;
-                            let cy = m_pos.y + (m_size.height as i32 - w_size.height as i32) / 2;
-                            let _ = win.set_position(tauri::PhysicalPosition::new(cx, cy));
+        let was_visible = win.is_visible().unwrap_or(false);
+        let was_minimized = win.is_minimized().unwrap_or(false);
+        if !was_visible || was_minimized {
+            unsafe {
+                use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+                let mut pt = windows::Win32::Foundation::POINT::default();
+                if GetCursorPos(&mut pt).is_ok() {
+                    if let Ok(monitors) = app.available_monitors() {
+                        let clicked_mon = monitors.into_iter().find(|m| {
+                            let pos = m.position();
+                            let size = m.size();
+                            pt.x >= pos.x && pt.x <= pos.x + size.width as i32
+                                && pt.y >= pos.y && pt.y <= pos.y + size.height as i32
+                        });
+                        if let Some(m) = clicked_mon {
+                            let m_pos = m.position();
+                            let m_size = m.size();
+                            if let Ok(w_size) = win.outer_size() {
+                                let cx = m_pos.x + (m_size.width as i32 - w_size.width as i32) / 2;
+                                let cy = m_pos.y + (m_size.height as i32 - w_size.height as i32) / 2;
+                                let _ = win.set_position(tauri::PhysicalPosition::new(cx, cy));
+                            }
                         }
                     }
                 }
             }
         }
-        let was_minimized = win.is_minimized().unwrap_or(false);
-        let _ = win.show();
+        if !was_visible {
+            let _ = win.show();
+        }
         if was_minimized {
             let _ = win.unminimize();
         }
@@ -95,9 +100,8 @@ fn open_settings_window_worker(app: &AppHandle) {
         if let Ok(hwnd) = win.hwnd() {
             unsafe {
                 use windows::Win32::UI::WindowsAndMessaging::{
-                    SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+                    SetForegroundWindow, ShowWindow, SW_RESTORE,
                 };
-                let _ = ShowWindow(hwnd, SW_SHOW);
                 if was_minimized {
                     let _ = ShowWindow(hwnd, SW_RESTORE);
                 }

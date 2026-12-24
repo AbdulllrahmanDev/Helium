@@ -20,7 +20,6 @@ export function ShortcutsTab({ entries, onNavigateTab }: ShortcutsTabProps) {
 
 	return (
 		<>
-			<div className="settings-section-title">{st.title}</div>
 			<div className="shortcuts-subtitle">{st.subtitle}</div>
 
 			<div
@@ -36,7 +35,7 @@ export function ShortcutsTab({ entries, onNavigateTab }: ShortcutsTabProps) {
 				</span>
 			</div>
 
-			<div className="settings-group">
+			<div className="setting-group">
 				{entries.map((entry, idx) => {
 					const norm = normalizeShortcut(entry.combo);
 					const isConflicting =
@@ -45,7 +44,7 @@ export function ShortcutsTab({ entries, onNavigateTab }: ShortcutsTabProps) {
 						<div key={entry.id}>
 							{idx > 0 && <div className="setting-divider" />}
 							<div
-								className={`setting-row shortcut-row ${isConflicting ? "is-conflicting" : ""}`}
+								className={`setting-item shortcut-row ${isConflicting ? "is-conflicting" : ""}`}
 							>
 								<div className="setting-icon-bg">
 									<Keyboard size={14} strokeWidth={1.75} />

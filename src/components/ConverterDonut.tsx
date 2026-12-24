@@ -3,11 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { AnimatePresence, motion } from "framer-motion";
-import { subscribeTauriSettingsSync, useSettingString } from "../settings/settingsStore";
 import {
 	AlertCircle,
 	Archive,
-	ArrowLeftRight,
 	ArrowRightLeft,
 	BookOpen,
 	Box,
@@ -74,11 +72,13 @@ import {
 	getReadableForeground,
 	getSlicePresence,
 	normalizeHoverColor,
-	RadialSectors,
 	snapToDevicePixel
 } from "../radial/radialLayout";
 import { radialScrimGradient } from "../radial/radialScrim";
 import { sectorIndexForDelta } from "../radial/radialSectors";
+import { computeRingGeometry, RadialRing } from "../radial/RadialRing";
+import { scrollFlips, type ScrollMark } from "../radial/scrollFlip";
+import "./RadialMenu.css";
 import "./ConverterDonut.css";
 
 export type ConverterPhase = "idle" | "donut" | "checking" | "install" | "crop" | "progress";
@@ -133,7 +133,6 @@ interface WheelSession {
 	fromCli?: boolean;
 	sides: DonutSides;
 	side: 0 | 1;
-	flipKey: number;
 	notice?: string | null;
 }
 
@@ -191,7 +190,6 @@ const PROGRESS_RING_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RING_RADIUS;
 const INSTALL_CARD_WIDTH = 320;
 const INSTALL_CARD_HEIGHT_EST = 220;
 const PROGRESS_RING_SIZE_EST = 52;
-const WHEEL_FLIP_DEBOUNCE_MS = 140;
 
 function readHeliumAccentHex(): { accent: string; isLight: boolean } {
 	if (typeof document === "undefined") {
@@ -589,10 +587,11 @@ interface DonutSliceProps {
 	angularDistance: number | null;
 	actualMenuRadius: number;
 	actualIconSize: number;
+	/** From the icon to just outside the ring. */
+	labelOffset: number;
 	accentColor: string;
 	accentForeground: string;
 	revealed: boolean;
-	onClick: (option: TargetOption) => void;
 }
 
 const DonutSlice = React.memo(
@@ -604,10 +603,10 @@ const DonutSlice = React.memo(
 		angularDistance,
 		actualMenuRadius,
 		actualIconSize,
+		labelOffset,
 		accentColor,
 		accentForeground,
-		revealed,
-		onClick
+		revealed
 	}: DonutSliceProps) => {
 		const sliceAngle = 360 / Math.max(total, 1);
 		const angleDeg = index * sliceAngle - 90;
@@ -618,8 +617,12 @@ const DonutSlice = React.memo(
 		};
 
 		const labelPlacement = useMemo(
-			() => getLabelPlacement(angleDeg, actualIconSize),
-			[angleDeg, actualIconSize]
+			() => ({
+				...getLabelPlacement(angleDeg, 0),
+				x: labelOffset * Math.cos(angleRad),
+				y: labelOffset * Math.sin(angleRad)
+			}),
+			[angleDeg, angleRad, labelOffset]
 		);
 		const presence = getSlicePresence(angularDistance);
 		const Icon = iconForOption(option);
@@ -642,21 +645,7 @@ const DonutSlice = React.memo(
 						style={{
 							width: `${actualIconSize}px`,
 							height: `${actualIconSize}px`,
-							pointerEvents: revealed ? "auto" : "none",
-							...(isActive
-								? {
-										backgroundColor: accentColor,
-										borderColor: accentColor,
-										color: accentForeground,
-										boxShadow: `0 0 0 1px rgba(0,0,0,0.35), 0 0 0 4px ${accentColor}30, 0 0 22px ${accentColor}40, 0 12px 26px rgba(0,0,0,0.42)`
-									}
-								: null)
-						}}
-						onMouseDown={(e) => e.stopPropagation()}
-						onMouseUp={(e) => e.stopPropagation()}
-						onClick={(e) => {
-							e.stopPropagation();
-							onClick(option);
+							...(isActive ? { color: accentForeground } : null)
 						}}
 					>
 						<Icon size={Math.max(15, Math.round(actualIconSize * 0.3))} strokeWidth={1.9} />
@@ -748,7 +737,7 @@ export function ConverterDonut({
 	const fileProgressRef = useRef<Map<string, number>>(new Map());
 	const converterStateRef = useRef<ConverterState | null>(null);
 	const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
-	const lastWheelFlipRef = useRef(0);
+	const scrollMarkRef = useRef<ScrollMark | null>(null);
 	const autoDismissTimerRef = useRef<number | null>(null);
 	const checkingTimerRef = useRef<number | null>(null);
 	const wheelNoticeTimerRef = useRef<number | null>(null);
@@ -756,37 +745,6 @@ export function ConverterDonut({
 	const enabledRef = useRef(enabled);
 	enabledRef.current = enabled;
 
-	const flipKeySetting = useSettingString("helium-converter-flip-key", "trigger");
-	const triggerKeySetting = useSettingString("helium-converter-trigger-key", "ctrl");
-
-	useEffect(() => subscribeTauriSettingsSync(), []);
-
-	const flipKeyLabel = useMemo(() => {
-		const effective =
-			flipKeySetting === "trigger"
-				? triggerKeySetting === "right-drag"
-					? "tab"
-					: triggerKeySetting
-				: flipKeySetting;
-		switch (effective) {
-			case "tab":
-				return "Tab";
-			case "space":
-				return "Space";
-			case "ctrl":
-				return "Ctrl";
-			case "alt":
-				return "Alt";
-			case "shift":
-				return "Shift";
-			case "right-click":
-				return c.donut.flipRightClickShort;
-			case "off":
-				return null;
-			default:
-				return "Ctrl";
-		}
-	}, [c.donut.flipRightClickShort, flipKeySetting, triggerKeySetting]);
 	const browserDragEnabledRef = useRef(browserDragEnabled);
 	browserDragEnabledRef.current = browserDragEnabled;
 	const suppressedRef = useRef(suppressed);
@@ -913,43 +871,50 @@ export function ConverterDonut({
 		return wheelSession.side === 0 ? wheelSession.sides.primary : wheelSession.sides.secondary;
 	}, [wheelSession]);
 
-	const { actualMenuRadius, actualIconSize } = useMemo(
+	// Both lists share one ring size, so switching never moves or resizes the wheel.
+	const largestSide = wheelSession
+		? Math.max(wheelSession.sides.primary.length, wheelSession.sides.secondary.length)
+		: 0;
+	const { actualMenuRadius: baseRadius, actualIconSize } = useMemo(
 		() =>
 			computeRadialLayout({
-				numberOfApps: Math.max(currentSlices.length, 1),
+				numberOfApps: Math.max(largestSide, 1),
 				iconSizePx: 58,
 				minGap: 16,
 				menuRadius: 138,
 				activationThreshold: 56,
 				viewportSize
 			}),
-		[currentSlices.length, viewportSize]
+		[largestSide, viewportSize]
 	);
 
 	const hubDiameter = useMemo(
 		() =>
 			Math.max(
 				76,
-				Math.min(92, Math.round((actualMenuRadius - actualIconSize / 2 - 10) * 2))
+				Math.min(92, Math.round((baseRadius - actualIconSize / 2 - 10) * 2))
 			) & ~1,
-		[actualMenuRadius, actualIconSize]
+		[baseRadius, actualIconSize]
 	);
 
-	const deadZoneRadius = useMemo(
-		() => Math.max(46, Math.round(hubDiameter / 2) + 8),
-		[hubDiameter]
-	);
+	const {
+		inner: ringInner,
+		outer: ringOuter,
+		iconRadius: actualMenuRadius
+	} = computeRingGeometry(baseRadius, actualIconSize, hubDiameter);
+	// The ring starts selecting where it starts being drawn.
+	const deadZoneRadius = ringInner;
 
 	const centerPos = useMemo(() => {
 		if (!wheelSession) return { x: 0, y: 0 };
 		return clampWheelCenter(
 			{ x: wheelSession.openX, y: wheelSession.openY },
 			viewportSize,
-			actualMenuRadius + actualIconSize / 2 + 28
+			ringOuter + 28
 		);
-	}, [wheelSession, viewportSize, actualMenuRadius, actualIconSize]);
+	}, [wheelSession, viewportSize, ringOuter]);
 
-	// Entrance bloom animation whenever donut opens or flips faces.
+	// Entrance bloom animation when the donut opens. Switching lists keeps the ring in place.
 	useLayoutEffect(() => {
 		if (!wheelSession) {
 			setRevealed(false);
@@ -960,7 +925,7 @@ export function ConverterDonut({
 			setRevealed(true);
 		});
 		return () => cancelAnimationFrame(raf);
-	}, [wheelSession?.openX, wheelSession?.openY, wheelSession?.side, wheelSession?.flipKey]);
+	}, [wheelSession?.openX, wheelSession?.openY]);
 
 	const stateRef = useRef({
 		wheelSession,
@@ -1039,31 +1004,28 @@ export function ConverterDonut({
 		const nextSide: 0 | 1 = ws.side === 0 ? 1 : 0;
 		const nextSlices = nextSide === 0 ? ws.sides.primary : ws.sides.secondary;
 
-		setWheelSession((prev) =>
-			prev
-				? {
-						...prev,
-						side: nextSide,
-						flipKey: prev.flipKey + 1
-					}
-				: null
-		);
-
+		let nextIndex: number | null = null;
+		let overCenter = stateRef.current.isCenterActive;
 		const ptr = lastPointerRef.current;
 		if (ptr && nextSlices.length > 0) {
 			const { centerPos: center, deadZoneRadius: deadZone } = stateRef.current;
 			const dx = ptr.x - center.x;
 			const dy = ptr.y - center.y;
-			if (dx * dx + dy * dy < deadZone * deadZone) {
-				setIsCenterActive(true);
-				setActiveIndex(null);
-			} else {
-				setIsCenterActive(false);
-				setActiveIndex(sectorIndexForDelta(dx, dy, nextSlices.length));
-			}
-		} else {
-			setActiveIndex(null);
+			overCenter = dx * dx + dy * dy < deadZone * deadZone;
+			if (!overCenter) nextIndex = sectorIndexForDelta(dx, dy, nextSlices.length);
 		}
+
+		// Updated right away: a second switch, or a drop, can arrive before the next render.
+		stateRef.current = {
+			...stateRef.current,
+			wheelSession: { ...ws, side: nextSide },
+			currentSlices: nextSlices,
+			activeIndex: nextIndex,
+			isCenterActive: overCenter
+		};
+		setWheelSession((prev) => (prev ? { ...prev, side: nextSide } : null));
+		setActiveIndex(nextIndex);
+		setIsCenterActive(overCenter);
 	}, []);
 
 	const openMissingEnginePrompt = useCallback(
@@ -1875,7 +1837,6 @@ export function ConverterDonut({
 				fromCli: Boolean(fromCli),
 				sides,
 				side: 0,
-				flipKey: 0,
 				notice: null
 			});
 			setActiveIndex(null);
@@ -2000,11 +1961,6 @@ export function ConverterDonut({
 		);
 
 		const unFlip = listen("converter-flip", () => {
-			if (!stateRef.current.wheelSession) return;
-			if (stateRef.current.wheelSession.sides.secondary.length === 0) return;
-			const now = performance.now();
-			if (now - lastWheelFlipRef.current < WHEEL_FLIP_DEBOUNCE_MS) return;
-			lastWheelFlipRef.current = now;
 			flipSide();
 		});
 
@@ -2054,10 +2010,10 @@ export function ConverterDonut({
 			if (!stateRef.current.wheelSession) return;
 			if (stateRef.current.wheelSession.sides.secondary.length === 0) return;
 			e.preventDefault();
-			const now = performance.now();
-			if (now - lastWheelFlipRef.current < WHEEL_FLIP_DEBOUNCE_MS) return;
-			lastWheelFlipRef.current = now;
-			flipSide();
+			const mark: ScrollMark = { at: performance.now(), down: e.deltaY > 0 };
+			const flips = e.deltaY !== 0 && scrollFlips(scrollMarkRef.current, mark);
+			if (e.deltaY !== 0) scrollMarkRef.current = mark;
+			if (flips) flipSide();
 		};
 
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -2069,7 +2025,7 @@ export function ConverterDonut({
 			if (!stateRef.current.wheelSession) return;
 			if (e.key === "Tab") {
 				e.preventDefault();
-				flipSide();
+				if (!e.repeat) flipSide();
 				return;
 			}
 			if (e.key === "Enter" || e.key === " ") {
@@ -2148,18 +2104,7 @@ export function ConverterDonut({
 	const accentColor = themeSnap.accent;
 	const accentForeground = getReadableForeground(accentColor);
 
-	const backdropRadius = Math.ceil(actualMenuRadius + actualIconSize * 0.75 + 32);
-	const sectorOuterRadius = Math.max(
-		Math.round(actualMenuRadius + actualIconSize * 0.65),
-		Math.floor(
-			Math.min(
-				centerPos.x,
-				centerPos.y,
-				viewportSize.width - centerPos.x,
-				viewportSize.height - centerPos.y
-			)
-		)
-	);
+	const backdropRadius = Math.ceil(ringOuter + 32);
 
 	const scrimBg = useMemo(() => {
 		if (!wheelSession) return "transparent";
@@ -2171,18 +2116,6 @@ export function ConverterDonut({
 	const hasSecondSide = Boolean(wheelSession && wheelSession.sides.secondary.length > 0);
 	const totalSides = hasSecondSide ? 2 : 1;
 	const currentSideNum = wheelSession ? wheelSession.side + 1 : 1;
-
-	const sourceSummary = useMemo(() => {
-		if (!wheelSession) return "";
-		const fileCount = wheelSession.paths.length;
-		if (fileCount === 1) return extractBaseName(wheelSession.paths[0]);
-		if (fileCount > 1) return c.donut.fileCount(fileCount);
-		const virtualCount = wheelSession.virtualNames.length;
-		if (virtualCount === 1) return extractBaseName(wheelSession.virtualNames[0]);
-		if (virtualCount > 1) return c.donut.fileCount(virtualCount);
-		if (wheelSession.urls.length === 1) return extractBaseName(wheelSession.urls[0]);
-		return c.donut.urlCount(wheelSession.urls.length);
-	}, [wheelSession, c.donut]);
 
 	const hubCountLabel = useMemo(() => {
 		if (!wheelSession) return "";
@@ -2345,24 +2278,31 @@ export function ConverterDonut({
 						}}
 					>
 						{currentSlices.length > 0 && (
-							<RadialSectors
+							<RadialRing
 								count={currentSlices.length}
 								activeIndex={activeIndex}
-								radiusInner={Math.max(deadZoneRadius, hubDiameter / 2 + 6)}
-								radiusOuter={sectorOuterRadius}
-								falloffRadius={backdropRadius}
+								inner={ringInner}
+								outer={ringOuter}
 								hoverColor={accentColor}
+								gaps
 								visible={revealed}
-								dimmed={false}
+								firedIndex={null}
+								dwell={null}
+								onPick={(index) =>
+									commitWheelAction(
+										currentSlices[index],
+										wheelSession,
+										lastPointerRef.current ?? centerPos
+									)
+								}
 							/>
 						)}
 
 						{/* Center Hub */}
 						<motion.div
-							key={`hub-${wheelSession.flipKey}`}
 							className="zn-conv-hub"
-							initial={{ scale: 0.88, rotateY: wheelSession.flipKey > 0 ? 90 : 0 }}
-							animate={{ scale: isCenterActive ? 1.04 : 1, rotateY: 0 }}
+							initial={{ scale: 0.88 }}
+							animate={{ scale: isCenterActive ? 1.04 : 1 }}
 							transition={{ type: "spring", stiffness: 420, damping: 28 }}
 							style={{
 								width: `${hubDiameter}px`,
@@ -2396,7 +2336,7 @@ export function ConverterDonut({
 									cy={hubDiameter / 2}
 									r={(hubDiameter - 2) / 2}
 									fill="none"
-									stroke={isCenterActive ? accentColor : "var(--helium-border, rgba(255,255,255,0.22))"}
+									stroke={isCenterActive ? accentColor : "transparent"}
 									strokeWidth={1.6}
 								/>
 							</svg>
@@ -2450,73 +2390,29 @@ export function ConverterDonut({
 										angularDistance={angularDistance}
 										actualMenuRadius={actualMenuRadius}
 										actualIconSize={actualIconSize}
+										labelOffset={ringOuter - actualMenuRadius + 10}
 										accentColor={accentColor}
 										accentForeground={accentForeground}
 										revealed={revealed}
-										onClick={(opt) => {
-											commitWheelAction(
-												opt,
-												wheelSession,
-												lastPointerRef.current ?? centerPos
-											);
-										}}
 									/>
 								);
 							})
 						)}
 
-						{/* Bottom Context & Side Flip Pill */}
-						<div
-							className="zn-conv-context-pill"
-							style={{
-								["--zn-tf" as string]: `translate(-50%, 0) translate3d(0, ${Math.round(
-									actualMenuRadius + actualIconSize * 0.75 + 26
-								)}px, 0)`,
-								["--zn-op" as string]: revealed ? 1 : 0
-							}}
-							onMouseDown={(e) => e.stopPropagation()}
-							onMouseUp={(e) => e.stopPropagation()}
-						>
-							<div className="zn-conv-context-inner">
-								<span className="zn-conv-context-source">
-									{wheelSession.notice
-										? wheelSession.notice
-										: activeIndex !== null && currentSlices[activeIndex]
-											? currentSlices[activeIndex].label
-											: sourceSummary || c.donut.dropPrompt}
-								</span>
-
-								{hasSecondSide && (
-									<button
-										type="button"
-										className="zn-conv-flip-btn"
-										onClick={(e) => {
-											e.stopPropagation();
-											flipSide();
-										}}
-									>
-										<ArrowLeftRight size={11} />
-										<span>{c.donut.sideIndicator(currentSideNum, totalSides)}</span>
-										<span className="zn-conv-flip-kbd">
-											{flipKeyLabel ? `${c.donut.flipHint} · ${flipKeyLabel}` : c.donut.flipHint}
-										</span>
-									</button>
-								)}
-
-								<button
-									type="button"
-									className="zn-conv-close-mini"
-									onClick={(e) => {
-										e.stopPropagation();
-										dismissWheelOrInstall();
-									}}
-									title={c.donut.escToCancel}
-									aria-label={c.donut.dismiss}
-								>
-									<X size={12} />
-								</button>
+						{/* Short notice, only when a drop needs explaining */}
+						{wheelSession.notice && (
+							<div
+								className="zn-conv-context-pill"
+								style={{
+									["--zn-tf" as string]: `translate(-50%, 0) translate3d(0, ${ringOuter + 44}px, 0)`,
+									["--zn-op" as string]: revealed ? 1 : 0
+								}}
+							>
+								<div className="zn-conv-context-inner" role="status">
+									<span>{wheelSession.notice}</span>
+								</div>
 							</div>
-						</div>
+						)}
 					</div>
 				</div>
 			)}

@@ -32,6 +32,18 @@ export const en = {
 		dismissSaveError: "Dismiss save error",
 		searchPlaceholder: "Search settings... (Ctrl+K)",
 		searchNoResults: "No matching settings",
+		navDesktop: "Desktop",
+		navTools: "Tools",
+		features: "Features",
+		backTo: (page: string) => `Back to ${page}`,
+		featureSummaries: {
+			recording: "Screen recording and meeting notes",
+			prayer: "Prayer times, alerts and location",
+			media: "Now playing controls and layout",
+			notifications: "Windows notifications in the notch",
+			clipboard: "Copy history and its limits",
+			vortex: "Download videos and audio from links"
+		},
 		tabs: {
 			general: "General",
 			appearance: "Appearance",
@@ -60,7 +72,6 @@ export const en = {
 		}
 	},
 	general: {
-		languageGroup: "Language",
 		languageLabel: "App Language",
 		languageDesc: "Change language across the entire app",
 		langEnglish: "English",
@@ -568,8 +579,7 @@ export const en = {
 	about: {
 		title: "Helium",
 		version: (v: string) => `Version ${v}`,
-		madeWith: "Made with",
-		by: "by",
+		email: "Email",
 		updatesGroup: "Software Updates",
 		autoUpdate: "Auto Update",
 		autoUpdateDesc: "Update automatically on startup",
@@ -696,8 +706,8 @@ export const en = {
 		tileSpacing: "Tile Spacing",
 		centerDeadZone: "Center Dead-Zone",
 		scrimBackdropDarkness: "Scrim Backdrop Darkness",
-		radialSectorWedges: "Radial Sector Wedges",
-		radialSectorWedgesDesc: "Render illuminated sector beams and seam dividers behind slices",
+		radialSectorWedges: "Gaps Between Slices",
+		radialSectorWedgesDesc: "Separate the slices of the wheel; turn off for one solid ring",
 		showShortcutLabels: "Show Shortcut Labels",
 		showShortcutLabelsDesc: "Display ray-aligned outer pill labels around the wheel",
 		alwaysShowAllLabels: "Always Show All Labels",
@@ -801,6 +811,10 @@ export const en = {
 			"C:\\": "C: Drive"
 		},
 		systemActions: {
+			sound_settings: "Sound Settings",
+			wifi_settings: "Wi-Fi Settings",
+			bluetooth_settings: "Bluetooth Settings",
+			action_center: "Notification Center",
 			screenshot: "Screenshot (Snip)",
 			volume_mixer: "Volume Mixer",
 			lock_pc: "Lock Computer",
@@ -826,16 +840,16 @@ export const en = {
 			"#F87171": "Coral"
 		},
 		radialSounds: {
-			"sub-tick": "Sub Tick",
-			thump: "Thump",
-			pebble: "Pebble",
-			wooden: "Wood Tap",
-			blip: "Soft Blip",
-			chime: "Bell Chime",
-			glass: "Crystal",
-			notch: "Detent",
-			feather: "Feather",
-			bubble: "Water Drop"
+			"sub-tick": "Deep click",
+			thump: "Soft thud",
+			knock: "Knock",
+			pluck: "String pluck",
+			pulse: "Heartbeat",
+			drop: "Water drop",
+			"felt-tap": "Muffled tap",
+			rubber: "Rubber bounce",
+			reese: "Low hum",
+			haptic: "Light tick"
 		},
 		demoItems: {
 			browser: "Browser",
@@ -851,6 +865,23 @@ export const en = {
 		back: "Back"
 	},
 	notchUi: {
+		quick: {
+			fixed: "Fixed",
+			smart: "Smart",
+			work: "Work",
+			peek: "Peek",
+			dock: "Dock",
+			notch: "Notch",
+			focus: "Focus",
+			saver: "Saver",
+			awake: "Awake",
+			clipboard: "Clipboard",
+			alerts: "Alerts",
+			settings: "Settings",
+			restart: "Restart",
+			volume: "Volume",
+			brightness: "Brightness"
+		},
 		updateAvailable: "Update Available",
 		lowBattery: "Low Battery",
 		charging: "Charging",
@@ -993,7 +1024,9 @@ export const en = {
 	quickPanels: {
 		backToControls: "Back to controls",
 		backToDevices: "Back to devices",
+		usedBefore: "Used before",
 		wifi: {
+			available: "Available networks",
 			title: "Wi-Fi",
 			scanAria: "Scan for networks",
 			connecting: "Connecting…",
@@ -1031,6 +1064,7 @@ export const en = {
 			} as Record<string, string>
 		},
 		bluetooth: {
+			available: "Available devices",
 			title: "Bluetooth",
 			addDevice: "Add a device",
 			off: "Bluetooth is off",
@@ -1080,6 +1114,8 @@ export const en = {
 			showInNotchOn: "Displayed in Notch (Windows toasts muted)",
 			showInNotchOff: "Displayed via Windows notifications",
 			toggleDeliveryTitle: "Toggle Notch vs Windows notifications",
+			muteApp: "Mute this app",
+			unmuteApp: "Unmute this app",
 			silentMode: "Silent Mode",
 			soundMuted: "Sound muted",
 			soundEnabled: "Sound enabled",
@@ -1909,8 +1945,6 @@ export const en = {
 		},
 		donut: {
 			sideIndicator: (current: number, total: number) => `${current} / ${total}`,
-			flipHint: "Wheel",
-			flipRightClickShort: "Right-Click",
 			flipAction: "Flip side",
 			dropPrompt: "Drop onto a format",
 			fileCount: (n: number) => (n === 1 ? "1 file" : `${n} files`),
@@ -1967,7 +2001,6 @@ export const en = {
 			openFolder: "Open folder",
 			clickToReveal: "Click to reveal in Explorer",
 			dismiss: "Dismiss",
-			escToCancel: "Esc to cancel",
 			noTargets: "No compatible targets",
 			dropToExtractHint: "Drop onto a slice to extract"
 		},

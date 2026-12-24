@@ -35,6 +35,16 @@ Edit `settings.json` with any text editor while Helium is running. Changes are a
 | `helium-dock-adaptive`              | `"true"` / `"false"`             | `"false"`     | Fixed dock only. Stretch the dock to full width like a traditional taskbar while a window is maximized, and contract back when it's restored.                                    |
 | `helium-dock-floating`              | `"true"` / `"false"`             | `"false"`     | Detach the dock from the bottom screen edge as a rounded floating pill.                                                                                                          |
 | `helium-dock-bottom-offset`         | `"0"`–`"48"`                     | `"12"`        | Bottom elevation in px when `helium-dock-floating` is enabled.                                                                                                                    |
+| `helium-dock-style` | `"glass"`, `"simple"` | `"glass"` | Bar surface: tinted glass with light edges, or one flat colour. |
+| `helium-dock-shadow` | `"true"` / `"false"` | `"true"` | Shadow under the bar, so it looks raised above the screen. |
+| `helium-dock-transparency` | `"0"`–`"1"` | `"0.5"` | How see-through the bar is. |
+| `helium-dock-tray-apps` | `"true"` / `"false"` | `"true"` | Arrow after the icons that opens the background apps. |
+| `helium-dock-tray-lang` | `"true"` / `"false"` | `"true"` | Keyboard language; a click switches to the next one. |
+| `helium-dock-tray-net` | `"true"` / `"false"` | `"true"` | Wi-Fi status; opens the network list in the notch, so it needs the notch enabled. |
+| `helium-dock-tray-sound` | `"true"` / `"false"` | `"true"` | Volume button with a slider and the list of output devices. |
+| `helium-dock-tray-battery` | `"true"` / `"false"` | `"true"` | Battery level, on devices that have one. |
+| `helium-dock-tray-clock` | `"true"` / `"false"` | `"true"` | Clock at the end of the bar. |
+| `helium-dock-tray-date` | `"true"` / `"false"` | `"true"` | Date under the clock. |
 | `helium-dock-win-number-enabled`    | `"true"` / `"false"`             | `"true"`      | When the taskbar is replaced, Win+1 through Win+9 activate the matching pinned dock app (focus/minimize if running, launch otherwise) instead of the native taskbar slots.       |
 | `helium-dock-extras-position`       | `"off"` / `"left"` / `"right"`   | `"off"`       | Show a dock extras section with drives, folders and the Recycle Bin beside the app icons, on the left or right side of the dock.                                                 |
 | `helium-dock-extras-drives`         | `"true"` / `"false"`             | `"true"`      | Show fixed, removable (with media) and connected mapped network drives in the dock extras. Empty card readers and unloaded discs are hidden.                                     |
@@ -53,6 +63,9 @@ Edit `settings.json` with any text editor while Helium is running. Changes are a
 | `helium-notch-work-delay` | milliseconds `"0"`–`"5000"` / `"never"` | `"0"`    | In work mode, how long to hold the cursor at the top edge with `Ctrl` pressed before revealing, or `"0"` for instant reveal, or `"never"` to never reveal while a window is full/maximized. |
 | `helium-notch-position`   | `"left"` / `"center"` / `"right"` | `"center"` | Horizontal placement of the notch along the top edge of the screen. |
 | `helium-notch-floating`   | `"true"` / `"false"`             | `"true"`  | Float the notch a few pixels below the top screen edge as a fully rounded island (no edge flares). `"false"` attaches it to the edge. |
+| `helium-notch-color-mode` | `"theme"`, `"custom"` | `"theme"` | Whether the notch follows the theme or uses its own colour. |
+| `helium-notch-color` | hex colour | `"#1E4F8F"` | The notch colour in `custom` mode. Shifted slightly when its text would be hard to read. |
+| `helium-notch-transparency` | `"0"`–`"1"` | `"0.2"` | How see-through the resting notch is. Open panels stay at least 82% solid. |
 
 ### Weather
 
@@ -153,7 +166,7 @@ Edit `settings.json` with any text editor while Helium is running. Changes are a
 | `helium-mouse-placement`              | `"cursor"` / `"center"`                         | `"cursor"`    | Where the wheel spawns: at cursor coordinates or fixed at monitor center.                                                                                   |
 | `helium-mouse-monitor`                | `"cursor"` / `"primary"`                        | `"cursor"`    | Which display to show the menu on: monitor where cursor resides or primary display.                                                                         |
 | `helium-mouse-selection-mode`         | `"area"` / `"cursor"`                           | `"area"`      | Aiming mechanics: **area** = 360° directional sectors; **cursor** = pointer must hover inside the tile plate.                                               |
-| `helium-mouse-area-wedges`            | `"true"` / `"false"`                            | `"true"`      | Render radial sector beams and seam dividers behind slices.                                                                                                 |
+| `helium-mouse-area-wedges`            | `"true"` / `"false"`                            | `"true"`      | Leave gaps between the wheel slices; off draws one ring.                                                                                                    |
 | `helium-mouse-menu-radius`            | integer string (`"80"`–`"210"`)                 | `"126"`       | Radial distance in CSS px from center hub to tile plates.                                                                                                   |
 | `helium-mouse-icon-size`              | integer string (`"40"`–`"76"`)                  | `"56"`        | Tile plate size in CSS px.                                                                                                                                  |
 | `helium-mouse-app-spacing`            | integer string (`"4"`–`"28"`)                   | `"12"`        | Minimum spacing in CSS px between adjacent tiles.                                                                                                           |

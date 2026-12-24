@@ -1,12 +1,12 @@
-import type { MouseEvent } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sun, Volume2 } from "lucide-react";
 import { useI18n } from "../../i18n";
-import { VolumeLowIcon } from "../../icons";
 import type { BatteryDetails } from "../../batteryTooltip";
 import type { NotchPanelMode, WifiStatus } from "../types";
-import { TrayIcon, WifiIcon } from "./NotchAtoms";
+import { WifiIcon } from "./NotchAtoms";
+import "../../components/QuickPanel.css";
 
 export interface NotchCommandCenterPanelProps {
 	dir: "ltr" | "rtl";
@@ -16,23 +16,23 @@ export interface NotchCommandCenterPanelProps {
 	toggleWifi: () => void | Promise<void>;
 	handleWifiRightClick: (e: MouseEvent) => void;
 	dockMode: string;
-	toggleDockModeSetting: (e: MouseEvent) => void | Promise<void>;
+	onDockMode: (mode: string) => void;
 	bluetoothEnabled: boolean;
 	bluetoothBusy: boolean;
 	btConnectedNames: string[];
 	toggleBluetooth: () => void | Promise<void>;
 	handleBluetoothRightClick: (e: MouseEvent) => void;
 	notchMode: string;
-	toggleNotchModeSetting: (e: MouseEvent) => void;
+	onNotchMode: (mode: string) => void;
 	notificationsSilent: boolean;
 	toggleNotificationsSilentSetting: () => void;
+	hasNotifications: boolean;
 	batteryDetails: BatteryDetails | null;
 	batterySaverEnabled: boolean;
 	openBatterySaverSettings: () => void;
 	keepAwakeEnabled: boolean;
 	toggleKeepAwake: () => void;
-	dockEnabled: boolean;
-	openSystemTray: (e: MouseEvent) => void;
+	clipboardEnabled: boolean;
 	openSettingsWindow: () => void;
 	setNotchPanelMode: (mode: NotchPanelMode) => void;
 	displayVolume: number;
@@ -49,23 +49,23 @@ export function NotchCommandCenterPanel({
 	toggleWifi,
 	handleWifiRightClick,
 	dockMode,
-	toggleDockModeSetting,
+	onDockMode,
 	bluetoothEnabled,
 	bluetoothBusy,
 	btConnectedNames,
 	toggleBluetooth,
 	handleBluetoothRightClick,
 	notchMode,
-	toggleNotchModeSetting,
+	onNotchMode,
 	notificationsSilent,
 	toggleNotificationsSilentSetting,
+	hasNotifications,
 	batteryDetails,
 	batterySaverEnabled,
 	openBatterySaverSettings,
 	keepAwakeEnabled,
 	toggleKeepAwake,
-	dockEnabled,
-	openSystemTray,
+	clipboardEnabled,
 	openSettingsWindow,
 	setNotchPanelMode,
 	displayVolume,
@@ -75,10 +75,78 @@ export function NotchCommandCenterPanel({
 }: NotchCommandCenterPanelProps) {
 	const { t } = useI18n();
 	const nu = t.notchUi;
+	const q = nu.quick;
+
+	const mode = (
+		icon: ReactNode,
+		name: string,
+		current: string,
+		choose: (mode: string) => void
+	) => (
+		<div className="q-mode">
+			{icon}
+			<span>{name}</span>
+			<div className="q-seg" role="group" aria-label={name}>
+				{(["fixed", "smart", "work", "peek"] as const).map((value) => (
+					<button
+						key={value}
+						type="button"
+						aria-pressed={current === value}
+						onClick={() => current !== value && choose(value)}
+					>
+						{q[value]}
+					</button>
+				))}
+			</div>
+		</div>
+	);
+
+	const level = (
+		icon: ReactNode,
+		name: string,
+		percent: number,
+		change: (percent: number) => void
+	) => (
+		<div className="q-level">
+			{icon}
+			<span>{name}</span>
+			<input
+				type="range"
+				min={0}
+				max={100}
+				value={percent}
+				aria-label={name}
+				style={{ "--p": `${percent}%` } as CSSProperties}
+				onChange={(e) => change(Number(e.target.value))}
+			/>
+			<output>{percent}%</output>
+		</div>
+	);
+
+	const action = (
+		icon: ReactNode,
+		name: string,
+		title: string,
+		onClick: () => void,
+		more?: { on?: boolean; isNew?: boolean; onContextMenu?: (e: MouseEvent) => void }
+	) => (
+		<button
+			type="button"
+			className="q-act"
+			title={title}
+			aria-pressed={more?.on}
+			data-new={more?.isNew || undefined}
+			onClick={onClick}
+			onContextMenu={more?.onContextMenu}
+		>
+			{icon}
+			<span>{name}</span>
+		</button>
+	);
 
 	return (
 		<motion.div
-			className="command-center-content-minimal"
+			className="command-center-content-minimal quick"
 			dir={dir}
 			onClick={(e) => e.stopPropagation()}
 			initial={{ opacity: 0 }}
@@ -86,274 +154,134 @@ export function NotchCommandCenterPanel({
 			exit={{ opacity: 0, filter: "blur(4px)", transition: { duration: 0.1 } }}
 			transition={{ type: "spring", stiffness: 400, damping: 30 }}
 		>
-			{/* Pills Grid */}
-			<div className="cc-pills-grid">
-				{/* Wi-Fi Pill */}
-				<div
-					className={`cc-pill-tile ${wifiEnabled ? "active" : ""}`}
-					onClick={(e) => {
-						e.stopPropagation();
-						toggleWifi();
-					}}
-					onContextMenu={handleWifiRightClick}
-					title={nu.wifiTitle}
-				>
-					<div className="cc-pill-icon-wrapper">
-						<WifiIcon enabled={wifiEnabled} connected={wifiConnected} />
-					</div>
-					<div className="cc-pill-info">
-						<span className="cc-pill-title">{nu.wifi}</span>
-						<span className="cc-pill-status">
-							{wifiStatus === null
-								? "…"
-								: !wifiEnabled
-									? t.common.off
-									: wifiConnected
-										? (wifiStatus?.ssid ?? t.common.connected)
-										: t.common.notConnected}
-						</span>
-					</div>
+			<div className="q-net">
+				<div className={`q-tile${wifiEnabled ? " on" : ""}`} onContextMenu={handleWifiRightClick}>
 					<button
-						className="cc-pill-more"
+						type="button"
+						className="q-main"
+						aria-pressed={wifiEnabled}
+						onClick={() => void toggleWifi()}
+					>
+						<span className="q-ico">
+							<WifiIcon enabled={wifiEnabled} connected={wifiConnected} />
+						</span>
+						<span className="q-txt">
+							<b>{nu.wifi}</b>
+							<span dir="auto">
+								{wifiStatus === null
+									? "…"
+									: !wifiEnabled
+										? t.common.off
+										: wifiConnected
+											? (wifiStatus.ssid ?? t.common.connected)
+											: t.common.notConnected}
+							</span>
+						</span>
+					</button>
+					<button
+						type="button"
+						className="q-more"
 						aria-label={nu.wifiNetworks}
 						title={nu.wifiNetworks}
-						onClick={(e) => {
-							e.stopPropagation();
-							setNotchPanelMode("wifi");
-						}}
+						onClick={() => setNotchPanelMode("wifi")}
 					>
-						<ChevronRight />
+						<ChevronRight className="q-flip" aria-hidden="true" />
 					</button>
 				</div>
-
-				{/* Dock Mode Pill */}
 				<div
-					className={`cc-pill-tile ${dockMode === "fixed" ? "active" : ""}`}
-					onClick={toggleDockModeSetting}
-					title={nu.dockModeTitle}
-				>
-					<div className="cc-pill-icon-wrapper">
-						<DockIcon />
-					</div>
-					<div className="cc-pill-info">
-						<span className="cc-pill-title">{nu.dockMode}</span>
-						<span className="cc-pill-status">
-							{dockMode === "fixed"
-								? t.dock.modeFixed
-								: dockMode === "smart"
-									? t.dock.modeSmart
-									: dockMode === "work"
-										? t.dock.modeWork
-										: t.dock.modePeek}
-						</span>
-					</div>
-				</div>
-
-				{/* Bluetooth Pill */}
-				<div
-					className={`cc-pill-tile ${bluetoothEnabled ? "active" : ""} ${bluetoothBusy ? "busy" : ""}`}
+					className={`q-tile${bluetoothEnabled ? " on" : ""}`}
 					aria-busy={bluetoothBusy}
-					onClick={(e) => {
-						e.stopPropagation();
-						if (!bluetoothBusy) void toggleBluetooth();
-					}}
 					onContextMenu={handleBluetoothRightClick}
-					title={nu.bluetoothTitle}
 				>
-					<div className="cc-pill-icon-wrapper">
-						<BluetoothIcon />
-					</div>
-					<div className="cc-pill-info">
-						<span className="cc-pill-title">{nu.bluetooth}</span>
-						<span className="cc-pill-status">
-							{!bluetoothEnabled
-								? t.common.off
-								: btConnectedNames.length === 1
-									? btConnectedNames[0]
-									: btConnectedNames.length > 1
-										? nu.bluetoothConnectedCount(btConnectedNames.length)
-										: t.common.on}
-						</span>
-					</div>
 					<button
-						className="cc-pill-more"
+						type="button"
+						className="q-main"
+						aria-pressed={bluetoothEnabled}
+						onClick={() => {
+							if (!bluetoothBusy) void toggleBluetooth();
+						}}
+					>
+						<span className="q-ico">
+							<BluetoothIcon />
+						</span>
+						<span className="q-txt">
+							<b>{nu.bluetooth}</b>
+							<span dir="auto">
+								{!bluetoothEnabled
+									? t.common.off
+									: btConnectedNames.length === 1
+										? btConnectedNames[0]
+										: btConnectedNames.length > 1
+											? nu.bluetoothConnectedCount(btConnectedNames.length)
+											: t.common.notConnected}
+							</span>
+						</span>
+					</button>
+					<button
+						type="button"
+						className="q-more"
 						aria-label={nu.bluetoothDevices}
 						title={nu.bluetoothDevices}
-						onClick={(e) => {
-							e.stopPropagation();
-							setNotchPanelMode("bluetooth");
-						}}
+						onClick={() => setNotchPanelMode("bluetooth")}
 					>
-						<ChevronRight />
+						<ChevronRight className="q-flip" aria-hidden="true" />
 					</button>
-				</div>
-
-				{/* Notch Mode Pill */}
-				<div
-					className={`cc-pill-tile ${notchMode === "fixed" ? "active" : ""}`}
-					onClick={toggleNotchModeSetting}
-					title={nu.notchModeTitle}
-				>
-					<div className="cc-pill-icon-wrapper">
-						<NotchIcon />
-					</div>
-					<div className="cc-pill-info">
-						<span className="cc-pill-title">{nu.notchMode}</span>
-						<span className="cc-pill-status">
-							{notchMode === "fixed"
-								? t.notch.modeFixed
-								: notchMode === "smart"
-									? t.notch.modeSmart
-									: notchMode === "work"
-										? t.notch.modeWork
-										: t.notch.modePeek}
-						</span>
-					</div>
 				</div>
 			</div>
 
-			{/* Circular Actions Row */}
-			<div className="cc-circular-actions-row">
-				<button
-					className={`cc-circular-btn ${notificationsSilent ? "active" : ""}`}
-					onClick={(e) => {
-						e.stopPropagation();
-						toggleNotificationsSilentSetting();
-					}}
-					title={nu.focusDnd(notificationsSilent)}
-				>
-					<MoonIcon />
-				</button>
-				{batteryDetails?.present ? (
-					<button
-						className={`cc-circular-btn ${batterySaverEnabled ? "active" : ""}`}
-						onClick={(e) => {
-							e.stopPropagation();
-							openBatterySaverSettings();
-						}}
-						title={nu.energySaver(batterySaverEnabled)}
-					>
-						<BatterySaverIcon />
-					</button>
-				) : (
-					<button
-						className={`cc-circular-btn ${keepAwakeEnabled ? "active" : ""}`}
-						onClick={(e) => {
-							e.stopPropagation();
-							toggleKeepAwake();
-						}}
-						title={nu.keepAwake(keepAwakeEnabled)}
-					>
-						<KeepAwakeIcon />
-					</button>
-				)}
-				{dockEnabled ? (
-					<button
-						className="cc-circular-btn"
-						onClick={(e) => {
-							e.stopPropagation();
-							openSystemTray(e);
-						}}
-						title={nu.systemTray}
-					>
-						<TrayIcon />
-					</button>
-				) : (
-					<button
-						className="cc-circular-btn"
-						onClick={(e) => {
-							e.stopPropagation();
-							setNotchPanelMode("clipboard");
-						}}
-						title={nu.smartClipboard}
-					>
-						<SmartClipboardIcon />
-					</button>
-				)}
-				<button
-					className="cc-circular-btn"
-					onClick={(e) => {
-						e.stopPropagation();
-						setNotchPanelMode("notifications");
-					}}
-					onContextMenu={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						invoke("open_notification_center");
-					}}
-					title={nu.notificationsBtnTitle}
-				>
-					<BellIcon />
-				</button>
-				<button
-					className="cc-circular-btn"
-					onClick={(e) => {
-						e.stopPropagation();
-						openSettingsWindow();
-					}}
-					title={nu.heliumSettings}
-				>
-					<SettingsIcon />
-				</button>
-				<button
-					className="cc-circular-btn"
-					onClick={(e) => {
-						e.stopPropagation();
-						invoke("restart_helium");
-					}}
-					title={nu.restartHelium}
-				>
-					<ReloadIcon />
-				</button>
+			<div className="q-modes">
+				{mode(<DockIcon />, q.dock, dockMode, onDockMode)}
+				{mode(<NotchIcon />, q.notch, notchMode, onNotchMode)}
 			</div>
 
-			{/* Classic Sliders Area */}
-			<div className="cc-classic-sliders-area">
-				{/* Volume Slider */}
-				<div className="cc-classic-slider-row">
-					<div className="cc-classic-slider-label">
-						<VolumeLowIcon style={{ opacity: 0.5 }} />
-						<span>{nu.volume}</span>
-					</div>
-					<div className="cc-classic-slider-track">
-						<input
-							type="range"
-							min="0"
-							max="1"
-							step="0.01"
-							value={displayVolume}
-							onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-							onPointerDown={(e) => e.stopPropagation()}
-							onClick={(e) => e.stopPropagation()}
-							className="cc-classic-input"
-						/>
-						<div className="cc-classic-fill" style={{ width: `${displayVolume * 100}%` }} />
-					</div>
-					<span className="cc-classic-percentage">{Math.round(displayVolume * 100)}%</span>
-				</div>
+			<div className="q-levels">
+				{level(<Volume2 aria-hidden="true" />, q.volume, Math.round(displayVolume * 100), (v) =>
+					handleVolumeChange(v / 100)
+				)}
+				{level(<Sun aria-hidden="true" />, q.brightness, currentBrightness, handleBrightnessChange)}
+			</div>
 
-				{/* Brightness Slider */}
-				<div className="cc-classic-slider-row">
-					<div className="cc-classic-slider-label">
-						<BrightnessLowIcon />
-						<span>{nu.brightness}</span>
-					</div>
-					<div className="cc-classic-slider-track">
-						<input
-							type="range"
-							min="0"
-							max="100"
-							step="1"
-							value={currentBrightness}
-							onChange={(e) => handleBrightnessChange(parseInt(e.target.value))}
-							onPointerDown={(e) => e.stopPropagation()}
-							onClick={(e) => e.stopPropagation()}
-							className="cc-classic-input"
-						/>
-						<div className="cc-classic-fill" style={{ width: `${currentBrightness}%` }} />
-					</div>
-					<span className="cc-classic-percentage">{currentBrightness}%</span>
-				</div>
+			<div className="q-acts">
+				{action(
+					<MoonIcon />,
+					q.focus,
+					nu.focusDnd(notificationsSilent),
+					toggleNotificationsSilentSetting,
+					{ on: notificationsSilent }
+				)}
+				{batteryDetails?.present
+					? action(
+							<BatterySaverIcon />,
+							q.saver,
+							nu.energySaver(batterySaverEnabled),
+							openBatterySaverSettings,
+							{ on: batterySaverEnabled }
+						)
+					: action(<KeepAwakeIcon />, q.awake, nu.keepAwake(keepAwakeEnabled), toggleKeepAwake, {
+							on: keepAwakeEnabled
+						})}
+				{clipboardEnabled &&
+					action(<SmartClipboardIcon />, q.clipboard, nu.smartClipboard, () =>
+						setNotchPanelMode("clipboard")
+					)}
+				{action(
+					<BellIcon />,
+					q.alerts,
+					nu.notificationsBtnTitle,
+					() => setNotchPanelMode("notifications"),
+					{
+						isNew: hasNotifications,
+						onContextMenu: (e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							invoke("open_notification_center").catch(() => {});
+						}
+					}
+				)}
+				{action(<SettingsIcon />, q.settings, nu.heliumSettings, openSettingsWindow)}
+				{action(<ReloadIcon />, q.restart, nu.restartHelium, () => {
+					invoke("restart_helium").catch(() => {});
+				})}
 			</div>
 		</motion.div>
 	);
@@ -391,24 +319,6 @@ function SettingsIcon() {
 		>
 			<circle cx="12" cy="12" r="3" />
 			<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-		</svg>
-	);
-}
-
-function BrightnessLowIcon() {
-	return (
-		<svg
-			width="12"
-			height="12"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			style={{ opacity: 0.5 }}
-		>
-			<circle cx="12" cy="12" r="5" fill="currentColor" />
 		</svg>
 	);
 }

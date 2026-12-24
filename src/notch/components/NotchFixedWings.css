@@ -9,9 +9,7 @@
 	justify-content: space-between;
 	padding: 0 18px;
 	background: var(--helium-bg-expanded, var(--helium-bg, rgba(0, 0, 0, 0.92)));
-	border-bottom: 1px solid var(--helium-border, rgba(255, 255, 255, 0.08));
-	backdrop-filter: blur(20px);
-	-webkit-backdrop-filter: blur(20px);
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 	color: var(--helium-text, #ffffff);
 	font-size: 11.5px;
 	font-weight: 500;
@@ -163,8 +161,7 @@
 	display: none;
 }
 
-.helium-notch.is-right-cc .command-center-content-minimal,
-.helium-notch.is-right-cc .qp {
+.helium-notch.is-right-cc .command-center-content-minimal {
 	top: 0;
 	height: 100%;
 }

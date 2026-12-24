@@ -139,7 +139,8 @@ pub static CONVERTER_DRAG_SESSION_ID: AtomicU64 = AtomicU64::new(0);
 pub static CONVERTER_FLIP_RIGHT_SWALLOWED: AtomicBool = AtomicBool::new(false);
 pub(super) static CONVERTER_FLIP_WAIT_RELEASE: AtomicBool = AtomicBool::new(false);
 pub(super) static CONVERTER_FLIP_HELD: AtomicBool = AtomicBool::new(false);
-pub(super) static CONVERTER_LAST_FLIP_MS: AtomicI64 = AtomicI64::new(0);
+pub(super) static CONVERTER_LAST_SCROLL_MS: AtomicI64 = AtomicI64::new(-1);
+pub(super) static CONVERTER_LAST_SCROLL_DOWN: AtomicBool = AtomicBool::new(false);
 pub(super) static CONVERTER_FLIP_EPOCH: OnceLock<Instant> = OnceLock::new();
 pub(super) static CONVERTER_CLOSE_DISPATCHED_SESSION: AtomicU64 = AtomicU64::new(0);
 pub(super) static CONVERTER_SESSION_LOCK: Mutex<()> = Mutex::new(());
@@ -252,26 +253,41 @@ pub fn reset_converter_flip_key_state() {
     CONVERTER_FLIP_WAIT_RELEASE.store(is_down, Ordering::Release);
     CONVERTER_FLIP_HELD.store(is_down, Ordering::Release);
     CONVERTER_FLIP_RIGHT_SWALLOWED.store(false, Ordering::Release);
+    CONVERTER_LAST_SCROLL_MS.store(-1, Ordering::Release);
 }
 
-pub fn emit_converter_flip_throttled(app: &AppHandle) -> bool {
-    let epoch = CONVERTER_FLIP_EPOCH.get_or_init(Instant::now);
-    let now_ms = epoch.elapsed().as_millis() as i64;
-    let prev_ms = CONVERTER_LAST_FLIP_MS.load(Ordering::Relaxed);
-    if now_ms - prev_ms < 140 {
-        return false;
-    }
-    if CONVERTER_LAST_FLIP_MS
-        .compare_exchange(prev_ms, now_ms, Ordering::AcqRel, Ordering::Relaxed)
-        .is_err()
-    {
-        return false;
-    }
+fn emit_converter_flip(app: &AppHandle) {
     let app_clone = app.clone();
     std::thread::spawn(move || {
         let _ = app_clone.emit("converter-flip", ());
     });
-    true
+}
+
+/// Scroll events closer together than this belong to one spin of the wheel.
+const SCROLL_BURST_MS: i64 = 60;
+
+/// Whether a scroll event should switch lists: one spin switches once however
+/// many events it sends, and turning back switches at once. `prev` is the time
+/// and direction of the event before it. Mirrors `src/radial/scrollFlip.ts`.
+pub fn scroll_flips(prev: Option<(i64, bool)>, now_ms: i64, down: bool) -> bool {
+    prev.is_none_or(|(at, was_down)| was_down != down || now_ms - at >= SCROLL_BURST_MS)
+}
+
+pub fn handle_converter_flip_scroll(delta: i16, app: &AppHandle) {
+    let epoch = CONVERTER_FLIP_EPOCH.get_or_init(Instant::now);
+    let now_ms = epoch.elapsed().as_millis() as i64;
+    let down = delta < 0;
+    // Only the mouse hook thread writes these, one event at a time.
+    let prev_ms = CONVERTER_LAST_SCROLL_MS.swap(now_ms, Ordering::AcqRel);
+    let was_down = CONVERTER_LAST_SCROLL_DOWN.swap(down, Ordering::AcqRel);
+    let prev = (prev_ms >= 0).then_some((prev_ms, was_down));
+    if scroll_flips(prev, now_ms, down) {
+        emit_converter_flip(app);
+    }
+}
+
+pub fn handle_converter_flip_click(app: &AppHandle) {
+    emit_converter_flip(app);
 }
 
 pub fn handle_converter_flip_key(vk: u16, is_down: bool, is_up: bool, app: &AppHandle) -> bool {
@@ -293,7 +309,7 @@ pub fn handle_converter_flip_key(vk: u16, is_down: bool, is_up: bool, app: &AppH
     CONVERTER_FLIP_HELD.store(held, Ordering::Release);
 
     if should_flip {
-        emit_converter_flip_throttled(app);
+        emit_converter_flip(app);
     }
 
     // Consume Tab / Space so they don't reach background apps; never swallow modifiers.

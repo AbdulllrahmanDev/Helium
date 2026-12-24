@@ -1,10 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
-import { Download, RefreshCw, FileDown, Upload, Activity, Copy, RotateCcw, History } from "lucide-react";
+import { Download, RefreshCw, FileDown, Upload, Activity, Copy, RotateCcw, History, Mail } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { GithubIcon } from "../icons";
 import { SettingRow } from "./SettingRow";
+import { AboutLink, PersonalLogo } from "./AboutLink";
+import { HeliumLogo } from "./HeliumLogo";
 import { useI18n } from "../i18n";
+
+const CONTACT_EMAIL = "hello@abdulllrahman.dev";
 
 interface SystemDiagnostics {
 	version: string;
@@ -160,35 +163,10 @@ export function AboutTab({
 
 	return (
 		<div className="about-tab-container">
-			<div className="about-header">
-				<svg
-					className="about-logo"
-					viewBox="34 32 190 190"
-					fill="none"
-					xmlns="http://www.w3.org/2000/svg"
-					role="img"
-					aria-label="Helium Logo"
-				>
-					<g className="about-logo-base" fill="currentColor">
-						<path d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z" />
-						<path d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z" />
-						<circle cx="76.4" cy="179.6" r="16" />
-					</g>
-					<circle className="about-logo-orb" cx="190" cy="66" r="24" fill="currentColor" />
-				</svg>
-				<h1 className="about-title">{ab.title}</h1>
-				<p className="about-version">{ab.version(appVersion)}</p>
-				<p className="about-credit">
-					{ab.madeWith} <span className="about-heart">❤️</span> {ab.by}{" "}
-					<button
-						className="about-author"
-						onClick={() => openUrl("https://github.com/AbdulllrahmanDev")}
-						title="AbdulllrahmanDev on GitHub"
-					>
-						<GithubIcon size={12} />
-						<span>AbdulllrahmanDev</span>
-					</button>
-				</p>
+			<div className="about-hero">
+				<HeliumLogo className="about-mark" animated />
+				<h2>{ab.title}</h2>
+				<p>{ab.version(appVersion)}</p>
 			</div>
 
 			<div className="setting-group-label">{ab.updatesGroup}</div>
@@ -263,15 +241,7 @@ export function AboutTab({
 								label={label}
 								desc={ok ? ab.diagActive : ab.diagInactive}
 							>
-								<span
-									style={{
-										width: 8,
-										height: 8,
-										borderRadius: "50%",
-										background: ok ? "#22c55e" : "#ef4444",
-										display: "inline-block"
-									}}
-								/>
+								<span className={`about-status${ok ? " is-ok" : ""}`} />
 							</SettingRow>
 						))}
 					</>
@@ -313,13 +283,30 @@ export function AboutTab({
 								divider={idx < backups.length - 1}
 								onClick={() => handleRestoreBackup(b.file_name, b.slot)}
 							>
-								<span style={{ fontSize: 11, opacity: 0.8 }}>
+								<span className="about-restore">
 									{restoredKey === key ? ab.backupRestored : ab.restoreBackup}
 								</span>
 							</SettingRow>
 						);
 					})
 				)}
+			</div>
+
+			<div className="about-credits">
+				<p dir="ltr" lang="en">
+					Designed and built by <strong>Abdulrahman Hussein</strong>
+				</p>
+				<div className="about-links">
+					<AboutLink name="GitHub" url="https://github.com/AbdulllrahmanDev">
+						<GithubIcon size={20} />
+					</AboutLink>
+					<AboutLink name="Website" url="https://abdulllrahman.dev">
+						<PersonalLogo />
+					</AboutLink>
+					<AboutLink name={CONTACT_EMAIL} label={`${ab.email}: ${CONTACT_EMAIL}`} url={`mailto:${CONTACT_EMAIL}`}>
+						<Mail size={20} strokeWidth={2} />
+					</AboutLink>
+				</div>
 			</div>
 		</div>
 	);

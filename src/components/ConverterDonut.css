@@ -43,9 +43,15 @@
 	height: 0;
 	z-index: 10;
 	pointer-events: none;
+	/* The wheel is dark in both themes, like the mouse wheel. */
+	--helium-bg-expanded: #17181c;
+	--helium-text: #eceef2;
+	--helium-text-muted: rgba(236, 238, 242, 0.68);
+	--helium-border: rgba(255, 255, 255, 0.16);
+	--helium-group-bg: rgba(255, 255, 255, 0.1);
 }
 
-/* ── Radial Slice Tiles ── */
+/* ── Slice Icons ── */
 
 .zn-conv-slice {
 	position: absolute;
@@ -75,36 +81,20 @@
 	align-items: center;
 	justify-content: center;
 	gap: 3px;
-	border-radius: 18px;
 	padding: 4px;
-	cursor: pointer;
-	pointer-events: auto;
-	backdrop-filter: blur(14px);
-	-webkit-backdrop-filter: blur(14px);
-	background: var(--helium-bg-expanded, rgba(18, 19, 24, 0.92));
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.16));
-	color: var(--helium-text, #ffffff);
-	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.09),
-		0 0 0 1px rgba(0, 0, 0, 0.38),
-		0 8px 22px rgba(0, 0, 0, 0.42);
-	transition:
-		background-color 150ms ease,
-		border-color 150ms ease,
-		color 150ms ease,
-		box-shadow 150ms ease,
-		transform 150ms ease;
+	/* Clicks go to the ring underneath. */
+	pointer-events: none;
+	color: var(--helium-text, #eceef2);
+	transition: color 130ms ease-out;
+	animation: zn-conv-swap 110ms ease-out;
 }
 
-.light-mode .zn-conv-plate {
-	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.75),
-		0 0 0 1px rgba(0, 0, 0, 0.06),
-		0 8px 22px rgba(0, 0, 0, 0.16);
-}
-
-.zn-conv-plate.is-active {
-	transform: scale(1.06);
+/* The new list settles into the ring when switching sides. */
+@keyframes zn-conv-swap {
+	from {
+		opacity: 0;
+		transform: scale(0.9);
+	}
 }
 
 .zn-conv-plate-badge {
@@ -189,6 +179,7 @@
 /* ── Center Hub ── */
 
 .zn-conv-hub {
+	box-sizing: border-box;
 	position: absolute;
 	top: 0;
 	left: 0;
@@ -202,24 +193,13 @@
 	z-index: 20;
 	pointer-events: auto;
 	cursor: pointer;
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
-	background: var(--helium-bg-expanded, rgba(12, 13, 18, 0.92));
-	color: var(--helium-text, #ffffff);
-	box-shadow:
-		0 2px 6px rgba(0, 0, 0, 0.4),
-		0 10px 26px rgba(0, 0, 0, 0.45);
+	background: var(--helium-bg-expanded, #17181c);
+	color: var(--helium-text, #eceef2);
 	opacity: var(--zn-op, 1);
 	transition:
 		opacity 165ms ease-out,
 		background-color 160ms ease,
 		box-shadow 160ms ease;
-}
-
-.light-mode .zn-conv-hub {
-	box-shadow:
-		0 2px 6px rgba(0, 0, 0, 0.1),
-		0 10px 26px rgba(0, 0, 0, 0.16);
 }
 
 .zn-conv-hub-ring {
@@ -266,7 +246,7 @@
 	direction: ltr;
 }
 
-/* ── Bottom Context & Flip Hint Pill ── */
+/* ── Notice Pill ── */
 
 .zn-conv-context-pill {
 	position: absolute;
@@ -299,44 +279,6 @@
 
 .light-mode .zn-conv-context-inner {
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-}
-
-.zn-conv-context-source {
-	font-size: 11px;
-	font-weight: 500;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.72));
-	overflow: hidden;
-	text-overflow: ellipsis;
-	max-width: 190px;
-}
-
-.zn-conv-flip-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 3px 8px;
-	border-radius: 999px;
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.16));
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--helium-text, #ffffff);
-	font-size: 10.5px;
-	font-weight: 600;
-	cursor: pointer;
-	transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.zn-conv-flip-btn:hover {
-	background: rgba(255, 255, 255, 0.14);
-}
-
-.light-mode .zn-conv-flip-btn:hover {
-	background: rgba(0, 0, 0, 0.08);
-}
-
-.zn-conv-flip-kbd {
-	font-size: 9.5px;
-	font-weight: 600;
-	opacity: 0.75;
 }
 
 .zn-conv-close-mini {
@@ -552,7 +494,7 @@
 .zn-conv-btn-primary {
 	border-color: transparent;
 	background: var(--helium-accent, #007aff);
-	color: #ffffff;
+	color: var(--helium-on-accent, #ffffff);
 }
 
 .zn-conv-btn-primary:hover:not(:disabled) {
@@ -728,6 +670,7 @@
 	.zn-conv-ring-arc {
 		transition-duration: 0.01ms !important;
 	}
+	.zn-conv-plate,
 	.zn-conv-ring-svg.is-indeterminate,
 	.zn-conv-spin {
 		animation: none !important;

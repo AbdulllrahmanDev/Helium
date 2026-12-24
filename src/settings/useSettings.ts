@@ -15,6 +15,7 @@ import { applyTheme, hexToHsl } from "../theme";
 import {
 	addCustomFolder,
 	removeCustomFolder,
+	serializeEnabledFolders,
 	toggleEnabledFolder,
 	toggleHiddenDrive,
 	DEFAULT_ENABLED_FOLDERS
@@ -2005,6 +2006,12 @@ export function useSettings() {
 		saveSetting("helium-dock-extras-folders", next);
 	};
 
+	const setDockExtraFolders = (ids: string[]) => {
+		const next = serializeEnabledFolders(ids) || "none";
+		setDockExtrasFolders(next);
+		saveSetting("helium-dock-extras-folders", next);
+	};
+
 	const handleAddDockExtraFolder = async () => {
 		try {
 			const { open: openDialog } = await import("@tauri-apps/plugin-dialog");
@@ -2728,6 +2735,7 @@ export function useSettings() {
 		toggleDockTaskView,
 		dockExtrasFolders,
 		toggleDockExtraFolder,
+		setDockExtraFolders,
 		dockExtrasCustomFolders,
 		handleAddDockExtraFolder,
 		handleRemoveDockExtraFolder,

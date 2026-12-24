@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { useI18n } from "../i18n";
 import {
 	Bluetooth,
-	ChevronLeft,
 	Gamepad2,
 	Headphones,
 	Keyboard,
 	Laptop,
-	LoaderCircle,
 	Mouse,
-	Plus,
+	Settings,
 	Smartphone,
+	Trash2,
 	Watch
 } from "lucide-react";
-import "./QuickPanel.css";
+import { useTauriEvent } from "../hooks/useTauriEvent";
+import { useI18n } from "../i18n";
+import { QuickIconButton, QuickSwitch, QuickView } from "./QuickView";
 
 interface BtDevice {
 	id: string;
@@ -37,17 +36,6 @@ interface BtPairingRequest {
 	kind: "confirm" | "display" | "provide";
 	pin: string | null;
 }
-
-const ERROR_TEXT: Record<string, string> = {
-	"not-found": "Refresh and try again",
-	unsupported: "Helium can connect headphones and speakers only",
-	timeout: "The device didn't answer in time",
-	cancelled: "Pairing was cancelled",
-	failed: "Couldn't pair with this device",
-	"not-ready": "Put the device in pairing mode first"
-};
-
-const errorText = (e: unknown) => ERROR_TEXT[String(e)] ?? String(e);
 
 function KindIcon({ kind }: { kind: string }) {
 	switch (kind) {
@@ -89,15 +77,14 @@ export function BluetoothPanel({
 	const { t, dir } = useI18n();
 	const b = t.quickPanels.bluetooth;
 	const [devices, setDevices] = useState<BtDevice[] | null>(null);
-	const [selected, setSelected] = useState<string | null>(null);
-	const [busy, setBusy] = useState<string | null>(null);
-	const [error, setError] = useState<{ id: string; text: string } | null>(null);
-	// "Add device" mode lists nearby devices instead of paired ones.
-	const [adding, setAdding] = useState(false);
 	const [nearby, setNearby] = useState<BtNearbyDevice[]>([]);
-	const [pairing, setPairing] = useState<string | null>(null);
+	const [busy, setBusy] = useState<string | null>(null);
+	/** A device that only connects by itself: its row explains that. */
+	const [explained, setExplained] = useState<string | null>(null);
+	const [error, setError] = useState<{ id: string; text: string } | null>(null);
 	const [prompt, setPrompt] = useState<BtPairingRequest | null>(null);
 	const [pin, setPin] = useState("");
+	const settle = useRef(0);
 
 	const refresh = useCallback(async () => {
 		try {
@@ -108,39 +95,10 @@ export function BluetoothPanel({
 		}
 	}, []);
 
+	// Nearby devices are looked for only while this list is showing.
 	useEffect(() => {
-		if (enabled) void refresh();
-	}, [enabled, refresh]);
-
-	useEffect(() => {
-		let debounce: number | null = null;
-		const unlistenChanged = listen("bluetooth-changed", () => {
-			if (debounce !== null) window.clearTimeout(debounce);
-			debounce = window.setTimeout(() => {
-				debounce = null;
-				void refresh();
-			}, 300);
-		});
-		const unlistenNearby = listen<BtNearbyDevice[]>("bluetooth-nearby", (e) =>
-			setNearby(e.payload)
-		);
-		const unlistenPrompt = listen<BtPairingRequest>("bluetooth-pairing-request", (e) => {
-			setPin("");
-			setPrompt(e.payload);
-		});
-		return () => {
-			if (debounce !== null) window.clearTimeout(debounce);
-			unlistenChanged.then((f) => f());
-			unlistenNearby.then((f) => f());
-			unlistenPrompt.then((f) => f());
-			invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-			onPinChange(false);
-		};
-	}, [refresh, onPinChange]);
-
-	// Look for pairable devices only while the add view is showing.
-	useEffect(() => {
-		if (!adding || !enabled) return;
+		if (!enabled) return;
+		void refresh();
 		setNearby([]);
 		invoke("bluetooth_discovery", { active: true }).catch((e) =>
 			console.error("[bluetooth] discovery failed:", e)
@@ -148,292 +106,246 @@ export function BluetoothPanel({
 		return () => {
 			invoke("bluetooth_discovery", { active: false }).catch(() => {});
 		};
-	}, [adding, enabled]);
+	}, [enabled, refresh]);
 
-	const toggleRow = (id: string) => {
-		setError(null);
-		setSelected(selected === id ? null : id);
-	};
+	useTauriEvent("bluetooth-changed", () => {
+		window.clearTimeout(settle.current);
+		settle.current = window.setTimeout(() => void refresh(), 300);
+	});
+	useTauriEvent<BtNearbyDevice[]>("bluetooth-nearby", setNearby);
+	useTauriEvent<BtPairingRequest>("bluetooth-pairing-request", (request) => {
+		setPin("");
+		setPrompt(request);
+	});
 
-	const setConnected = async (device: BtDevice, connected: boolean) => {
-		setBusy(device.id);
-		setError(null);
-		try {
-			await invoke("bluetooth_set_connected", { id: device.id, connected });
-		} catch (e) {
-			setError({ id: device.id, text: b.errors[String(e)] ?? errorText(e) });
-		} finally {
-			setBusy(null);
-			void refresh();
-		}
-	};
-
-	const remove = async (device: BtDevice) => {
-		setBusy(device.id);
-		try {
-			await invoke("bluetooth_unpair", { id: device.id });
-			setSelected(null);
-		} catch (e) {
-			setError({ id: device.id, text: b.errors[String(e)] ?? errorText(e) });
-		} finally {
-			setBusy(null);
-			void refresh();
-		}
-	};
-
-	const pair = async (device: BtNearbyDevice) => {
-		setPairing(device.id);
-		setPrompt(null);
-		setError(null);
-		onPinChange(true);
-		try {
-			await invoke("bluetooth_pair", { id: device.id });
-			setAdding(false);
-			void refresh();
-		} catch (e) {
-			setError({ id: device.id, text: b.errors[String(e)] ?? errorText(e) });
-		} finally {
-			setPairing(null);
-			setPrompt(null);
+	const typing = (active: boolean) =>
+		invoke("set_notch_keyboard_focus", { focused: active }).catch(() => {});
+	useEffect(
+		() => () => {
+			window.clearTimeout(settle.current);
+			void typing(false);
 			onPinChange(false);
+		},
+		[onPinChange]
+	);
+
+	const run = async (id: string, command: string, args: Record<string, unknown>) => {
+		setBusy(id);
+		setError(null);
+		setExplained(null);
+		try {
+			await invoke(command, args);
+		} catch (e) {
+			const known: Record<string, string> = b.errors;
+			setError({ id, text: known[String(e)] ?? String(e) });
+		} finally {
+			setBusy(null);
+			void refresh();
 		}
 	};
-
+	const setConnected = (d: BtDevice, connected: boolean) =>
+		run(d.id, "bluetooth_set_connected", { id: d.id, connected });
+	const pair = async (d: BtNearbyDevice) => {
+		setPrompt(null);
+		onPinChange(true);
+		await run(d.id, "bluetooth_pair", { id: d.id });
+		setPrompt(null);
+		onPinChange(false);
+	};
 	const answer = (accept: boolean) => {
-		invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
+		void typing(false);
 		invoke("bluetooth_pairing_respond", { accept, pin: accept ? pin : null }).catch(() => {});
 		setPrompt(null);
 	};
 
-	const statusText = (d: BtDevice) => {
-		if (busy === d.id) return d.connected ? b.disconnecting : b.connecting;
-		if (!d.connected) return b.notConnected;
-		return d.battery !== null ? b.connectedBattery(d.battery) : b.connected;
-	};
-
-	const renderPrompt = () => {
-		if (!prompt) return null;
-		if (prompt.kind === "display") {
+	const renderPrompt = (request: BtPairingRequest) => {
+		if (request.kind === "display") {
 			return (
-				<span className="qp-note">
-					{b.typePinPromptPrefix} <strong className="qp-pin">{prompt.pin}</strong> {b.typePinPromptSuffix}
-				</span>
-			);
-		}
-		if (prompt.kind === "confirm") {
-			return (
-				<>
-					<span className="qp-note">
-						{b.confirmPinQuestion} <strong className="qp-pin">{prompt.pin}</strong>?
+				<div className="q-more-row">
+					<span>
+						{b.typePinPromptPrefix} <strong className="q-pin">{request.pin}</strong>{" "}
+						{b.typePinPromptSuffix}
 					</span>
-					<div className="qp-btn-row">
-						<button className="qp-btn primary" onClick={() => answer(true)}>
-							{b.yesPair}
-						</button>
-						<button className="qp-btn" onClick={() => answer(false)}>
-							{b.no}
-						</button>
+				</div>
+			);
+		}
+		const typed = request.kind === "provide";
+		return (
+			<form
+				className="q-more-row"
+				ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+				onSubmit={(e) => {
+					e.preventDefault();
+					answer(true);
+				}}
+			>
+				{typed ? (
+					<input
+						dir="ltr"
+						autoFocus
+						autoComplete="off"
+						placeholder={b.enterPinPlaceholder}
+						aria-label={b.enterPinPlaceholder}
+						value={pin}
+						onChange={(e) => setPin(e.target.value)}
+						onFocus={() => void typing(true)}
+						onBlur={() => void typing(false)}
+						onKeyDown={(e) => {
+							e.stopPropagation();
+							if (e.key === "Escape") answer(false);
+						}}
+					/>
+				) : (
+					<span>
+						{b.confirmPinQuestion} <strong className="q-pin">{request.pin}</strong>
+						{dir === "rtl" ? "؟" : "?"}
+					</span>
+				)}
+				<button type="submit" className="q-btn pri" disabled={typed && !pin}>
+					{typed ? b.pair : b.yesPair}
+				</button>
+				<button type="button" className="q-btn" onClick={() => answer(false)}>
+					{typed ? t.common.cancel : b.no}
+				</button>
+			</form>
+		);
+	};
+
+	const text = (kind: string, name: string, status: string) => (
+		<>
+			<span className="q-ico">
+				<KindIcon kind={kind} />
+			</span>
+			<span className="q-txt">
+				<b>
+					<bdi>{name}</bdi>
+				</b>
+				<span>{status}</span>
+			</span>
+		</>
+	);
+	const problem = (id: string) =>
+		error?.id === id && (
+			<div className="q-error" role="alert">
+				{error.text}
+			</div>
+		);
+
+	const deviceRow = (d: BtDevice) => {
+		const isBusy = busy === d.id;
+		const status = isBusy
+			? d.connected
+				? b.disconnecting
+				: b.connecting
+			: !d.connected
+				? b.notConnected
+				: d.battery !== null
+					? b.connectedBattery(d.battery)
+					: b.connected;
+		return (
+			<li key={d.id} className={`q-row${d.connected ? " on" : ""}${isBusy ? " busy" : ""}`}>
+				{d.connected ? (
+					<div className="q-rm">{text(d.kind, d.name, status)}</div>
+				) : (
+					<button
+						type="button"
+						className="q-rm"
+						disabled={busy !== null}
+						onClick={() =>
+							d.can_connect
+								? void setConnected(d, true)
+								: setExplained(explained === d.id ? null : d.id)
+						}
+					>
+						{text(d.kind, d.name, status)}
+					</button>
+				)}
+				{!isBusy && (
+					<QuickIconButton
+						className="q-quiet"
+						label={`${b.remove}: ${d.name}`}
+						onClick={() => void run(d.id, "bluetooth_unpair", { id: d.id })}
+					>
+						<Trash2 aria-hidden="true" />
+					</QuickIconButton>
+				)}
+				{d.connected && d.can_connect && (
+					<button
+						type="button"
+						className="q-btn"
+						disabled={isBusy}
+						aria-label={`${b.disconnect}: ${d.name}`}
+						onClick={() => void setConnected(d, false)}
+					>
+						{b.disconnect}
+					</button>
+				)}
+				{explained === d.id && (
+					<div className="q-more-row">
+						<span>{b.autoConnectNote}</span>
 					</div>
-				</>
-			);
-		}
-		return (
-			<>
-				<input
-					className="qp-input"
-					placeholder={b.enterPinPlaceholder}
-					autoFocus
-					value={pin}
-					onChange={(e) => setPin(e.target.value)}
-					onFocus={() => {
-						onPinChange(true);
-						invoke("set_notch_keyboard_focus", { focused: true }).catch(() => {});
-					}}
-					onBlur={() => {
-						onPinChange(false);
-						invoke("set_notch_keyboard_focus", { focused: false }).catch(() => {});
-					}}
-					onKeyDown={(e) => {
-						e.stopPropagation();
-						if (e.key === "Enter" && pin) answer(true);
-						if (e.key === "Escape") answer(false);
-					}}
-				/>
-				<div className="qp-btn-row">
-					<button className="qp-btn primary" disabled={!pin} onClick={() => answer(true)}>
-						{b.pair}
-					</button>
-					<button className="qp-btn" onClick={() => answer(false)}>
-						{t.common.cancel}
-					</button>
-				</div>
-			</>
+				)}
+				{problem(d.id)}
+			</li>
 		);
 	};
 
-	const renderNearby = () => {
-		if (nearby.length === 0) {
-			return (
-				<div className="qp-empty">
-					<LoaderCircle className="qp-spin" />
-					<span>{b.looking}</span>
-				</div>
-			);
-		}
+	const nearbyRow = (d: BtNearbyDevice) => {
+		const isBusy = busy === d.id;
 		return (
-			<ul className="qp-list">
-				{nearby.map((d) => {
-					const isPairing = pairing === d.id;
-					return (
-						<li key={d.id} className={`qp-row ${isPairing ? "expanded" : ""}`}>
-							<button
-								className="qp-row-main"
-								disabled={pairing !== null}
-								onClick={() => void pair(d)}
-							>
-								<span className="qp-row-icon">
-									<KindIcon kind={d.kind} />
-								</span>
-								<span className="qp-row-text">
-									<span className="qp-row-name">{d.name}</span>
-									<span className="qp-row-sub">{isPairing ? b.pairing : b.clickToPair}</span>
-								</span>
-								{isPairing && <LoaderCircle className="qp-row-badge qp-spin" />}
-							</button>
-							{isPairing && prompt?.id === d.id && (
-								<div className="qp-row-actions">{renderPrompt()}</div>
-							)}
-							{error?.id === d.id && <div className="qp-error">{error.text}</div>}
-						</li>
-					);
-				})}
-			</ul>
+			<li key={d.id} className={`q-row${isBusy ? " busy" : ""}`}>
+				<button
+					type="button"
+					className="q-rm"
+					disabled={busy !== null}
+					onClick={() => void pair(d)}
+				>
+					{text(d.kind, d.name, isBusy ? b.pairing : b.clickToPair)}
+				</button>
+				{isBusy && prompt?.id === d.id && renderPrompt(prompt)}
+				{problem(d.id)}
+			</li>
 		);
 	};
 
-	const renderDevices = () => {
-		if (devices === null) {
-			return (
-				<div className="qp-empty">
-					<LoaderCircle className="qp-spin" />
-				</div>
-			);
-		}
-		if (devices.length === 0) {
-			return (
-				<div className="qp-empty">
-					<span>{b.noPaired}</span>
-					<button className="qp-btn" onClick={() => setAdding(true)}>
-						{b.addDevice}
-					</button>
-				</div>
-			);
-		}
-		return (
-			<ul className="qp-list">
-				{devices.map((d) => {
-					const expanded = selected === d.id;
-					const isBusy = busy === d.id;
-					return (
-						<li
-							key={d.id}
-							className={`qp-row ${expanded ? "expanded" : ""} ${d.connected ? "active" : ""}`}
-						>
-							<button
-								className="qp-row-main"
-								onClick={() => toggleRow(d.id)}
-								aria-expanded={expanded}
-							>
-								<span className="qp-row-icon">
-									<KindIcon kind={d.kind} />
-								</span>
-								<span className="qp-row-text">
-									<span className="qp-row-name">{d.name}</span>
-									<span className="qp-row-sub">{statusText(d)}</span>
-								</span>
-							</button>
-							{expanded && (
-								<div className="qp-row-actions">
-									{!d.can_connect && (
-										<span className="qp-note">
-											{b.autoConnectNote}
-										</span>
-									)}
-									<div className="qp-btn-row">
-										{d.can_connect && (
-											<button
-												className={`qp-btn ${d.connected ? "" : "primary"}`}
-												disabled={isBusy}
-												onClick={() => void setConnected(d, !d.connected)}
-											>
-												{isBusy ? (
-													<LoaderCircle className="qp-spin" />
-												) : d.connected ? (
-													b.disconnect
-												) : (
-													b.connect
-												)}
-											</button>
-										)}
-										<button className="qp-btn" disabled={isBusy} onClick={() => void remove(d)}>
-											{b.remove}
-										</button>
-									</div>
-								</div>
-							)}
-							{error?.id === d.id && <div className="qp-error">{error.text}</div>}
-						</li>
-					);
-				})}
-			</ul>
-		);
-	};
+	const paired = [...(devices ?? [])].sort((x, y) => Number(y.connected) - Number(x.connected));
 
 	return (
-		<div className="qp" dir={dir} onClick={(e) => e.stopPropagation()}>
-			<div className="qp-header">
-				<button
-					className="qp-icon-btn"
-					onClick={adding ? () => setAdding(false) : onBack}
-					aria-label={adding ? t.quickPanels.backToDevices : t.quickPanels.backToControls}
-				>
-					<ChevronLeft />
-				</button>
-				<span className="qp-title">{adding ? b.addDevice : b.title}</span>
-				{!adding && (
-					<button
-						className="qp-icon-btn"
-						onClick={() => setAdding(true)}
-						disabled={!enabled}
-						aria-label={b.addDevice}
-						title={b.addDevice}
+		<QuickView
+			dir={dir}
+			title={b.title}
+			backLabel={t.quickPanels.backToControls}
+			onBack={onBack}
+			actions={
+				<>
+					<QuickIconButton
+						label={b.moreSettings}
+						onClick={() => void invoke("open_bluetooth_settings").catch(() => {})}
 					>
-						<Plus />
-					</button>
-				)}
-				<button
-					className={`qp-switch ${enabled ? "on" : ""}`}
-					role="switch"
-					aria-checked={enabled}
-					aria-label={b.title}
-					disabled={toggleBusy}
-					onClick={onToggle}
-				>
-					<span />
-				</button>
-			</div>
-			<div className="qp-body">
-				{!enabled ? (
-					<div className="qp-empty">{b.off}</div>
-				) : adding ? (
-					renderNearby()
-				) : (
-					renderDevices()
-				)}
-			</div>
-			<button className="qp-footer" onClick={() => invoke("open_bluetooth_settings")}>
-				{b.moreSettings}
-			</button>
-		</div>
+						<Settings aria-hidden="true" />
+					</QuickIconButton>
+					<QuickSwitch on={enabled} label={b.title} disabled={toggleBusy} onToggle={onToggle} />
+				</>
+			}
+		>
+			{!enabled ? (
+				<p className="q-none">{b.off}</p>
+			) : (
+				<div className="q-list">
+					{paired.length > 0 && (
+						<>
+							<h3>{t.quickPanels.usedBefore}</h3>
+							<ul>{paired.map(deviceRow)}</ul>
+						</>
+					)}
+					<h3>{b.available}</h3>
+					{nearby.length > 0 ? (
+						<ul>{nearby.map(nearbyRow)}</ul>
+					) : (
+						<p className="q-none">{b.looking}</p>
+					)}
+				</div>
+			)}
+		</QuickView>
 	);
 }

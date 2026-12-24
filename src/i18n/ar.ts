@@ -32,6 +32,18 @@ export const ar: TranslationDict = {
 		dismissSaveError: "تجاهل خطأ الحفظ",
 		searchPlaceholder: "ابحث في الإعدادات... (Ctrl+K)",
 		searchNoResults: "لا توجد نتائج مطابقة",
+		navDesktop: "سطح المكتب",
+		navTools: "الأدوات",
+		features: "الميزات",
+		backTo: (page: string) => `رجوع إلى ${page}`,
+		featureSummaries: {
+			recording: "تسجيل الشاشة وملاحظات الاجتماعات",
+			prayer: "المواقيت والتنبيهات والموقع",
+			media: "التحكم في ما يعمل الآن وشكله",
+			notifications: "إشعارات ويندوز داخل النوتش",
+			clipboard: "سجل النسخ وحدوده",
+			vortex: "تنزيل الفيديو والصوت من الروابط"
+		},
 		tabs: {
 			general: "عام",
 			appearance: "المظهر",
@@ -60,7 +72,6 @@ export const ar: TranslationDict = {
 		}
 	},
 	general: {
-		languageGroup: "اللغة",
 		languageLabel: "لغة البرنامج",
 		languageDesc: "تغيير لغة البرنامج بالكامل",
 		langEnglish: "English",
@@ -568,8 +579,7 @@ export const ar: TranslationDict = {
 	about: {
 		title: "Helium",
 		version: (v: string) => `الإصدار ${v}`,
-		madeWith: "صُنع بـ",
-		by: "بواسطة",
+		email: "البريد الإلكتروني",
 		updatesGroup: "تحديثات البرنامج",
 		autoUpdate: "تحديث تلقائي",
 		autoUpdateDesc: "التحديث تلقائياً عند بدء التشغيل",
@@ -696,8 +706,8 @@ export const ar: TranslationDict = {
 		tileSpacing: "تباعد العناصر",
 		centerDeadZone: "منطقة السكون المركزية",
 		scrimBackdropDarkness: "عتامة الخلفية",
-		radialSectorWedges: "قطاعات العجلة المضيئة",
-		radialSectorWedgesDesc: "عرض حزم القطاعات المضيئة والخطوط الفاصلة خلف العناصر",
+		radialSectorWedges: "فواصل بين القطاعات",
+		radialSectorWedgesDesc: "افصل بين قطاعات العجلة، أو أوقفه لتصبح حلقة واحدة متصلة",
 		showShortcutLabels: "إظهار تسميات الاختصارات",
 		showShortcutLabelsDesc: "عرض التسميات المحاذية حول محيط العجلة",
 		alwaysShowAllLabels: "إظهار كل التسميات دائماً",
@@ -801,6 +811,10 @@ export const ar: TranslationDict = {
 			"C:\\": "القرص C:"
 		},
 		systemActions: {
+			sound_settings: "إعدادات الصوت",
+			wifi_settings: "إعدادات Wi-Fi",
+			bluetooth_settings: "إعدادات البلوتوث",
+			action_center: "مركز الإشعارات",
 			screenshot: "لقطة شاشة (قص)",
 			volume_mixer: "مازج الصوت",
 			lock_pc: "قفل الجهاز",
@@ -828,14 +842,14 @@ export const ar: TranslationDict = {
 		radialSounds: {
 			"sub-tick": "نقرة عميقة",
 			thump: "خبطة ناعمة",
-			pebble: "حصاة",
-			wooden: "طرق خشبي",
-			blip: "نبضة لطيفة",
-			chime: "رنين جرس",
-			glass: "كريستال",
-			notch: "تكّة ميكانيكية",
-			feather: "ريشة",
-			bubble: "قطرة ماء"
+			knock: "طرقة باب",
+			pluck: "نقرة وتر",
+			pulse: "نبضة قلب",
+			drop: "قطرة ماء",
+			"felt-tap": "لمسة مكتومة",
+			rubber: "ارتداد مطاطي",
+			reese: "همهمة منخفضة",
+			haptic: "تكّة خفيفة"
 		},
 		demoItems: {
 			browser: "المتصفح",
@@ -851,6 +865,23 @@ export const ar: TranslationDict = {
 		back: "رجوع"
 	},
 	notchUi: {
+		quick: {
+			fixed: "ثابت",
+			smart: "ذكي",
+			work: "عمل",
+			peek: "إطلالة",
+			dock: "شريط Dock",
+			notch: "النوتش",
+			focus: "تركيز",
+			saver: "توفير",
+			awake: "يقظة",
+			clipboard: "الحافظة",
+			alerts: "الإشعارات",
+			settings: "الإعدادات",
+			restart: "إعادة تشغيل",
+			volume: "الصوت",
+			brightness: "السطوع"
+		},
 		updateAvailable: "يتوفر تحديث",
 		lowBattery: "البطارية منخفضة",
 		charging: "جارٍ الشحن",
@@ -994,7 +1025,9 @@ export const ar: TranslationDict = {
 	quickPanels: {
 		backToControls: "العودة إلى مركز التحكم",
 		backToDevices: "العودة إلى الأجهزة",
+		usedBefore: "سبق الاتصال بها",
 		wifi: {
+			available: "شبكات متاحة",
 			title: "واي فاي",
 			scanAria: "البحث عن شبكات",
 			connecting: "جارٍ الاتصال…",
@@ -1032,6 +1065,7 @@ export const ar: TranslationDict = {
 			}
 		},
 		bluetooth: {
+			available: "أجهزة متاحة",
 			title: "بلوتوث",
 			addDevice: "إضافة جهاز",
 			off: "البلوتوث متوقف",
@@ -1081,6 +1115,8 @@ export const ar: TranslationDict = {
 			showInNotchOn: "تُعرض في النوتش (مع كتم تنبيهات ويندوز)",
 			showInNotchOff: "تُعرض عبر تنبيهات ويندوز",
 			toggleDeliveryTitle: "التبديل بين إشعارات النوتش وويندوز",
+			muteApp: "كتم هذا التطبيق",
+			unmuteApp: "إلغاء كتم هذا التطبيق",
 			silentMode: "الوضع الصامت",
 			soundMuted: "الصوت مكتوم",
 			soundEnabled: "الصوت مفعّل",
@@ -1910,8 +1946,6 @@ export const ar: TranslationDict = {
 		},
 		donut: {
 			sideIndicator: (current: number, total: number) => `${current} / ${total}`,
-			flipHint: "العجلة",
-			flipRightClickShort: "يمين الفأرة",
 			flipAction: "تبديل الوجه",
 			dropPrompt: "أفلت على صيغة للتحويل",
 			fileCount: (n: number) =>
@@ -1971,7 +2005,6 @@ export const ar: TranslationDict = {
 			openFolder: "فتح المجلد",
 			clickToReveal: "انقر للعرض في مستكشف الملفات",
 			dismiss: "إغلاق",
-			escToCancel: "Esc للإغلاق",
 			noTargets: "لا توجد صيغ متوافقة",
 			dropToExtractHint: "أسقط الملف على إحدى الصيغ لاستخراجه"
 		},

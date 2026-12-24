@@ -150,7 +150,18 @@ pub async fn update_notch_rect(window: tauri::WebviewWindow, rect: IntRect) {
 
 #[tauri::command]
 pub fn resize_settings_window(app: AppHandle, width: f64, height: f64) {
+    if !width.is_finite() || !height.is_finite() || width < 320.0 || height < 240.0 {
+        return;
+    }
     if let Some(win) = app.get_webview_window("settings") {
+        if let Ok(inner) = win.inner_size() {
+            let scale = win.scale_factor().unwrap_or(1.0);
+            let cur_w = inner.width as f64 / scale;
+            let cur_h = inner.height as f64 / scale;
+            if (cur_w - width).abs() <= 1.0 && (cur_h - height).abs() <= 1.0 {
+                return;
+            }
+        }
         let _ = win.set_size(tauri::LogicalSize::new(width, height));
     }
 }

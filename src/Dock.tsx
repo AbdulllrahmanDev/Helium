@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -6,8 +6,9 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "./Dock.css";
 
 const currentWindow = getCurrentWebviewWindow();
-import { EdgeSurface } from "./components/EdgeSurface";
 import { DockFixedWings } from "./dock/components/DockFixedWings";
+import { DockTray, type TrayPanel } from "./dock/components/DockTray";
+import { swell } from "./dock/magnify";
 import { initTheme } from "./theme";
 import {
 	settingsStore,
@@ -198,8 +199,10 @@ const Dock = memo(function Dock() {
 	const dockSeparatorEnabled = useSetting("helium-dock-separator-enabled");
 	const dockAdaptive = useSetting("helium-dock-adaptive");
 	const dockFixedWings = useSetting("helium-dock-fixed-wings");
-	const dockWingTray = useSetting("helium-dock-wing-tray");
 	const dockWingMedia = useSetting("helium-dock-wing-media");
+	const dockStyle = useSetting("helium-dock-style");
+	const dockShadow = useSetting("helium-dock-shadow");
+	const dockTransparency = useSetting("helium-dock-transparency");
 	const dockFullWidth = useSetting("helium-dock-full-width");
 	const dockStacksEnabled = useSetting("helium-dock-stacks-enabled");
 	const dockDragDropOpen = useSetting("helium-dock-drag-drop-open");
@@ -263,6 +266,8 @@ const Dock = memo(function Dock() {
 	const dockFloating = useSetting("helium-dock-floating");
 	const dockBottomOffset = useSetting("helium-dock-bottom-offset");
 	const scale = globalScale * dockScale;
+	const [iconSize, setIconSize] = useState(dockIconSize);
+	const barRadius = Math.round(iconSize * 0.58);
 	const dockBaseHeight = Math.max(56, dockIconSize + 20);
 	const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
 
@@ -293,16 +298,15 @@ const Dock = memo(function Dock() {
 
 	const isCurrentlyHovered = isDockHovered || isEdgeHovered;
 	const [interactionState, setInteractionState] = useState<"active" | "grace" | "none">("none");
-	const [trayPopoverOpen, setTrayPopoverOpen] = useState(false);
-	const [volumePopoverOpen, setVolumePopoverOpen] = useState(false);
+	const [trayPanel, setTrayPanel] = useState<TrayPanel | null>(null);
+	const [trayPanelSize, setTrayPanelSize] = useState(0);
 	const [cachedTrayApps, setCachedTrayApps] = useState<TrayApp[]>([]);
 	const isAnyInteraction =
 		isCurrentlyHovered ||
 		!!contextMenu ||
 		showAddPopup ||
 		nativeMenuOpen ||
-		trayPopoverOpen ||
-		volumePopoverOpen;
+		trayPanel !== null;
 
 	const previewTimerRef = useRef<any>(null);
 	const isPreviewHoveredRef = useRef(false);
@@ -945,8 +949,7 @@ const Dock = memo(function Dock() {
 	const closeMenu = () => {
 		setContextMenu(null);
 		setActiveSubmenu(null);
-		setTrayPopoverOpen(false);
-		setVolumePopoverOpen(false);
+		setTrayPanel(null);
 		invoke("set_menu_open", { open: false, rect: null }).catch(() => {});
 	};
 
@@ -963,8 +966,7 @@ const Dock = memo(function Dock() {
 			setContextMenu(null);
 			setActiveSubmenu(null);
 			setShowAddPopup(false);
-			setTrayPopoverOpen(false);
-			setVolumePopoverOpen(false);
+			setTrayPanel(null);
 		});
 		return () => {
 			unlisten.then((f) => f());
@@ -1016,8 +1018,7 @@ const Dock = memo(function Dock() {
 				[".context-menu", 34],
 				[".submenu", 34],
 				[".dock-stack-popover", 24],
-				[".dock-tray-popover", 24],
-				[".dock-volume-popover", 24],
+				[".dock-popover", 40],
 				[".dock-toast", 20]
 			])
 		);
@@ -1057,19 +1058,8 @@ const Dock = memo(function Dock() {
 				height: Math.round(r.height)
 			};
 			open = true;
-		} else if (trayPopoverOpen) {
-			const r = document.querySelector(".dock-tray-popover")?.getBoundingClientRect();
-			if (r) {
-				rect = {
-					x: Math.round(r.x),
-					y: Math.round(r.y),
-					width: Math.round(r.width),
-					height: Math.round(r.height)
-				};
-				open = true;
-			}
-		} else if (volumePopoverOpen) {
-			const r = document.querySelector(".dock-volume-popover")?.getBoundingClientRect();
+		} else if (trayPanel) {
+			const r = document.querySelector(".dock-popover")?.getBoundingClientRect();
 			if (r) {
 				rect = {
 					x: Math.round(r.x),
@@ -1082,7 +1072,7 @@ const Dock = memo(function Dock() {
 		}
 
 		invoke("set_menu_open", { open, rect }).catch(() => {});
-	}, [contextMenu, menuPos, showAddPopup, trayPopoverOpen, volumePopoverOpen, pinnedApps, activeApps, activeSubmenu, scale]);
+	}, [contextMenu, menuPos, showAddPopup, trayPanel, trayPanelSize, pinnedApps, activeApps, activeSubmenu, scale]);
 
 	const dockItems = useMemo(() => {
 		const runningMap = new Map();
@@ -1400,9 +1390,71 @@ const Dock = memo(function Dock() {
 		};
 	}, [dockDragDropOpen, scale, t]);
 
+	// Icons shrink first when the bar would be longer than the screen.
+	useLayoutEffect(() => {
+		const row = dockRef.current?.querySelector<HTMLElement>(".dock-reorder-container");
+		const icons = row?.querySelectorAll(".dock-icon-wrapper").length ?? 0;
+		if (!row || icons === 0) return;
+		const length = isVertical ? row.offsetHeight : row.offsetWidth;
+		const room = (isVertical ? window.innerHeight : viewportWidth) / scale - 48;
+		const natural = length + (dockIconSize - iconSize) * icons;
+		setIconSize(
+			natural > room
+				? Math.max(16, Math.floor(dockIconSize - (natural - room) / icons))
+				: dockIconSize
+		);
+	});
+
+	const settle = () => {
+		const bar = dockRef.current;
+		bar?.style.removeProperty("--dock-grow");
+		bar?.querySelectorAll<HTMLElement>("[data-swell]").forEach((el) => {
+			el.removeAttribute("data-swell");
+			el.style.removeProperty("--swell");
+			el.style.removeProperty("--swell-shift");
+		});
+	};
+	const magnify = (e: ReactPointerEvent) => {
+		const bar = dockRef.current;
+		if (!bar || !isExpanded || isHidden || e.pointerType === "touch") return;
+		if ((e.target as Element).closest(".preview-tooltip, .dock-stack-popover, .dock-popover")) return;
+		if (isDragging || trayPanel || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			return settle();
+		}
+		const items = [
+			...bar.querySelectorAll<HTMLElement>(
+				".dock-icon-wrapper, .dock-app-divider, .dock-custom-spacer, .dock-tray"
+			)
+		];
+		const start = bar.getBoundingClientRect();
+		const from = isVertical ? start.top : start.left;
+		// Layout positions leave out the shift the items already have.
+		const centres = items.map((el) => {
+			let at = (isVertical ? el.offsetHeight : el.offsetWidth) / 2;
+			for (let up: HTMLElement | null = el; up && up !== bar; up = up.offsetParent as HTMLElement | null)
+				at += isVertical ? up.offsetTop : up.offsetLeft;
+			return at;
+		});
+		const next = swell(
+			centres,
+			items.map((el) => el.classList.contains("dock-icon-wrapper")),
+			iconSize,
+			((isVertical ? e.clientY : e.clientX) - from) / scale
+		);
+		items.forEach((el, i) => {
+			el.dataset.swell = "";
+			el.style.setProperty("--swell", next.scale[i].toFixed(3));
+			el.style.setProperty("--swell-shift", `${next.shift[i].toFixed(2)}px`);
+		});
+		bar.style.setProperty("--dock-grow", `${isAdaptive ? 0 : next.grow.toFixed(2)}px`);
+	};
+	useEffect(() => {
+		if (isDragging || isHidden || trayPanel) settle();
+	}, [isDragging, isHidden, trayPanel]);
+
 	const iconVariants = {
 		idle: { y: 0, scale: 1 },
-		hover: { y: -5, scale: 1.1 },
+		hover: { y: 0, scale: 1 },
 		drag: { y: -10, scale: 1.1, opacity: 0.8 },
 		tap: { scale: 0.95 }
 	};
@@ -1454,52 +1506,23 @@ const Dock = memo(function Dock() {
 			onClick={closeMenu}
 			style={
 				{
-					"--dock-icon-size": `${dockIconSize}px`,
-					"--dock-img-size": `${Math.round(dockIconSize * (28 / 36))}px`,
-					"--dock-icon-only-img-size": `${Math.round(dockIconSize * (32 / 36))}px`,
-					"--dock-svg-size": `${Math.round(dockIconSize * (24 / 36))}px`,
+					"--dock-icon-size": `${iconSize}px`,
+					"--dock-img-size": `${Math.round(iconSize * (28 / 36))}px`,
+					"--dock-icon-only-img-size": `${Math.round(iconSize * (32 / 36))}px`,
+					"--dock-svg-size": `${Math.round(iconSize * (24 / 36))}px`,
 					"--dock-base-height": `${dockBaseHeight}px`,
-					"--dock-bottom-offset": `${floatingOffset}px`
+					"--dock-bottom-offset": `${floatingOffset}px`,
+					"--dock-tint-alpha": ((1 - dockTransparency) * 0.95).toFixed(3),
+					"--dock-surface-opacity": Math.min(1, (1 - dockTransparency) * 2.2).toFixed(3)
 				} as CSSProperties
 			}
 		>
 			{showDockWings && (
 				<DockFixedWings
-					showTray={dockWingTray}
 					showMedia={dockWingMedia}
 					fullWidth={isAdaptive}
 					scale={scale}
-					lang={dir === "rtl" ? "ar" : "en"}
-					trayOpen={trayPopoverOpen}
-					volumeOpen={volumePopoverOpen}
-					initialTrayApps={cachedTrayApps}
-					sharedIcons={iconsRef.current}
-					onToggleTray={() => {
-						setVolumePopoverOpen(false);
-						setTrayPopoverOpen((prev) => !prev);
-					}}
-					onCloseTray={() => setTrayPopoverOpen(false)}
-					onToggleVolume={() => {
-						setTrayPopoverOpen(false);
-						setVolumePopoverOpen((prev) => !prev);
-					}}
-					onCloseVolume={() => setVolumePopoverOpen(false)}
-					labels={{
-						sound: t.dock.wingSound,
-						mute: t.dock.wingMute,
-						notifications: t.dock.wingNotifications,
-						tray: t.dock.wingTrayBtn,
-						trayLoading: t.dock.wingTrayLoading,
-						trayEmpty: t.dock.wingTrayEmpty,
-						trayOpenWindows: t.dock.wingTrayOpenWindows,
-						trayTitle: t.dock.wingTrayTitle,
-						trayOpen: t.dock.wingTrayOpen,
-						trayMenu: t.dock.wingTrayMenu,
-						trayQuit: t.dock.wingTrayQuit,
-						playPause: t.dock.wingPlayPause,
-						next: t.dock.wingNext,
-						audioOutput: t.dock.wingAudioOutput
-					}}
+					labels={{ playPause: t.dock.wingPlayPause, next: t.dock.wingNext }}
 					onMouseEnter={() => setIsDockHovered(true)}
 					onMouseLeave={() => setIsDockHovered(false)}
 				/>
@@ -1521,11 +1544,13 @@ const Dock = memo(function Dock() {
 				<motion.div
 					ref={dockRef}
 					layout
-					className={`dock ${isExpanded && !isHidden ? "dock-expanded" : ""} ${isImpacted && !isExpanded && !isHidden ? "dock-impacted" : ""} ${dockIconOnly ? "dock-icon-only" : ""} ${isAdaptive ? "dock-adaptive" : ""} ${isFloating ? "dock-floating" : ""}`}
+					className={`dock ${isExpanded && !isHidden ? "dock-expanded" : ""} ${isImpacted && !isExpanded && !isHidden ? "dock-impacted" : ""} ${dockIconOnly ? "dock-icon-only" : ""} ${isAdaptive ? "dock-adaptive" : ""} ${isFloating ? "dock-floating" : ""} ${dockStyle === "simple" ? "dock-flat" : ""} ${dockShadow ? "" : "dock-no-shadow"} ${dockTransparency > 0.8 ? "dock-clear" : ""}`}
 					onMouseEnter={() => {
 						if (dockMode === "work" && isHidden) return;
 						setIsDockHovered(true);
 					}}
+					onPointerMove={magnify}
+					onPointerLeave={settle}
 					onMouseLeave={() => {
 						setIsDockHovered(false);
 						setHoveredApp(null);
@@ -1584,49 +1609,49 @@ const Dock = memo(function Dock() {
 							? 0
 							: isFloating
 								? (isImpacted || isExpanded) && !isHidden && isVisible
-									? 18
+									? barRadius
 									: 17
 								: dockPosition === "left"
 									? 0
 									: (isImpacted || isExpanded) && !isHidden && isVisible
-										? 18
+										? barRadius
 										: 17,
 						borderTopRightRadius: isAdaptive
 							? 0
 							: isFloating
 								? (isImpacted || isExpanded) && !isHidden && isVisible
-									? 18
+									? barRadius
 									: 17
 								: dockPosition === "right"
 									? 0
 									: (isImpacted || isExpanded) && !isHidden && isVisible
-										? 18
+										? barRadius
 										: 17,
 						borderBottomLeftRadius: isAdaptive
 							? 0
 							: isFloating
 								? (isImpacted || isExpanded) && !isHidden && isVisible
-									? 18
+									? barRadius
 									: 17
 								: dockPosition === "left" || dockPosition === "bottom"
 									? (isImpacted || isExpanded) && !isHidden && isVisible
 										? 0
 										: 17
 									: (isImpacted || isExpanded) && !isHidden && isVisible
-										? 18
+										? barRadius
 										: 17,
 						borderBottomRightRadius: isAdaptive
 							? 0
 							: isFloating
 								? (isImpacted || isExpanded) && !isHidden && isVisible
-									? 18
+									? barRadius
 									: 17
 								: dockPosition === "right" || dockPosition === "bottom"
 									? (isImpacted || isExpanded) && !isHidden && isVisible
 										? 0
 										: 17
 									: (isImpacted || isExpanded) && !isHidden && isVisible
-										? 18
+										? barRadius
 										: 17,
 						opacity: isVisible ? 1 : 0,
 						scale: scale
@@ -1650,7 +1675,7 @@ const Dock = memo(function Dock() {
 					}}
 					onContextMenu={(e) => handleContextMenu(e, null)}
 				>
-					<EdgeSurface edge={dockPosition} flares={!isAdaptive && !isFloating && isExpanded && !isHidden} />
+					<div className="dock-surface" aria-hidden="true" />
 					<AnimatePresence>
 						{isExpanded && (
 							<motion.div
@@ -2265,6 +2290,20 @@ const Dock = memo(function Dock() {
 										{dockExtras.map((extra) => renderExtra(extra))}
 									</>
 								)}
+								<DockTray
+									vertical={isVertical}
+									position={dockPosition}
+									scale={scale}
+									apps={cachedTrayApps}
+									icons={iconsRef.current}
+									panel={trayPanel}
+									onPanel={(panel) => {
+										setContextMenu(null);
+										setShowAddPopup(false);
+										setTrayPanel(panel);
+									}}
+									onPanelResize={() => setTrayPanelSize((n) => n + 1)}
+								/>
 							</motion.div>
 						)}
 					</AnimatePresence>

@@ -2088,7 +2088,7 @@ unsafe extern "system" fn mouse_hook_proc(
                     .get()
                     .or_else(|| WINDOW_CHANGE_APP_HANDLE.get())
                 {
-                    crate::converter::emit_converter_flip_throttled(app);
+                    crate::converter::handle_converter_flip_scroll(delta, app);
                 }
                 return windows::Win32::Foundation::LRESULT(1);
             }
@@ -2104,7 +2104,7 @@ unsafe extern "system" fn mouse_hook_proc(
                     .get()
                     .or_else(|| WINDOW_CHANGE_APP_HANDLE.get())
                 {
-                    crate::converter::emit_converter_flip_throttled(app);
+                    crate::converter::handle_converter_flip_click(app);
                 }
                 return windows::Win32::Foundation::LRESULT(1);
             }

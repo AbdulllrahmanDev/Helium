@@ -1,466 +1,656 @@
-/* Shared layout for the notch's Wi-Fi and Bluetooth views, opened from the
-   controls panel's tiles. Sits below the notch's 36px top strip, like the
-   controls panel itself. */
-.qp {
-	position: absolute;
-	top: 36px;
-	left: 0;
-	width: 100%;
-	height: calc(100% - 36px);
-	box-sizing: border-box;
-	z-index: 2;
-	padding: 4px 12px 8px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	color: var(--helium-text, white);
-	border-radius: 0 0 18px 18px;
-	overflow: hidden;
-	font-size: 11px;
+/* The notch's home panel and the lists that open over it: Wi-Fi, Bluetooth, notifications. */
+.command-center-content-minimal.quick {
+	justify-content: flex-start;
+	align-items: stretch;
+	gap: 10px;
+	--q-on: color-mix(in srgb, var(--helium-accent) 20%, transparent);
+	font-family: "Segoe UI Variable Text", "Segoe UI", Tahoma, sans-serif;
+	white-space: normal;
 }
 
-.qp-header {
+.quick button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.quick :is(button, input):focus-visible {
+	outline: 2px solid var(--helium-accent);
+	outline-offset: 1px;
+}
+
+.quick[dir="rtl"] .q-flip {
+	scale: -1 1;
+}
+
+/* ---------- Connections ---------- */
+.q-net {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.q-tile {
+	display: flex;
+	height: 46px;
+	border-radius: 12px;
+	background: var(--helium-group-bg);
+	overflow: hidden;
+	transition: background 0.15s;
+}
+
+.q-tile.on {
+	background: var(--q-on);
+}
+
+.q-tile[aria-busy="true"] .q-ico {
+	animation: q-busy 1s ease-in-out infinite alternate;
+}
+
+.q-tile .q-main {
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 9px;
+	padding-inline: 9px 4px;
+	text-align: start;
+}
+
+.q-tile .q-more {
+	position: relative;
+	flex: 0 0 30px;
+	display: grid;
+	place-items: center;
+}
+
+.q-more::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	top: 12px;
+	bottom: 12px;
+	width: 1px;
+	background: var(--helium-border);
+}
+
+.q-more svg {
+	width: 14px;
+	height: 14px;
+	opacity: 0.8;
+}
+
+.q-tile button:hover,
+.quick .q-act:hover {
+	background: var(--helium-group-bg);
+}
+
+.quick .q-tile button:focus-visible {
+	outline-offset: -3px;
+	border-radius: 12px;
+}
+
+.q-ico {
+	flex: 0 0 28px;
+	height: 28px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	background: var(--helium-border);
+}
+
+.q-ico svg {
+	width: 15px;
+	height: 15px;
+}
+
+:is(.q-tile, .q-row).on .q-ico {
+	background: var(--helium-accent);
+	color: var(--helium-on-accent);
+}
+
+.q-txt {
+	min-width: 0;
+	display: grid;
+}
+
+.q-txt > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.q-txt b {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.q-txt span {
+	font-size: 10.5px;
+	line-height: 1.45;
+	color: var(--helium-text-muted);
+}
+
+/* ---------- Dock and notch modes ---------- */
+.q-modes {
+	padding: 0 9px;
+	border-radius: 12px;
+	background: var(--helium-group-bg);
+}
+
+.q-mode {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 38px;
+}
+
+.q-mode + .q-mode {
+	border-top: 1px solid var(--helium-border);
+}
+
+.q-mode > svg {
+	width: 15px;
+	height: 15px;
 	flex: none;
 }
 
-.qp-title {
+.q-mode > span {
 	flex: 1;
-	font-size: 12px;
+	font-size: 11.5px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.q-seg {
+	display: grid;
+	grid-template-columns: repeat(4, 56px);
+	padding: 2px;
+	border-radius: 8px;
+	background: var(--helium-group-bg);
+}
+
+.q-seg button {
+	height: 24px;
+	border-radius: 6px;
+	font-size: 11px;
+	line-height: 1;
+}
+
+.q-seg button:hover {
+	background: var(--helium-border);
+}
+
+.q-seg button[aria-pressed="true"] {
+	background: var(--helium-accent);
+	color: var(--helium-on-accent);
 	font-weight: 600;
 }
 
-.qp-icon-btn {
-	width: 24px;
-	height: 24px;
-	padding: 0;
+/* ---------- Volume and brightness ---------- */
+.q-levels {
+	display: grid;
+	gap: 4px;
+	padding: 0 9px;
+}
+
+.q-level {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	border: none;
-	border-radius: 8px;
-	background: transparent;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
+	gap: 10px;
+	height: 24px;
+	font-size: 11px;
+}
+
+.q-level > svg {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+
+.q-level > span {
+	width: 52px;
+	font-weight: 600;
+}
+
+.q-level output {
+	width: 34px;
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.q-level input {
+	--fill: color-mix(in srgb, var(--helium-text) 78%, transparent);
+	flex: 1;
+	min-width: 0;
+	height: 24px;
+	margin: 0;
+	appearance: none;
+	background: none;
+	border-radius: 6px;
 	cursor: pointer;
-	transition:
-		background 0.15s ease,
-		color 0.15s ease;
 }
 
-.qp-icon-btn:hover:not(:disabled) {
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
-	color: var(--helium-text, white);
+.q-level input::-webkit-slider-runnable-track {
+	height: 6px;
+	border-radius: 3px;
+	background: linear-gradient(to right, var(--fill) var(--p), var(--helium-border) var(--p));
 }
 
-.qp-icon-btn:disabled {
-	opacity: 0.4;
-	cursor: default;
+.quick[dir="rtl"] .q-level input::-webkit-slider-runnable-track {
+	background: linear-gradient(to left, var(--fill) var(--p), var(--helium-border) var(--p));
 }
 
-.qp-icon-btn svg {
+.q-level input::-webkit-slider-thumb {
+	appearance: none;
+	width: 12px;
+	height: 12px;
+	margin-top: -3px;
+	border-radius: 50%;
+	background: var(--helium-text);
+}
+
+/* ---------- Actions ---------- */
+.q-acts {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	gap: 4px;
+	padding-top: 8px;
+	border-top: 1px solid var(--helium-border);
+}
+
+.quick .q-act {
+	position: relative;
+	min-width: 0;
+	height: 48px;
+	border-radius: 10px;
+	display: grid;
+	justify-items: center;
+	align-content: center;
+	gap: 4px;
+}
+
+.q-act svg {
+	width: 17px;
+	height: 17px;
+}
+
+.q-act span {
+	font-size: 10.5px;
+	line-height: 1.35;
+	white-space: nowrap;
+}
+
+.quick .q-act[aria-pressed="true"] {
+	background: var(--q-on);
+}
+
+.q-act[aria-pressed="true"] svg {
+	color: var(--helium-accent);
+	fill: currentColor;
+}
+
+/* Past notifications are waiting. */
+.q-act[data-new]::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	left: calc(50% + 6px);
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #ff7a1a;
+}
+
+/* ---------- Lists over the home panel ---------- */
+.command-center-content-minimal.q-view {
+	gap: 6px;
+}
+
+.q-view :is(h2, h3, ul, p) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.q-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+	height: 34px;
+}
+
+.q-head h2 {
+	flex: 1;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.quick .q-back {
+	width: 32px;
+	height: 32px;
+	flex: none;
+	border-radius: 9px;
+	display: grid;
+	place-items: center;
+}
+
+.quick .q-back:hover {
+	background: var(--helium-group-bg);
+}
+
+.quick .q-back[aria-pressed="true"] {
+	background: var(--helium-accent);
+	color: var(--helium-on-accent);
+}
+
+.q-back svg {
+	width: 16px;
+	height: 16px;
+}
+
+.quick .q-sw {
+	position: relative;
+	width: 38px;
+	height: 22px;
+	flex: none;
+	margin-inline-end: 4px;
+	border-radius: 11px;
+	background: var(--helium-border);
+	box-shadow: inset 0 0 0 1px var(--helium-text-muted);
+}
+
+.q-sw::after {
+	content: "";
+	position: absolute;
+	top: 4px;
+	inset-inline-start: 4px;
 	width: 14px;
 	height: 14px;
-}
-
-/* On/off switch for the radio. */
-.qp-switch {
-	position: relative;
-	width: 30px;
-	height: 17px;
-	margin-left: 4px;
-	padding: 0;
-	border: none;
-	border-radius: 9px;
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.15));
-	cursor: pointer;
-	transition: background 0.2s ease;
-}
-
-.qp-switch span {
-	position: absolute;
-	top: 2px;
-	left: 2px;
-	width: 13px;
-	height: 13px;
 	border-radius: 50%;
-	background: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
-	transition:
-		transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-		background 0.2s ease;
+	background: var(--helium-text);
+	transition: translate 0.15s;
 }
 
-.qp-switch.on {
-	background: var(--helium-text, white);
+.quick .q-sw[aria-checked="true"] {
+	background: var(--helium-accent);
+	box-shadow: none;
 }
 
-.qp-switch.on span {
-	transform: translateX(13px);
-	background: var(--helium-bg-expanded, black);
+.q-sw[aria-checked="true"]::after {
+	background: var(--helium-on-accent);
+	translate: 16px 0;
 }
 
-.qp-switch:disabled {
+[dir="rtl"] .q-sw[aria-checked="true"]::after {
+	translate: -16px 0;
+}
+
+.quick .q-sw:disabled {
 	opacity: 0.5;
 	cursor: wait;
 }
 
-.qp-body {
+.q-list {
 	flex: 1;
 	min-height: 0;
-	display: flex;
-	flex-direction: column;
-}
-
-.qp-list {
-	list-style: none;
-	margin: 0;
-	padding: 0 2px 0 0;
 	overflow-y: auto;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--helium-border) transparent;
+	padding-inline-end: 4px;
 }
 
-/* Same thin themed scrollbar as the dock's app popup. Setting the standard
-   scrollbar-width would make Chromium ignore these. */
-.qp-list::-webkit-scrollbar {
-	width: 4px;
-}
-
-.qp-list::-webkit-scrollbar-track {
-	background: transparent;
-}
-
-.qp-list::-webkit-scrollbar-thumb {
-	background: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.1));
-	border-radius: 2px;
-}
-
-.qp-list::-webkit-scrollbar-button {
-	display: none;
-}
-
-.qp-row {
-	border-radius: 10px;
-	transition: background 0.15s ease;
-}
-
-.qp-row.expanded {
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
-}
-
-.qp-row-main {
-	width: 100%;
+.q-list h3 {
 	display: flex;
 	align-items: center;
-	gap: 9px;
-	padding: 5px 8px;
-	border: none;
-	border-radius: 10px;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
+	gap: 7px;
+	padding: 6px 9px 4px;
+	color: var(--helium-text-muted);
+	font-size: 11px;
+	font-weight: 600;
 }
 
-.qp-row:not(.expanded) .qp-row-main:hover {
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
+.q-list ul + h3 {
+	padding-top: 12px;
 }
 
-.qp-row-icon {
-	flex: none;
-	width: 24px;
-	height: 24px;
+.q-row {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
-	border-radius: 50%;
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.08));
+	border-radius: 11px;
 }
 
-.qp-row-icon svg {
-	width: 13px;
-	height: 13px;
+.q-row + .q-row {
+	margin-top: 2px;
 }
 
-.qp-row.active .qp-row-icon {
-	background: var(--helium-text, white);
-	color: var(--helium-bg-expanded, black);
+.q-row.on {
+	background: var(--q-on);
 }
 
-.qp-row-text {
+.quick .q-rm {
 	flex: 1;
 	min-width: 0;
+	height: 46px;
 	display: flex;
-	flex-direction: column;
-	line-height: 1.25;
-}
-
-.qp-row-name {
-	font-weight: 600;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.qp-row-sub {
-	font-size: 9.5px;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
-}
-
-.qp-row-badge {
-	flex: none;
-	width: 11px;
-	height: 11px;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.45));
-}
-
-.qp-row-actions {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 0 8px 8px 41px;
-}
-
-.qp-btn-row {
-	display: flex;
-	gap: 6px;
-}
-
-.qp-btn {
-	min-width: 64px;
-	height: 24px;
-	padding: 0 10px;
-	display: inline-flex;
 	align-items: center;
-	justify-content: center;
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.1));
-	border-radius: 8px;
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
-	color: var(--helium-text, white);
-	font: inherit;
-	font-size: 10.5px;
-	font-weight: 600;
-	cursor: pointer;
-	transition:
-		background 0.15s ease,
-		opacity 0.15s ease;
+	gap: 10px;
+	padding-inline: 9px;
+	border-radius: 11px;
+	text-align: start;
 }
 
-.qp-btn:hover:not(:disabled) {
-	background: var(--helium-border, rgba(255, 255, 255, 0.14));
+.quick button.q-rm:not(:disabled):hover {
+	background: var(--helium-group-bg);
 }
 
-.qp-btn.primary {
-	background: var(--helium-text, white);
-	border-color: var(--helium-text, white);
-	color: var(--helium-bg-expanded, black);
-}
-
-.qp-btn.primary:hover:not(:disabled) {
-	opacity: 0.9;
-	background: var(--helium-text, white);
-}
-
-.qp-btn:disabled {
-	opacity: 0.45;
+.quick button.q-rm:disabled {
 	cursor: default;
 }
 
-.qp-btn svg {
-	width: 13px;
-	height: 13px;
+.quick button.q-rm:focus-visible {
+	outline-offset: -2px;
 }
 
-.qp-input {
-	height: 26px;
-	padding: 0 9px;
-	box-sizing: border-box;
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.14));
-	border-radius: 8px;
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.06));
-	color: var(--helium-text, white);
-	font: inherit;
-	outline: none;
-}
-
-.qp-input:focus {
-	border-color: var(--helium-text-muted, rgba(255, 255, 255, 0.5));
-}
-
-.qp-note {
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
-	font-size: 10px;
-}
-
-.qp-error {
-	padding: 0 8px 7px 41px;
-	color: #ff8a80;
-	font-size: 10px;
-}
-
-.qp-empty {
+.q-row .q-txt {
 	flex: 1;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	padding: 0 24px;
-	text-align: center;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
 }
 
-.qp-empty > svg {
-	width: 18px;
-	height: 18px;
+.q-row.busy .q-ico {
+	animation: q-busy 1s ease-in-out infinite alternate;
 }
 
-.qp-footer {
-	flex: none;
-	align-self: center;
-	padding: 2px 8px;
-	border: none;
-	border-radius: 6px;
-	background: transparent;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.55));
-	font: inherit;
-	font-size: 10px;
-	cursor: pointer;
-}
-
-.qp-footer:hover {
-	color: var(--helium-text, white);
-}
-
-.qp-spin {
-	animation: qp-spin 0.9s linear infinite;
-}
-
-@keyframes qp-spin {
+@keyframes q-busy {
 	to {
-		transform: rotate(360deg);
+		opacity: 0.35;
 	}
 }
 
-.qp-row-main:disabled {
+.q-lock {
+	width: 13px;
+	height: 13px;
+	flex: none;
+	opacity: 0.7;
+}
+
+.quick .q-btn {
+	height: 30px;
+	padding: 0 12px;
+	border-radius: 8px;
+	background: var(--helium-border);
+	font-size: 11.5px;
+	white-space: nowrap;
+}
+
+.q-row > .q-btn {
+	margin-inline-end: 8px;
+}
+
+.quick .q-btn.pri {
+	background: var(--helium-accent);
+	color: var(--helium-on-accent);
+	font-weight: 600;
+}
+
+.quick .q-btn:disabled {
+	opacity: 0.5;
 	cursor: default;
 }
 
-/* A pairing PIN, spaced so it's easy to compare with the device's. */
-.qp-pin {
-	color: var(--helium-text, white);
+/* Forget, remove, dismiss: out of the way until the row is pointed at. */
+.q-row > .q-back {
+	margin-inline-end: 4px;
+}
+
+.q-row > .q-quiet {
+	opacity: 0;
+}
+
+/* It takes the padlock's place, so padlocks stay in one column. */
+.q-row:not(.on) {
+	position: relative;
+}
+
+.q-row:not(.on) > .q-quiet {
+	position: absolute;
+	top: 7px;
+	inset-inline-end: 0;
+}
+
+.q-row:is(:hover, :focus-within) > .q-rm:has(+ .q-quiet) .q-lock {
+	opacity: 0;
+}
+
+.q-row:hover > .q-quiet,
+.q-row:focus-within > .q-quiet {
+	opacity: 1;
+}
+
+.q-row > .q-back svg {
+	width: 14px;
+	height: 14px;
+}
+
+.q-more-row {
+	flex: 0 0 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 9px 9px;
+	box-sizing: border-box;
+	font-size: 11.5px;
+}
+
+.q-more-row > span {
+	flex: 1;
+}
+
+.q-more-row input {
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	box-sizing: border-box;
+	padding: 0 10px;
+	border: 1px solid var(--helium-border);
+	border-radius: 8px;
+	background: var(--helium-group-bg);
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+}
+
+.q-more-row input::placeholder {
+	color: var(--helium-text-muted);
+}
+
+.quick[dir="rtl"] .q-more-row input:placeholder-shown {
+	text-align: right;
+}
+
+.q-pin {
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.08em;
 }
 
-[dir="rtl"] .qp-switch {
-	direction: ltr;
-	margin-left: 0;
-	margin-right: 4px;
+.q-error {
+	flex: 0 0 100%;
+	padding: 0 9px 8px 47px;
+	box-sizing: border-box;
+	color: #ff9d94;
+	font-size: 11px;
 }
 
-/* ─── Per-App Notification Grouping & Muting ────────────────────────────── */
-
-.notif-muted-bar {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin-bottom: 4px;
+.quick[dir="rtl"] .q-error {
+	padding: 0 47px 8px 9px;
 }
 
-.notif-muted-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 6px;
-	border-radius: 999px;
-	border: 1px solid var(--helium-border, rgba(255, 255, 255, 0.12));
-	background: var(--helium-group-bg, rgba(255, 255, 255, 0.04));
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.7));
-	font-size: 9px;
-	cursor: pointer;
+.light-mode .q-error {
+	color: #b42318;
 }
 
-.notif-groups-list {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.notif-group {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-}
-
-.notif-group-header {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	padding: 2px 4px;
-	font-size: 10px;
-	font-weight: 600;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.75));
-	cursor: pointer;
-}
-
-.notif-group-name {
+.q-none {
 	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 10px;
+	padding: 0 24px;
+	color: var(--helium-text-muted);
+	font-size: 12px;
+	text-align: center;
+}
+
+.q-list .q-none {
+	padding: 10px;
+}
+
+/* ---------- Past notifications ---------- */
+.q-list h3 i {
+	width: 18px;
+	height: 18px;
+	border-radius: 5px;
+	display: grid;
+	place-items: center;
+	background: var(--helium-border);
+	font-size: 10.5px;
+	font-style: normal;
+}
+
+.q-list h3 bdi {
+	flex: 1;
+}
+
+.quick[dir="rtl"] .q-list h3 bdi {
+	text-align: right;
+}
+
+.q-list h3 .q-back {
+	width: 24px;
+	height: 24px;
+}
+
+.q-list h3 .q-back svg {
+	width: 13px;
+	height: 13px;
+}
+
+.q-ago {
+	color: var(--helium-text-muted);
+	font-size: 10.5px;
 	white-space: nowrap;
 }
 
-.notif-group-count {
-	font-size: 9px;
-	opacity: 0.65;
-}
-
-.notif-group-mute {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding: 2px;
-	border: none;
-	background: transparent;
-	color: var(--helium-text-muted, rgba(255, 255, 255, 0.6));
-	cursor: pointer;
-}
-
-.notif-group-mute.muted {
-	color: var(--helium-text, #ffffff);
-	opacity: 0.9;
-}
-
-.notif-group-chevron {
-	transition: transform 0.15s ease;
-}
-
-.notif-group-chevron.collapsed {
-	transform: rotate(-90deg);
-}
-
-/* ─── Scrollable Notifications Body ─────────────────────────────────────── */
-
-.notif-scroll-body {
-	overflow-y: auto;
-	overflow-x: hidden;
-	padding-inline-end: 2px;
-	scrollbar-width: thin;
-	scrollbar-color: var(--helium-scrollbar-thumb, rgba(255, 255, 255, 0.2)) transparent;
-}
-
-.notif-scroll-body .notif-inbox-list {
-	overflow: visible;
-	flex: none;
-}
-
-.qp-footer {
-	flex: none;
-	position: relative;
-	z-index: 2;
+@media (prefers-reduced-motion: reduce) {
+	.q-ico {
+		animation: none !important;
+	}
 }
