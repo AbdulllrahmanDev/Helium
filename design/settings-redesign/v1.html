@@ -1,0 +1,2152 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-tone="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Helium settings redesign: Emission</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='34 32 190 190'%3E%3Cg fill='%232563EB'%3E%3Cpath d='M46.9 149.7A84 84 0 0 1 142.6 45.3 11 11 0 0 1 138.8 66.9 62 62 0 0 0 68.1 144 11 11 0 0 1 46.9 149.7ZM210.7 113.4A84 84 0 0 1 106.3 209.1 11 11 0 0 1 112 187.9 62 62 0 0 0 189.1 117.2 11 11 0 0 1 210.7 113.4Z'/%3E%3Ccircle cx='76.4' cy='179.6' r='16'/%3E%3C/g%3E%3Ccircle cx='190' cy='66' r='24' fill='%23F97316'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Syne;font-weight:800;font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}
+
+/* ---------- Tokens ----------
+   One hue per area of the app, each named after a line in helium's
+   emission spectrum. bright = fields + dark theme, deep = light theme. */
+:root{
+  --app:#FFC640;   --app-d:#734900;    /* 588 nm: Helium itself */
+  --notch:#7AA5FF; --notch-d:#1D4ED8;  /* 447 nm: notch */
+  --dock:#4FD58B;  --dock-d:#085C35;   /* 501 nm: dock */
+  --edge:#45D0E0;  --edge-d:#0A6674;   /* 492 nm: side overlays */
+  --mouse:#FF8364; --mouse-d:#9A2D0F;  /* 668 nm: mouse */
+  --tools:#FF86A8; --tools-d:#AE214B;  /* 706 nm: tasks, AI, automations, translator */
+  --ink:#0B1020;
+  --danger:#FFAFA7;
+  --display:Syne,"Segoe UI Variable Display","Segoe UI",sans-serif;
+  --text-font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --r:8px;
+}
+html[data-tone=dark]{color-scheme:dark;--bg:13,18,32;--fg:#EEF2FB;--mut:#BCC6DB;--hair:rgba(170,190,240,.15);--ctl:rgba(170,190,240,.13);--ctl2:rgba(170,190,240,.22);--side:rgba(4,8,18,.34);--pop:#1A2238}
+html[data-tone=light]{color-scheme:light;--bg:247,249,253;--fg:#121A2C;--mut:#46526B;--hair:rgba(24,40,90,.15);--ctl:rgba(24,40,90,.09);--ctl2:rgba(24,40,90,.16);--side:rgba(255,255,255,.42);--pop:#fff;--danger:#8F1A14}
+[data-fam=app]{--c:var(--app);--cd:var(--app-d)}
+[data-fam=notch]{--c:var(--notch);--cd:var(--notch-d)}
+[data-fam=dock]{--c:var(--dock);--cd:var(--dock-d)}
+[data-fam=edge]{--c:var(--edge);--cd:var(--edge-d)}
+[data-fam=mouse]{--c:var(--mouse);--cd:var(--mouse-d)}
+[data-fam=tools]{--c:var(--tools);--cd:var(--tools-d)}
+[data-fam]{--a:var(--c);--on:var(--ink)}
+html[data-tone=light] [data-fam]{--a:var(--cd);--on:#fff}
+
+[lang=ar]{--display:"Segoe UI",Tahoma,sans-serif;--text-font:"Segoe UI",Tahoma,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;font:400 13px/1.4 var(--text-font);background:#2453C9;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+h1,h2,p{margin:0}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ---------- Desktop ---------- */
+.wall{position:fixed;inset:0;width:100%;height:100%}
+#notch,#dock{position:fixed;background:#05070D;color:#F2F5FC;z-index:5}
+#notch{top:0;height:32px;display:flex;align-items:center;gap:16px;padding:0 16px;border-radius:0 0 16px 16px;font-size:12px;font-weight:600;white-space:nowrap;transition:top .25s,border-radius .25s,opacity .2s}
+#notch.float{top:8px;border-radius:16px}
+#notch.wide{left:0!important;right:0!important;transform:none!important;border-radius:0;justify-content:space-between;top:0}
+#notch .st{display:flex;align-items:center;gap:5px;color:#C9D2E6;font-variant-numeric:tabular-nums}
+#notch .st .i{width:13px;height:13px}
+#notch .say{color:var(--c);display:flex;gap:8px;align-items:center}
+#notch time{font-variant-numeric:tabular-nums}
+#dock{display:flex;align-items:center;gap:6px;padding:7px 10px;transition:bottom .25s,opacity .2s}
+#dock button,#dock .drv{position:relative;display:grid;place-items:center;border-radius:9px;color:var(--ink);background:var(--c);transition:transform .15s}
+#dock button:hover{transform:translateY(-3px)}
+#dock button:focus-visible{outline-color:#fff}
+#dock.bare button:not(.start){background:none;color:var(--c)}
+#dock .start{background:none!important}
+#dock .run::after{content:"";position:absolute;bottom:-5px;width:4px;height:4px;border-radius:2px;background:#F2F5FC}
+#dock .run.on::after{width:14px;background:var(--app)}
+#dock hr{width:1px;height:24px;border:0;margin:0 3px;background:rgba(255,255,255,.24)}
+#dock.v{flex-direction:column;padding:10px 7px}
+#dock.v hr{width:24px;height:1px;margin:3px 0}
+.hud{position:fixed;top:50%;transform:translateY(-50%);display:flex;gap:6px;z-index:4}
+.hud.l{left:0}.hud.r{right:0}
+.hud div{width:34px;height:150px;background:#05070D;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;padding:9px 0;color:#F2F5FC}
+.hud b{width:6px;flex:1;border-radius:3px;background:linear-gradient(to top,var(--edge) var(--v),rgba(255,255,255,.2) var(--v))}
+
+/* ---------- Window ---------- */
+.win{position:fixed;z-index:3;display:flex;flex-direction:column;overflow:hidden;resize:both;min-width:min(320px,100vw);min-height:300px;max-width:100vw;border-radius:12px;color:var(--fg);background:rgba(var(--bg),var(--op,.8));backdrop-filter:blur(28px) saturate(130%);border:1px solid var(--hair);box-shadow:0 18px 48px rgba(4,10,36,.38);container:win/inline-size}
+.win.max{left:0!important;top:0!important;width:100vw!important;height:100vh!important;border-radius:0;z-index:6}
+.bar{display:flex;align-items:stretch;height:40px;flex:none;border-bottom:1px solid var(--hair);touch-action:none}
+.bar .nm{display:flex;align-items:center;gap:8px;padding-inline:14px;font-weight:600;width:188px}
+.bar .nm svg{width:18px;height:18px}
+/* The spectrum: every helium line at its true wavelength; the lit one is where you are. */
+.spec{flex:1;position:relative;direction:ltr;min-width:0;margin-inline:16px 24px}
+.spec i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--a);opacity:.5;transition:width .3s,margin .3s,opacity .3s}
+.spec i.on{width:18px;margin-left:-9px;opacity:1}
+.wc{display:flex;align-items:center;gap:4px;padding-inline:8px}
+.wc button{width:30px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--mut)}
+.wc button:hover{background:var(--ctl2);color:var(--fg)}
+.wc button.x:hover{background:#C4302B;color:#fff}
+.wc .i{width:14px;height:14px}
+.body{flex:1;display:flex;min-height:0}
+
+.side{width:188px;flex:none;display:flex;flex-direction:column;background:var(--side);border-inline-end:1px solid var(--hair)}
+.find{position:relative;padding:10px 10px 6px}
+.find .i{position:absolute;inset-inline-start:19px;top:19px;width:14px;height:14px;color:var(--mut);pointer-events:none}
+.find input{width:100%;height:32px;border:1px solid transparent;border-radius:var(--r);background:var(--ctl);padding-inline:30px 8px;font-size:12px}
+.find input::placeholder{color:var(--mut);opacity:1}
+.find input:hover{background:var(--ctl2)}
+.nav{flex:1;overflow-y:auto;padding:4px 10px 12px;scrollbar-width:thin;scrollbar-color:var(--ctl2) transparent}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;min-height:31px;padding:4px 8px;border-radius:var(--r)}
+.nav button>.i:first-child{color:var(--a)}
+.nav button:hover{background:var(--ctl)}
+.nav button[aria-current=page]{background:var(--c);color:var(--ink);font-weight:600}
+.nav button[aria-current=page] .i{color:var(--ink)}
+.nav button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav .chev{width:14px;height:14px;color:var(--mut);transition:transform .2s}
+.nav [aria-expanded=true] .chev{transform:rotate(180deg)}
+.nav .sub{margin-inline-start:15px;padding-inline-start:7px;border-inline-start:2px solid var(--a)}
+.nav .gap{height:10px}
+.nav .bad{flex:none;background:var(--danger);color:var(--ink);border-radius:9px;min-width:18px;padding:0 5px;text-align:center;font-size:11px;font-weight:700}
+html[data-tone=light] .nav .bad{color:#fff}
+.nav .hit{align-items:flex-start;flex-direction:column;gap:0;border-inline-start:3px solid var(--a);border-radius:2px var(--r) var(--r) 2px;margin-bottom:4px}
+.nav .hit span{white-space:normal;flex:none}
+.nav .hit small,.none{color:var(--mut);font-size:11.5px}
+.none{padding:10px 8px}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.stage{flex:none;height:128px;position:relative;overflow:hidden;background:var(--c);color:var(--ink);display:flex}
+.stage .t{flex:1;min-width:0;padding:0 0 16px 0;padding-inline-start:20px;align-self:flex-end;z-index:1}
+.stage h1{font:800 25px/1.08 var(--display);letter-spacing:-.01em;text-wrap:balance}
+.stage p{margin-top:5px;font-weight:500;font-size:12.5px;max-width:30ch}
+.scene{width:250px;flex:none;position:relative;margin-inline-end:20px}
+/* The island: the one black shape Helium is known for */
+.isl{position:absolute;top:0;inset-inline:0;background:#05070D;color:#F2F5FC;border-radius:0 0 20px 20px;padding:12px 16px 14px;font-size:12px;display:grid;gap:8px}
+.isl .ln{display:flex;align-items:center;gap:8px;min-width:0}
+.isl .ln>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.isl .c,.isl .i.c{color:var(--c)}
+.isl small{color:#AEB9D1;font-size:11.5px}
+.isl b.big{font:700 28px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.meter{height:5px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--v),rgba(255,255,255,.2) var(--v))}
+[dir=rtl] .meter{background:linear-gradient(to left,var(--c) var(--v),rgba(255,255,255,.2) var(--v))}
+.eq{display:flex;gap:3px;align-items:flex-end;height:22px}
+.eq i{width:3px;height:100%;background:var(--c);border-radius:2px;transform-origin:bottom;animation:eq 1s ease-in-out infinite alternate}
+@keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+.keys{display:inline-flex;gap:4px;direction:ltr;align-items:center;flex-wrap:wrap}
+kbd{font:600 11.5px/1 var(--text-font);padding:5px 7px;border-radius:5px;background:var(--ctl);border:1px solid var(--hair);border-bottom-width:2px;white-space:nowrap}
+.stage .keys kbd{font-size:17px;padding:13px 16px;border-radius:9px;background:#05070D;color:#F2F5FC;border-color:#05070D}
+.mid{position:absolute;inset:0;display:grid;place-items:center}
+.mini{position:absolute;inset:14px 0 0;background:#2453C9;border-radius:10px 10px 0 0;overflow:hidden;direction:ltr;border:3px solid #05070D;border-bottom:0}
+.mini.cor{border-radius:18px 18px 0 0}
+.mini>*{position:absolute;background:#05070D}
+.mini .n{top:0;height:12px;width:64px;border-radius:0 0 6px 6px}
+.mini .n.float{top:4px;border-radius:6px}
+.mini .n.fix{width:auto;left:0!important;right:0;transform:none!important;border-radius:0;top:0}
+.mini .d{display:flex;gap:4px;padding:4px 6px;align-items:center;justify-content:center}
+.mini .d i{border-radius:3px;background:var(--dock)}
+.mini .d i:nth-child(3n+1){background:var(--app)}.mini .d i:nth-child(3n){background:var(--notch)}
+.mini .w{border-radius:5px;left:50%;top:26px;width:104px;height:52px;transform:translateX(-50%);overflow:hidden;display:flex}
+.mini .w::before{content:"";width:28%;background:rgba(127,140,180,.3)}
+.mini .w::after{content:"";flex:1;height:36%;background:var(--app)}
+.mini .h{width:7px;height:34px;top:32px;border-radius:4px;background:linear-gradient(to top,var(--edge) 60%,#05070D 60%);outline:2px solid #05070D}
+
+.jump{flex:none;display:flex;gap:2px;padding:6px 12px;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}
+.jump button{padding:5px 8px;border-radius:6px;color:var(--mut);white-space:nowrap;font-size:12px}
+.jump button:hover{background:var(--ctl);color:var(--fg)}
+.jump button.on{color:var(--a);font-weight:600}
+.jump :focus-visible{outline-offset:-2px}
+.list{flex:1;overflow-y:auto;padding:0 20px 28px;scrollbar-width:thin;scrollbar-color:var(--ctl2) transparent;position:relative}
+.list h2{font-size:14px;font-weight:700;padding:20px 0 6px}
+.row{display:flex;align-items:center;gap:20px;min-height:52px;padding:9px 0;border-top:1px solid var(--hair)}
+.row .tx{flex:1;min-width:0}
+.row .lb{display:block;font-weight:500}
+.row .ds{display:block;color:var(--mut);font-size:12px;text-wrap:pretty;max-width:52ch}
+.row .ct{flex:none;display:flex;align-items:center;gap:8px;max-width:60%}
+.row.stack{flex-direction:column;align-items:stretch;gap:10px}
+.row.stack .ct{max-width:none;flex-wrap:wrap}
+.row.dng .lb{color:var(--danger)}
+.row.hit{animation:hit 1.6s}
+@keyframes hit{0%,50%{background:color-mix(in srgb,var(--a) 28%,transparent);box-shadow:-10px 0 0 color-mix(in srgb,var(--a) 28%,transparent),10px 0 0 color-mix(in srgb,var(--a) 28%,transparent)}}
+.note{border-top:1px solid var(--hair);padding:10px 0;color:var(--mut);font-size:12px;max-width:64ch}
+
+input[type=checkbox]{appearance:none;width:38px;height:22px;margin:0;border-radius:11px;background:var(--ctl2);border:1px solid var(--mut);position:relative;cursor:pointer;transition:background .15s;flex:none}
+input[type=checkbox]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:14px;height:14px;border-radius:7px;background:var(--fg);transition:inset-inline-start .15s,background .15s}
+input[type=checkbox]:checked{background:var(--c);border-color:var(--a)}
+input[type=checkbox]:checked::after{inset-inline-start:19px;background:var(--ink)}
+input[type=checkbox]:hover{box-shadow:0 0 0 3px var(--ctl)}
+.sel{position:relative;display:flex;min-width:0}
+.sel select{appearance:none;height:32px;max-width:230px;min-width:112px;border:1px solid transparent;border-radius:var(--r);background:var(--ctl);padding-inline:10px 30px;cursor:pointer;text-overflow:ellipsis}
+.sel select:hover{background:var(--ctl2)}
+.sel option{background:var(--pop);color:var(--fg)}
+.sel .i{position:absolute;inset-inline-end:9px;top:9px;width:14px;height:14px;pointer-events:none;color:var(--mut)}
+.seg{display:flex;padding:2px;border-radius:var(--r);background:var(--ctl)}
+.seg button{padding:5px 11px;border-radius:6px;color:var(--mut)}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed=true]{background:var(--c);color:var(--ink);font-weight:600}
+input[type=range]{appearance:none;width:140px;height:22px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--a) var(--p),var(--ctl2) var(--p))}
+[dir=rtl] input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to left,var(--a) var(--p),var(--ctl2) var(--p))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:8px;height:20px;margin-top:-7px;border-radius:4px;background:var(--fg)}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--a)}
+output{min-width:46px;text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+.btn{min-height:32px;padding:6px 13px;border-radius:var(--r);background:var(--ctl);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--ctl2)}
+.btn.pri{background:var(--c);color:var(--ink);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sq{width:32px;padding:0;display:grid;place-items:center}
+.btn.dng{color:var(--danger)}
+.btn:disabled{opacity:.45;cursor:default}
+.hk{min-height:32px;padding:3px 5px;border-radius:var(--r)}
+.hk:hover{background:var(--ctl)}
+.hk.rec{background:var(--c);color:var(--ink);padding-inline:12px;font-weight:600}
+input.tx{height:32px;width:210px;border:1px solid transparent;border-radius:var(--r);background:var(--ctl);padding:0 10px;user-select:text}
+input.tx:hover{background:var(--ctl2)}
+input.tx::placeholder{color:var(--mut);opacity:1}
+.chip{display:inline-flex;gap:6px;align-items:center;min-height:30px;padding:4px 11px;border-radius:15px;background:var(--ctl);color:var(--mut)}
+.chip .i{width:13px;height:13px}
+.chip:hover{background:var(--ctl2);color:var(--fg)}
+.chip[aria-pressed=true]{background:var(--c);color:var(--ink);font-weight:600}
+.chip:not([aria-pressed=true]) .ok{display:none}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+.pick button{border-radius:var(--r);padding:4px;border:2px solid transparent;font-size:12px}
+.pick button:hover{background:var(--ctl)}
+.pick button[aria-pressed=true]{border-color:var(--a);font-weight:600}
+.pick .sw{display:flex;height:50px;border-radius:5px;overflow:hidden;margin-bottom:5px;border:1px solid var(--hair)}
+.pick .sw i{flex:1}.pick .sw i:first-child{flex:0 0 30%}
+.pick .sw i+i{border-top:15px solid var(--c)}
+.icons{display:flex;gap:8px;flex-wrap:wrap}
+.icons button{width:44px;height:44px;border-radius:10px;background:#0B1020;border:2px solid transparent;display:grid;place-items:center;outline-offset:2px}
+.icons button:hover{background:#1A2440}
+.icons button[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 0 2px rgba(var(--bg),1) inset}
+.icons svg{width:26px;height:26px}
+.dots{display:flex;gap:6px}
+.dots button{width:24px;height:24px;border-radius:12px;border:1px solid var(--mut)}
+.dots button[aria-pressed=true]{box-shadow:0 0 0 2px rgba(var(--bg),1),0 0 0 4px var(--fg)}
+input[type=color]{width:44px;height:32px;padding:3px;border:0;border-radius:var(--r);background:var(--ctl);cursor:pointer}
+.warn{color:var(--danger);font-weight:600;display:inline-flex;gap:5px;align-items:center}
+
+dialog{color:var(--fg);background:var(--pop);border:1px solid var(--hair);border-radius:12px;padding:20px;max-width:360px}
+dialog::backdrop{background:rgba(4,8,20,.55)}
+dialog h2{font-size:16px}dialog p{margin:8px 0 18px;color:var(--mut)}
+dialog form{display:flex;gap:8px;justify-content:flex-end}
+
+/* Window narrower than its default: sidebar becomes an icon rail, then rows stack */
+@container win (max-width:640px){
+  .side,.bar .nm{width:56px}.bar .nm span{display:none}.bar .nm{justify-content:center}
+  .side:not(.open) .nav button span,.side:not(.open) .nav .chev,.side:not(.open) .nav .bad{display:none}
+  .side:not(.open) .nav button{justify-content:center;padding:4px 0}
+  .side:not(.open) .nav .sub{margin:0;padding:0;border:0}
+  .side:not(.open) .find input{color:transparent;padding:0;cursor:pointer}
+  .side:not(.open) .find input::placeholder{color:transparent}
+  .side:not(.open) .find .i{inset-inline-start:21px}
+  .side.open{width:220px;position:absolute;z-index:4;inset-block:40px 0;inset-inline-start:0;background:var(--pop)}
+  .body{padding-inline-start:0}
+}
+@container win (max-width:540px){
+  .scene{width:190px;margin-inline-end:12px}.stage .t{padding-inline-start:14px}.stage h1{font-size:20px}
+  .list{padding-inline:14px}
+  .row:not(.tg){flex-wrap:wrap;gap:8px 16px}.row:not(.tg) .tx{flex-basis:100%}.row:not(.tg) .ct{max-width:100%}
+  .pick{grid-template-columns:repeat(2,1fr)}
+}
+@container win (max-width:390px){.scene{display:none}.stage{height:88px}.spec{margin-inline:4px 8px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
+<symbol id="volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/></symbol>
+<symbol id="image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="square-check" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+<symbol id="square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+<symbol id="sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+<symbol id="battery-low" viewBox="0 0 24 24"><path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/></symbol>
+<symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="panel-top" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+<symbol id="video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/></symbol>
+<symbol id="clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="panel-bottom" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></symbol>
+<symbol id="panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+<symbol id="mouse-pointer" viewBox="0 0 24 24"><path d="M12.79 14.52a3 3 0 0 1 1.73-1.73l4.98-1.92a1 1 0 0 0-.13-1.8l-15-6a1 1 0 0 0-1.3 1.3l6 15a1 1 0 0 0 1.86-.01z"/><path d="M13.47 13.47 21 21"/></symbol>
+<symbol id="aperture" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/></symbol>
+<symbol id="arrow-right-left" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
+<symbol id="workflow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
+<symbol id="languages" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+<symbol id="keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+<symbol id="hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
+<symbol id="trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+<symbol id="memory-stick" viewBox="0 0 24 24"><path d="M12 12v-2"/><path d="M12 18v-2"/><path d="M16 12v-2"/><path d="M16 18v-2"/><path d="M2 11h1.5"/><path d="M20 18v-2"/><path d="M20.5 11H22"/><path d="M4 18v-2"/><path d="M8 12v-2"/><path d="M8 18v-2"/><rect x="2" y="6" width="20" height="10" rx="2"/></symbol>
+<symbol id="arrow-up-down" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+<symbol id="battery-medium" viewBox="0 0 24 24"><path d="M10 14v-4"/><path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/></symbol>
+<symbol id="he" viewBox="34 32 190 190"><g fill="var(--h1,#4C86FF)"><path d="M46.9 149.7 A84 84 0 0 1 142.6 45.3 A11 11 0 0 1 138.8 66.9 A62 62 0 0 0 68.1 144.0 A11 11 0 0 1 46.9 149.7 Z"/><path d="M210.7 113.4 A84 84 0 0 1 106.3 209.1 A11 11 0 0 1 112.0 187.9 A62 62 0 0 0 189.1 117.2 A11 11 0 0 1 210.7 113.4 Z"/><circle cx="76.4" cy="179.6" r="16"/></g><circle cx="190" cy="66" r="24" fill="var(--h2,#F97316)"/></symbol>
+</defs></svg>
+
+<!-- Wallpaper: the Helium mark, cropped huge -->
+<svg class="wall" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="1280" height="720" fill="#2453C9"/>
+  <circle cx="640" cy="430" r="560" fill="none" stroke="#1B43AC" stroke-width="150"/>
+  <circle cx="640" cy="430" r="300" fill="#3A6BE4"/>
+  <circle cx="1105" cy="118" r="128" fill="#FF8A3D"/>
+  <circle cx="150" cy="640" r="70" fill="#0F2F86"/>
+</svg>
+
+<div id="notch" data-fam="notch"></div>
+<div id="huds"></div>
+
+<main class="win" id="win" data-fam="app">
+  <div class="bar" id="bar">
+    <div class="nm"><svg><use href="#he"/></svg><span id="wt"></span></div>
+    <div class="spec" id="spec" aria-hidden="true"></div>
+    <div class="wc" id="wc"></div>
+  </div>
+  <div class="body">
+    <div class="side" id="side">
+      <div class="find"><svg class="i"><use href="#search"/></svg><input id="q" type="search" autocomplete="off"></div>
+      <nav class="nav" id="nav"></nav>
+    </div>
+    <div class="main">
+      <header class="stage"><div class="t"><h1 id="h"></h1><p id="sub"></p></div><div class="scene" id="scene" aria-hidden="true"></div></header>
+      <div class="jump" id="jump"></div>
+      <div class="list" id="list" tabindex="-1"></div>
+    </div>
+  </div>
+</main>
+<div id="dock"></div>
+<div class="sr" role="status" id="live"></div>
+<dialog id="dlg" data-fam="app"><h2 id="dt"></h2><p id="dp"></p><form method="dialog"><button class="btn" value="no" id="dn"></button><button class="btn pri" value="ok" id="dy"></button></form></dialog>
+
+<script>
+"use strict";
+/* Copy taken from src/i18n/en.ts and ar.ts */
+const STR={en:{"settingsWindow.title":"Settings",
+"settingsWindow.minimize":"Minimize",
+"settingsWindow.maximize":"Maximize Window",
+"settingsWindow.restore":"Restore Window",
+"settingsWindow.close":"Close Settings",
+"settingsWindow.saveError":"Changes could not be saved. Your saved settings have been restored.",
+"settingsWindow.dismissSaveError":"Dismiss save error",
+"settingsWindow.searchPlaceholder":"Search settings... (Ctrl+K)",
+"settingsWindow.searchNoResults":"No matching settings",
+"settingsWindow.tabs.general":"General",
+"settingsWindow.tabs.appearance":"Appearance",
+"settingsWindow.tabs.notch":"Notch",
+"settingsWindow.tabs.notchGeneral":"General",
+"settingsWindow.tabs.notchRecording":"Recording & Meetings",
+"settingsWindow.tabs.notchPrayer":"Prayer Times",
+"settingsWindow.tabs.notchCalendar":"Calendar & Timer",
+"settingsWindow.tabs.notchMedia":"Media",
+"settingsWindow.tabs.notchNotifications":"Notifications",
+"settingsWindow.tabs.notchWeather":"Weather",
+"settingsWindow.tabs.notchClipboard":"Clipboard",
+"settingsWindow.tabs.notchVortex":"Downloader",
+"settingsWindow.tabs.notchShelf":"Shelf & Share",
+"settingsWindow.tabs.tasks":"Tasks & Notes",
+"settingsWindow.tabs.ai":"AI",
+"settingsWindow.tabs.automations":"Automations",
+"settingsWindow.tabs.dock":"Dock",
+"settingsWindow.tabs.overlays":"Overlays",
+"settingsWindow.tabs.mouse":"Mouse",
+"settingsWindow.tabs.mouseCompass":"Radial Menu",
+"settingsWindow.tabs.mouseConverter":"Converter",
+"settingsWindow.tabs.translator":"Translator",
+"settingsWindow.tabs.shortcuts":"Shortcuts",
+"settingsWindow.tabs.about":"About",
+"general.languageGroup":"Language",
+"general.languageLabel":"App Language",
+"general.languageDesc":"Change language across the entire app",
+"general.langEnglish":"English",
+"general.langArabic":"العربية",
+"general.systemGroup":"System",
+"general.launchAtLogin":"Launch at Login",
+"general.launchAtLoginDesc":"Open Helium automatically",
+"general.updateIndicator":"Update Indicator",
+"general.updateIndicatorDesc":"Show green dot when update available",
+"general.timeFormat24h":"24-Hour Time",
+"general.timeFormat24hDesc":"Use 24-hour clock format",
+"general.lowBatteryAlert":"Low Battery Alert",
+"general.lowBatteryAlertDesc":(threshold) => `Trigger at ${threshold}%`,
+"general.openSettingsHotkey":"Open Settings Shortcut",
+"general.openSettingsHotkeyDesc":"Open the Settings window from anywhere",
+"general.appGroup":"App",
+"general.resetToDefaults":"Reset to Defaults",
+"general.resetToDefaultsDesc":"Restore all settings and restart Helium",
+"general.resetConfirmTitle":"Reset Helium to Defaults",
+"general.resetConfirmMessage":"All settings return to their defaults and Helium restarts. Pinned apps and custom icons are kept.",
+"general.resetConfirmOk":"Reset and Restart",
+"general.resetConfirmCancel":"Cancel",
+"general.restartHelium":"Restart Helium",
+"general.restartHeliumDesc":"Reinitialize all components",
+"general.quitHelium":"Quit Helium",
+"general.quitHeliumDesc":"Exit application completely",
+"general.appRulesGroup":"App Exceptions",
+"general.appRulesTitle":"Disable Features per App",
+"general.appRulesDesc":"All apps use default behavior unless you disable specific features here",
+"general.appRulesAddBtn":"Add App",
+"general.appRulesManualPlaceholder":"Or type exe name (e.g. acad.exe)",
+"general.appRulesEmpty":"No app rules yet. Everything uses default behavior.",
+"general.appRulesFeatureNotch":"Notch",
+"general.appRulesFeatureDock":"Dock",
+"general.appRulesFeatureOverlays":"Side Overlays",
+"general.appRulesFeatureMouse":"Mouse & Converter",
+"general.appRulesRemove":"Remove rule",
+"appearance.themeGroup":"Theme",
+"appearance.themeMode":"Theme Mode",
+"appearance.themeModeDesc":"Configure visual styling",
+"appearance.themeDark":"Dark (Translucent)",
+"appearance.themeLight":"Light (Translucent)",
+"appearance.themeCustom":"Custom Color",
+"appearance.themeAdaptive":"Adaptive Accent",
+"appearance.customColor":"Custom Theme Color",
+"appearance.customColorDesc":"Choose layout background color",
+"appearance.backgroundOpacity":"Background Opacity",
+"appearance.backgroundOpacityDesc":(pct) => `Adjust theme transparency (${pct}%)`,
+"appearance.colorSaturation":"Color Saturation",
+"appearance.colorSaturationDesc":(pct) => `Adjust theme color vibrancy (${pct}%)`,
+"appearance.backgroundBrightness":"Background Brightness",
+"appearance.backgroundBrightnessDesc":(pct) => `Adjust background lightness (${pct}%)`,
+"appearance.displayGroup":"Display",
+"appearance.screenCorners":"Screen Corners",
+"appearance.screenCornersDesc":"Rounded top edges",
+"appearance.floatingNotch":"Floating Notch",
+"appearance.floatingNotchDesc":"Detach the notch from the top edge, like an island",
+"appearance.uiScale":"UI & Font Scale",
+"appearance.uiScaleDesc":(pct) => `Adjust desktop size (${pct}%)`,
+"appearance.decreaseScale":"Decrease Scale",
+"appearance.increaseScale":"Increase Scale",
+"notch.notchGroup":"Notch",
+"notch.recordingGroup":"Screen Recording",
+"notch.recDefaultMode":"Default Capture Source",
+"notch.recDefaultModeDesc":"Initial source tab when opening the recorder",
+"notch.recModeMonitor":"Monitors",
+"notch.recModeWindow":"Windows",
+"notch.recDefaultFps":"Default Frame Rate",
+"notch.recDefaultFpsDesc":"Target smoothness for new recordings",
+"notch.recSystemAudio":"Include System Audio",
+"notch.recSystemAudioDesc":"Capture desktop audio by default",
+"notch.recMic":"Include Microphone",
+"notch.recMicDesc":"Capture microphone input by default",
+"notch.recFolder":"Recordings Folder",
+"notch.recFolderDesc":(encoder) => encoder ? `Saved in Videos/Helium Recordings \xB7 Encoder: ${encoder}` : "Saved in Videos/Helium Recordings",
+"notch.recOpenFolder":"Open Folder",
+"notch.meetingGroup":"AI Meeting Notes",
+"notch.meetingDefaultMode":"Default Analysis Mode",
+"notch.meetingDefaultModeDesc":"Initial mode selected when starting meeting analysis",
+"notch.meetingModeAudioVision":"Audio + Screen",
+"notch.meetingModeVisionOnly":"Screen Only",
+"notch.meetingModeAudioOnly":"Audio Only",
+"notch.meetingVisionInterval":"Screen Capture Interval",
+"notch.meetingVisionIntervalDesc":"How often screen slides are analyzed",
+"notch.enableNotch":"Enable Notch",
+"notch.enableNotchDesc":"Show the top notch — other app features keep working normally when turned off",
+"notch.fixedWings":"Fixed-Mode Side Wings",
+"notch.fixedWingsDesc":"Use the empty space beside the fixed notch for active app & status widgets",
+"notch.wingActiveApp":"Active App Wing",
+"notch.wingActiveAppDesc":"Show the currently focused application name in the top bar",
+"notch.wingStatus":"Quick Status Wing",
+"notch.wingStatusDesc":"Keep your selected status widgets visible on the opposite side",
+"notch.display":"Display",
+"notch.displayMultiDesc":"Select display to show the notch",
+"notch.primaryDisplay":"Primary Display",
+"notch.allDisplays":"All Displays",
+"notch.notchBehavior":"Notch Behavior",
+"notch.notchBehaviorDesc":"Choose how the notch appears",
+"notch.modeFixed":"Fixed",
+"notch.modeSmart":"Smart",
+"notch.modeWork":"Work Mode (Ctrl + Up)",
+"notch.modePeek":"Peek",
+"notch.peekDelay":"Peek Delay",
+"notch.peekDelayMs":(ms) => `Rest on the top edge for ${ms}ms to reveal`,
+"notch.workModeNote":"Work Mode: The notch never opens on normal mouse hover to avoid interrupting you when clicking top tabs or buttons. To open the notch, hold the Ctrl key while moving your cursor to the top edge.",
+"notch.notchPosition":"Notch Position",
+"notch.notchPositionDesc":"Choose where the notch sits along the top edge of the screen",
+"notch.positionLeft":"Left",
+"notch.positionRight":"Right",
+"notch.navBarPosition":"Notch Navigation Bar",
+"notch.navBarPositionDesc":"Shown while the notch is expanded for one-click tab switching",
+"notch.navIntegrated":"Integrated below clock",
+"notch.navRight":"Right of Notch",
+"notch.navLeft":"Left of Notch",
+"notch.navOff":"Hidden (Scroll only)",
+"notch.rememberLastPanel":"Remember Last Panel",
+"notch.rememberLastPanelDesc":"Reopen the panel you last used; turn off to choose a fixed default",
+"notch.defaultPanel":"Default Panel",
+"notch.defaultPanelDesc":"Open this panel when you click the notch",
+"notch.panelCalendar":"Calendar",
+"notch.panelCommandCenter":"Command Center",
+"notch.panelPrayer":"Prayer Times",
+"notch.panelTasks":"Tasks & Notes",
+"notch.panelAiChat":"AI Chat",
+"notch.calendarTimer":"Calendar & Timer",
+"notch.calendarTimerDesc":"Enable productivity split-view",
+"notch.clipboardHistory":"Smart Clipboard History",
+"notch.clipboardHistoryDesc":"Keep recent text, links, and images in the notch with password protection",
+"notch.paletteEnabled":"Command Palette (Alt + Space)",
+"notch.paletteEnabledDesc":"Open a fast launcher, calculator, and Helium command search anywhere with Alt+Space",
+"notch.timerSound":"Timer Sound",
+"notch.timerSoundDesc":"Play a chime when the timer finishes",
+"notch.timerAutoDnd":"Auto Focus / DND During Timer",
+"notch.timerAutoDndDesc":"Silence notch notifications while Pomodoro is running and restore afterward",
+"notch.musicMode":"Music Mode",
+"notch.musicModeDesc":"Interactive live music widget",
+"notch.compactMode":"Compact Mode",
+"notch.compactModeDesc":"Show visualizer & artwork when collapsed",
+"notch.mediaLayout":"Media Layout",
+"notch.mediaLayoutDesc":"Choose expanded player style",
+"notch.layoutClassic":"Classic",
+"notch.layoutCompact":"Compact",
+"notch.ambientGlow":"Ambient Glow",
+"notch.ambientGlowDesc":"Colored glow behind expanded album art",
+"notch.compactGlow":"Compact Glow",
+"notch.compactGlowDesc":"Glow around collapsed thumbnail",
+"notch.notificationsGroup":"Notifications",
+"notch.enableNotifications":"Enable Notifications",
+"notch.enableNotificationsDesc":"Allow Helium to deliver notifications and alerts",
+"notch.silentMode":"Silent Mode",
+"notch.silentModeDesc":"Display visual alerts without playing audio sounds",
+"notch.showInNotch":"Show in Notch",
+"notch.showInNotchOnDesc":"Alerts display in the Notch Dynamic Island (Windows popups suppressed)",
+"notch.showInNotchOffDesc":"Alerts display via native Windows notifications",
+"notch.testNotification":"Test Notification",
+"notch.testNotificationSentDesc":"Test notification triggered!",
+"notch.testNotificationNotchDesc":"Preview alert in the Notch",
+"notch.keepItems":"Keep Items",
+"notch.keepItemsDesc":"Keep shelf items after Helium closes",
+"notch.prayerGroup":"Prayer Times",
+"notch.prayerEnable":"Prayer Times & Athan",
+"notch.prayerEnableDesc":"Show Islamic prayer times & live countdown split-view in the notch",
+"notch.locationMode":"Location Mode",
+"notch.locationAutoOpt":"Auto-detect (GPS / IP)",
+"notch.locationManualOpt":"Manual Selection",
+"notch.city":"City",
+"notch.cityCustomDesc":"Type custom city name",
+"notch.cityPlaceholder":"Enter city...",
+"notch.calcMethod":"Calculation Method",
+"notch.calcMethodDesc":"Method used to calculate prayer angles",
+"notch.calcMethods.1":"Univ. of Islamic Sciences (Karachi)",
+"notch.calcMethods.2":"ISNA (North America)",
+"notch.calcMethods.3":"Muslim World League (MWL)",
+"notch.calcMethods.4":"Umm Al-Qura (Makkah)",
+"notch.calcMethods.5":"Egyptian General Authority",
+"notch.calcMethods.8":"Gulf Region",
+"notch.calcMethods.9":"Kuwait",
+"notch.calcMethods.10":"Qatar",
+"notch.calcMethods.13":"Diyanet (Turkey)",
+"notch.timeOffset":"Time Offset",
+"notch.timeOffsetDesc":"Adjust for daylight savings or timezone difference",
+"notch.offsetNeg2":"-2 hours (-120m)",
+"notch.offsetNeg1":"-1 hour (-60m)",
+"notch.offsetZero":"Default (0m)",
+"notch.offsetPos1":"+1 hour (+60m)",
+"notch.offsetPos2":"+2 hours (+120m)",
+"notch.athanAlert":"Athan Alert",
+"notch.athanAlertDesc":"Choose how to be notified when prayer time arrives",
+"notch.alertSoundNotification":"Athan Sound & Notification",
+"notch.alertNotificationOnly":"Notification Only",
+"notch.alertOff":"Off (Silent)",
+"notch.preAlert":"15-Minute Pre-Alert",
+"notch.preAlertDesc":"Send a notification 15 minutes before prayer time",
+"notch.testAthan":"Test Athan Audio",
+"notch.testAthanDesc":"Preview the Athan call to prayer sound",
+"notch.playAudio":"Play Audio",
+"notch.clipboardGroup":"Smart Clipboard",
+"notch.clipboardMaxItems":"History Size",
+"notch.clipboardMaxItemsDesc":"Maximum unpinned items kept in history (pinned items stay forever)",
+"notch.clipboardSaveImages":"Save Images & Screenshots",
+"notch.clipboardSaveImagesDesc":"Capture copied images and screenshots in clipboard history",
+"notch.clipboardIgnorePasswords":"Ignore Passwords & Secrets",
+"notch.clipboardIgnorePasswordsDesc":"Automatically skip password managers, tokens, and secret keys",
+"notch.clipboardClearOnExit":"Clear Unpinned on Exit",
+"notch.clipboardClearOnExitDesc":"Remove unpinned items when closing Helium while keeping pinned items",
+"notch.clipboardClearNow":"Clear Unpinned History",
+"notch.clipboardClearNowDesc":"Delete all unpinned items now (pinned items are preserved)",
+"notch.clipboardClearNowBtn":"Clear Now",
+"notch.clipboardCleared":"Cleared",
+"notch.onlineShareGroup":"Online Sharing",
+"notch.onlineShareProvider":"Share Method",
+"notch.onlineShareProviderTunnel":"Private Tunnel",
+"notch.onlineShareProviderTemp":"Temp Upload",
+"notch.onlineShareProviderCustom":"Custom",
+"notch.onlineShareTunnelDesc":"Serves directly from your PC via Cloudflare Quick Tunnel (no account)",
+"notch.onlineShareTempDesc":"Uploads temporarily without login and expires automatically",
+"notch.onlineShareCustomDesc":"POST multipart file/text to your own HTTP webhook endpoint",
+"notch.onlineShareAutoCopy":"Auto-copy Share Link",
+"notch.onlineShareAutoCopyDesc":"Copy the generated link to clipboard as soon as it is ready",
+"notch.onlineShareTempExpiry":"Temporary Link Expiry",
+"notch.onlineShareTempExpiryDesc":"How long temporary uploads remain available",
+"notch.onlineShareCustomUrlPlaceholder":"Webhook URL (https://...)",
+"notch.onlineShareCustomFieldPlaceholder":"Form field (default: file)",
+"notch.onlineShareCustomJsonPathPlaceholder":"JSON URL path (e.g. data.url)",
+"notch.onlineShareCustomHeadersPlaceholder":"Headers (Key: Value per line or JSON object)",
+"notch.widgetsGroup":"Widgets",
+"notch.widgetLabels.weather":"Weather",
+"notch.widgetLabels.battery":"Battery",
+"notch.widgetLabels.cpu":"CPU",
+"notch.widgetLabels.ram":"RAM",
+"notch.widgetLabels.disk":"Disk",
+"notch.widgetLabels.net":"Net",
+"dock.group":"Dock",
+"dock.enableDock":"Helium Dock",
+"dock.enableDockDesc":"Replace Windows taskbar",
+"dock.alwaysFullWidth":"Always Full-Width Bar",
+"dock.alwaysFullWidthDesc":"Stretch the Dock background across the full screen width in fixed mode",
+"dock.dockScale":"Dock Size",
+"dock.dockScaleDesc":(pct) => `Scale the dock bar independently (${pct}%)`,
+"dock.dockIconSize":"App Icon Size",
+"dock.dockIconSizeDesc":(px) => `Size of app icons inside the dock (${px}px)`,
+"dock.dockFloating":"Floating Dock",
+"dock.dockFloatingDesc":"Detach the dock from the bottom edge as a rounded floating pill",
+"dock.dockBottomOffset":"Bottom Elevation",
+"dock.dockBottomOffsetDesc":(px) => px === 0 ? "Resting on the bottom edge (0px)" : `Distance from the bottom of the screen (${px}px)`,
+"dock.stacksEnabled":"App Stacks & Custom Spacers",
+"dock.stacksEnabledDesc":"Group pinned apps into stacks and insert custom spacers",
+"dock.dragDropOpen":"Drag & Drop onto Icons",
+"dock.dragDropOpenDesc":"Drop files on an app icon to open them, or on Recycle Bin to delete",
+"dock.windowActions":"Enhanced Window Actions",
+"dock.windowActionsDesc":"Pin always-on-top and move-to-next-display buttons in previews & menus",
+"dock.display":"Display",
+"dock.displayMultiDesc":"Select display to show the dock",
+"dock.primaryDisplay":"Primary Display",
+"dock.allDisplays":"All Displays",
+"dock.behavior":"Behavior",
+"dock.behaviorDesc":"Choose how the dock appears",
+"dock.modeFixed":"Fixed",
+"dock.modeSmart":"Smart",
+"dock.modeWork":"Work Mode (Ctrl + Edge)",
+"dock.modePeek":"Peek",
+"dock.workModeNote":"Work Mode: The dock stays hidden and never opens on normal mouse hover so it won't interrupt you near screen edges. Hold Ctrl while moving your cursor to the dock edge to reveal it.",
+"dock.position":"Dock Position",
+"dock.positionDesc":"Choose which screen edge the dock attaches to",
+"dock.positionBottom":"Bottom",
+"dock.positionLeft":"Left",
+"dock.positionRight":"Right",
+"dock.positionSideWarningLeft":"Side overlays on the left edge (Volume & Mic) are automatically disabled while the Dock is on the left to prevent overlap.",
+"dock.positionSideWarningRight":"Side overlays on the right edge (Brightness & Warmth) are automatically disabled while the Dock is on the right to prevent overlap.",
+"dock.peekDelay":"Peek Delay",
+"dock.peekDelayMs":(ms) => `Rest on the bottom edge for ${ms}ms to reveal`,
+"dock.showAppPreviews":"Show App Previews",
+"dock.showAppPreviewsDesc":"Show window thumbnails on hover",
+"dock.iconOnly":"Icon Only",
+"dock.iconOnlyDesc":"Remove icon background and padding",
+"dock.appSeparator":"App Separator",
+"dock.appSeparatorDesc":"Show a divider before unpinned apps",
+"dock.taskView":"Task View",
+"dock.taskViewDesc":"Show the Task View button beside Start",
+"dock.winNumberShortcuts":"Win+Number Shortcuts",
+"dock.winNumberShortcutsDesc":"Open pinned apps with Win+1 through Win+9",
+"dock.adaptiveMode":"Adaptive Mode",
+"dock.adaptiveModeDesc":"Stretch to full width when a window is maximized",
+"dock.dockExtras":"Dock Extras",
+"dock.dockExtrasDesc":"Show drives, folders and the Recycle Bin beside the apps",
+"dock.extrasOff":"Off",
+"dock.extrasLeft":"Left",
+"dock.extrasRight":"Right",
+"dock.drives":"Drives",
+"dock.drivesDesc":"Fixed, removable and connected network drives",
+"dock.recycleBin":"Recycle Bin",
+"dock.recycleBinDesc":"Show the Recycle Bin in the extras",
+"dock.specialFolders":"Special Folders",
+"dock.specialFoldersDesc":"Pick the folders that appear in the extras",
+"dock.folders.desktop":"Desktop",
+"dock.folders.downloads":"Downloads",
+"dock.folders.documents":"Documents",
+"dock.folders.pictures":"Pictures",
+"dock.folders.music":"Music",
+"dock.folders.videos":"Videos",
+"dock.startMenuIcon":"Start Menu Icon",
+"dock.startMenuIconDesc":"Choose the dock start button icon",
+"dock.startPresets.default":"Default (Minimalist)",
+"dock.startPresets.helium-cobalt-orange":"Helium Cobalt Orange",
+"dock.startPresets.helium-emerald":"Helium Emerald",
+"dock.startPresets.helium-gold":"Helium Gold",
+"dock.startPresets.helium-iznik-blue":"Helium Iznik Blue",
+"dock.startPresets.helium-violet-cyan":"Helium Violet Cyan",
+"dock.startPresets.helium-teal-coral":"Helium Teal Coral",
+"dock.startPresets.windows":"Windows 11",
+"overlays.group":"Overlays",
+"overlays.workMode":"Work Mode (Hold Ctrl)",
+"overlays.workModeDesc":"Require holding Ctrl when touching the left or right screen edges to reveal side bars",
+"overlays.cycleKey":"Cycle Same-Side Overlays",
+"overlays.cycleKeyDesc":"Press this key while a side bar is open to flip between overlays on the same edge",
+"overlays.cycleKeyOff":"Off",
+"overlays.sideLeft":"Left",
+"overlays.sideRight":"Right",
+"overlays.volumeHud":"Volume HUD",
+"overlays.volumeHudDesc":"Helium volume overlay",
+"overlays.showOnEdgeHover":"Show on Edge Hover",
+"overlays.volumeEdgeDesc":"Slide in from left edge",
+"overlays.brightnessHud":"Brightness HUD",
+"overlays.brightnessHudDesc":"Helium brightness overlay",
+"overlays.brightnessEdgeDesc":"Slide in from right edge",
+"overlays.keyboardHud":"Keyboard & Lock HUD",
+"overlays.keyboardHudDesc":"Shows input language, Caps Lock, and Num Lock on the edge",
+"overlays.micHud":"Microphone HUD",
+"overlays.micHudDesc":"Side bar for microphone mute and gain on the left edge",
+"overlays.warmthHud":"Night Light HUD",
+"overlays.warmthHudDesc":"Side bar for screen color warmth on the right edge",
+"overlays.dockConflictLeft":"Left-edge overlays (Volume & Mic) are currently paused because the Dock is placed on the left side.",
+"overlays.dockConflictRight":"Right-edge overlays (Brightness & Warmth) are currently paused because the Dock is placed on the right side.",
+"overlays.excludedApps":"Excluded Apps",
+"overlays.excludedAppsDesc":"Comma-separated executable names (e.g. valorant.exe, obs64.exe) where Helium auto-hides Notch, Dock & Side HUDs",
+"overlays.excludedAppsPlaceholder":"valorant.exe, obs64.exe",
+"shortcutsTab.title":"Global Shortcuts & Conflict Hub",
+"shortcutsTab.subtitle":"Review all active keyboard shortcuts across Helium and spot any duplicate bindings.",
+"shortcutsTab.noConflicts":"No shortcut conflicts detected.",
+"shortcutsTab.conflictsFound":(n) => `${n} shortcut conflict(s) detected`,
+"shortcutsTab.active":"Active",
+"shortcutsTab.disabled":"Disabled",
+"shortcutsTab.conflictBadge":"Conflict",
+"shortcutsTab.lblTrArToEn":"Translate Arabic → English",
+"shortcutsTab.lblTrAnyToAr":"Translate Any → Arabic",
+"shortcutsTab.lblTrScreen":"Screen Region OCR Translate",
+"shortcutsTab.lblTrFullpage":"Full-Page Translate",
+"shortcutsTab.lblTrToggle":"Open Settings / Toggle",
+"shortcutsTab.lblVoiceMain":"Voice Dictation",
+"about.title":"Helium",
+"about.version":(v) => `Version ${v}`,
+"about.updatesGroup":"Software Updates",
+"about.autoUpdate":"Auto Update",
+"about.autoUpdateDesc":"Update automatically on startup",
+"about.upToDate":"Helium is up to date",
+"about.checkForUpdates":"Check for Updates",
+"about.currentlyRunning":(v) => `Currently running v${v}`,
+"about.dataGroup":"Data",
+"about.exported":"Exported!",
+"about.exportSettings":"Export Settings",
+"about.exportSettingsDesc":"Save settings to a file",
+"about.imported":"Imported!",
+"about.importSettings":"Import Settings",
+"about.importSettingsDesc":"Load settings from a file",
+"about.diagnosticsGroup":"System Diagnostics",
+"about.resetHooks":"Reset Hooks",
+"about.resetHooksDesc":"Re-sync overlay click-through and AppBar",
+"about.hooksResetDone":"Hooks Reset!",
+"about.copyDiagReport":"Copy Diagnostic Report",
+"about.copyDiagReportDesc":"Copy system health and recent logs",
+"about.diagCopied":"Copied!",
+"about.backupsGroup":"Automatic Backups",
+"about.restoreBackup":"Restore",
+"about.backupRestored":"Restored!",
+"mouse.headerTitle":"Radial Mouse Launcher",
+"mouse.headerSub":"Hold trigger, flick toward any slice in 360°, and release to launch",
+"mouse.subtabs.trigger":"Trigger & Aim",
+"mouse.subtabs.appearance":"Appearance",
+"mouse.subtabs.sound":"Sound",
+"mouse.hoverHighlightColor":"Hover Highlight Color",
+"mouse.wheelRadius":"Wheel Radius",
+"mouse.radialSectorWedges":"Radial Sector Wedges",
+"mouse.radialSectorWedgesDesc":"Render illuminated sector beams and seam dividers behind slices",
+"mouse.showShortcutLabels":"Show Shortcut Labels",
+"mouse.showShortcutLabelsDesc":"Display ray-aligned outer pill labels around the wheel",
+"mouse.numberBadges":"Number Badges (1–9)",
+"mouse.numberBadgesDesc":"Show circular 1–9 shortcut badges on the top-left of tiles",
+"mouse.triggerMouseButton":"Trigger Mouse Button",
+"mouse.triggerMouseButtonDesc":"Physical mouse button or modifier combo that opens the wheel",
+"mouse.gestureMode":"Gesture Mode",
+"mouse.holdFlickRelease":"Hold, Flick & Release",
+"mouse.holdFlickReleaseDesc":"Hold the trigger button, aim in any direction, and release to launch immediately. Quick stationary tap passes the normal click through.",
+"mouse.clickToToggle":"Click to Toggle",
+"mouse.clickToToggleDesc":"Click once to open the wheel, then left-click any slice to launch or click the center hub to dismiss.",
+"mouse.aimingMechanics":"Aiming Mechanics",
+"mouse.directionalSector":"360° Directional Sector",
+"mouse.directionalSectorDesc":"Moving outside the center dead-zone selects the slice in that angular sector, even at the edge of the screen.",
+"mouse.directTileHover":"Direct Tile Hover",
+"mouse.directTileHoverDesc":"Only highlights a shortcut when the cursor is directly over its tile plate.",
+"mouse.spawnPosition":"Spawn Position",
+"mouse.spawnPositionDesc":"Open centered under the mouse pointer or at the center of the monitor",
+"mouse.underMousePointer":"Under Mouse Pointer",
+"mouse.centerOfScreen":"Center of Screen",
+"mouse.quickLaunchKeys":"1–9 Keyboard Quick Launch",
+"mouse.quickLaunchKeysDesc":"Pressing number keys 1–9 while the wheel is open launches that slice",
+"mouse.gameModeProtection":"Fullscreen Game Mode Protection",
+"mouse.gameModeProtectionDesc":"Automatically suppress the radial wheel while playing fullscreen games",
+"mouse.hapticAudio":"Synthesized Haptic Audio",
+"mouse.hapticAudioDesc":"Zero-latency WebAudio procedural sound cues on wheel bloom and slice hover",
+"mouse.masterVolume":"Master Volume",
+"mouse.masterVolumeDesc":(vol) => `Output level: ${vol}%`,
+"mouse.wheelOpenVoice":"Wheel Open Voice",
+"mouse.wheelOpenVoiceDesc":"Synthesizer voice played when the radial menu blooms",
+"mouse.sliceHoverVoice":"Slice Hover Voice",
+"mouse.sliceHoverVoiceDesc":"Synthesizer voice played as you sweep across slices",
+"mouse.triggers.middle":"Middle Click (Wheel)",
+"mouse.triggers.x1":"Mouse 4 (Back)",
+"mouse.triggers.x2":"Mouse 5 (Forward)",
+"mouse.triggers.right":"Right Click",
+"mouse.triggers.Ctrl+middle":"Ctrl + Middle Click",
+"mouse.triggers.Alt+middle":"Alt + Middle Click",
+"mouse.triggers.Shift+middle":"Shift + Middle Click",
+"mouse.triggers.Ctrl+left":"Ctrl + Left Click",
+"mouse.triggers.Alt+left":"Alt + Left Click",
+"mouse.triggers.Ctrl+right":"Ctrl + Right Click",
+"mouse.triggers.Ctrl+x1":"Ctrl + Mouse 4",
+"mouse.triggers.Ctrl+x2":"Ctrl + Mouse 5",
+"mouse.hoverColors.#FFFFFF":"Frost White",
+"mouse.hoverColors.#38BDF8":"Cyan",
+"mouse.hoverColors.#818CF8":"Indigo",
+"mouse.hoverColors.#A855F7":"Violet",
+"mouse.hoverColors.#EC4899":"Rose",
+"mouse.hoverColors.#34D399":"Emerald",
+"mouse.hoverColors.#FBBF24":"Amber",
+"mouse.hoverColors.#F87171":"Coral",
+"mouse.radialSounds.sub-tick":"Sub Tick",
+"mouse.radialSounds.thump":"Thump",
+"mouse.radialSounds.pebble":"Pebble",
+"mouse.radialSounds.wooden":"Wood Tap",
+"mouse.radialSounds.blip":"Soft Blip",
+"mouse.radialSounds.chime":"Bell Chime",
+"mouse.radialSounds.glass":"Crystal",
+"mouse.radialSounds.notch":"Detent",
+"mouse.radialSounds.feather":"Feather",
+"mouse.radialSounds.bubble":"Water Drop",
+"prayer.names.Asr":"Asr",
+"translatorTab.recordingShortcut":"Press keys... (Esc cancels)",
+"translatorTab.apiKey":"API Key",
+"translatorTab.apiKeyDesc":"Saved locally in your settings file and sent only to the selected provider",
+"translatorTab.apiKeyPlaceholder":"Paste API key...",
+"translatorTab.languages.auto":"Auto-detect",
+"translatorTab.languages.ar":"Arabic",
+"translatorTab.languages.en":"English",
+"translatorTab.languages.fr":"French",
+"translatorTab.languages.es":"Spanish",
+"translatorTab.languages.de":"German",
+"translatorTab.languages.it":"Italian",
+"translatorTab.languages.pt":"Portuguese",
+"translatorTab.languages.ru":"Russian",
+"translatorTab.languages.ja":"Japanese",
+"translatorTab.languages.ko":"Korean",
+"translatorTab.languages.zh-CN":"Chinese",
+"translatorTab.languages.tr":"Turkish",
+"translatorTab.languages.hi":"Hindi",
+"translatorTab.languages.nl":"Dutch",
+"translatorTab.languages.pl":"Polish",
+"translatorTab.languages.uk":"Ukrainian",
+"translatorTab.languages.id":"Indonesian",
+"translatorSettings.activationGroup":"Activation & Engine",
+"translatorSettings.enabled":"Enable Instant Translator",
+"translatorSettings.enabledDesc":"Listen globally for translator shortcuts in the background while Helium is running",
+"translatorSettings.aiEngine":"AI Engine",
+"translatorSettings.aiEngineDesc":"Choose between cloud API speed or offline local execution",
+"translatorSettings.engineCloud":"Cloud (API)",
+"translatorSettings.engineLocal":"Local (Offline)",
+"translatorSettings.cloudProvider":"Cloud Service Provider",
+"translatorSettings.cloudProviderDesc":"Google Gemini, Groq, OpenAI, or any custom API (OpenRouter, DeepSeek, Ollama...)",
+"translatorSettings.localTitle":"Qwen2.5-1.5B-Instruct (GGUF) + llama.cpp Engine",
+"translatorSettings.localIdleDesc":"Downloads the model and runtime tools together automatically with zero extra setup",
+"translatorSettings.dlBoth":"Download Model & Runtime",
+"translatorSettings.modesGroup":"Modes & Behavior",
+"translatorSettings.targetLanguage":"Card & Screen Target Language",
+"translatorSettings.targetLanguageDesc":"Output language used for translations, explanations, and summaries",
+"translatorSettings.outputMode":"Default Processing Mode",
+"translatorSettings.outputModeDesc":"Controls how the translator processes captured text in the floating card",
+"translatorSettings.modeFull":"Full Translate",
+"translatorSettings.modeExplain":"Quick Explain",
+"translatorSettings.modeSummarize":"Summarize",
+"translatorSettings.displayTarget":"Result Display Location",
+"translatorSettings.displayTargetDesc":"Show results in a floating card near the cursor or inside the Notch",
+"translatorSettings.displayFloating":"Floating Card",
+"translatorSettings.displayNotch":"Notch",
+"translatorSettings.autoPasteArToEn":"Replace Text Directly When Translating to English",
+"translatorSettings.autoPasteArToEnDesc":"Automatically paste the English translation over selected text via Ctrl+V",
+"translatorSettings.selectAllFallback":"Auto-Select All Text When Nothing Is Highlighted",
+"translatorSettings.selectAllFallbackDesc":"Automatically sends Ctrl+A if you press a shortcut without selecting text",
+"translatorSettings.hotkeysGroup":"Keyboard Shortcuts",
+"translatorSettings.hkArToEn":"Quick Translate → English (In-Place)",
+"translatorSettings.hkArToEnDesc":"Translates selected text to English and replaces it immediately",
+"translatorSettings.hkAnyToAr":"Translate / Explain / Summarize in Floating Card",
+"translatorSettings.hkAnyToArDesc":"Displays the result in a quick floating card next to your cursor",
+"translatorSettings.hkScreen":"Screen Overlay Translation",
+"translatorSettings.hkScreenDesc":"Captures the active window and overlays translated text over a blurred backdrop",
+"translatorSettings.hkFullpage":"Scrolling Full-Page Translation",
+"translatorSettings.hkFullpageDesc":"Scrolls and stitches frames to translate an entire document or article",
+"translatorSettings.appearanceGroup":"Appearance & Prompts",
+"translatorSettings.fontSize":(px) => `Card & Overlay Font Size (${px}px)`,
+"translatorSettings.fontSizeDesc":"Text size inside the floating card and screen translation overlay",
+"translatorSettings.cardTimeout":(sec) => `Floating Card Auto-Hide (${sec}s)`,
+"translatorSettings.cardTimeoutDesc":"Card closes automatically after timeout (pauses while hovering)",
+"tasksSettings.notchGroup":"Notch Menu & Appearance",
+"tasksSettings.enableTasks":"Enable Tasks & Notes in Notch",
+"tasksSettings.enableTasksDesc":"Add the Tasks & Notes panel to the notch wheel and panel switcher",
+"tasksSettings.defaultSubTab":"Default View",
+"tasksSettings.defaultSubTabDesc":"Choose which view opens first inside the Tasks & Notes panel",
+"tasksSettings.subTabTasks":"Tasks",
+"tasksSettings.subTabNotes":"Notes",
+"tasksSettings.subTabRemember":"Remember Last",
+"tasksSettings.showQuickAdd":"Show Quick-Add Bar",
+"tasksSettings.showQuickAddDesc":"Keep the new-task input pinned at the top of the notch menu",
+"tasksSettings.showCompleted":"Show Completed Tasks",
+"tasksSettings.showCompletedDesc":"Keep finished tasks visible below active tasks",
+"tasksSettings.showSourceBadge":"Show Source Badges",
+"tasksSettings.showSourceBadgeDesc":"Label items with Local, Google, or Notion badges",
+"tasksSettings.density":"List Density",
+"tasksSettings.densityDesc":"Adjust spacing between task rows inside the notch",
+"tasksSettings.densityComfortable":"Comfortable",
+"tasksSettings.densityCompact":"Compact",
+"tasksSettings.defaultTarget":"Default New Task Destination",
+"tasksSettings.defaultTargetDesc":"Where new tasks go unless picked in the quick-add bar",
+"tasksSettings.targetAuto":"Auto (Connected first)",
+"tasksSettings.targetLocal":"Local (Offline)",
+"tasksSettings.targetGoogle":"Google Tasks",
+"tasksSettings.targetNotion":"Notion",
+"tasksSettings.notionGroup":"Notion Two-Way Sync",
+"tasksSettings.notionToken":"Integration Token",
+"tasksSettings.notionTokenDesc":"Internal integration secret from notion.so/my-integrations",
+"tasksSettings.notionTokenPlaceholder":"ntn_... or secret_...",
+"tasksSettings.notionTasksDb":"Tasks Database ID or URL",
+"tasksSettings.notionTasksDbDesc":"Share the database with your integration, then paste its URL or ID",
+"tasksSettings.notionTasksDbPlaceholder":"https://notion.so/... or 32-char database ID",
+"tasksSettings.googleGroup":"Google Tasks (OAuth 2.0)",
+"tasksSettings.googleSignIn":"Sign in with Google",
+"tasksSettings.googleDisconnectedDesc":"Sign in once via browser loopback redirect; tokens stay local",
+"tasksSettings.googleTaskList":"Google Task List",
+"tasksSettings.googleTaskListDesc":"Choose which Google Tasks list syncs with the notch",
+"tasksSettings.syncGroup":"Background Sync",
+"tasksSettings.autoSync":"Auto-Sync on Open & Interval",
+"tasksSettings.autoSyncDesc":"Sync optimistic changes immediately and refresh periodically",
+"tasksSettings.syncInterval":"Refresh Interval",
+"tasksSettings.syncIntervalDesc":"How often to pull remote updates while Helium runs",
+"tasksSettings.interval60":"Every 1 min",
+"tasksSettings.interval120":"Every 2 min",
+"tasksSettings.interval300":"Every 5 min",
+"aiSettings.engineGroup":"AI Provider & Engine",
+"aiSettings.chatGroup":"Notch AI Chat",
+"aiSettings.enableAiChat":"Enable AI Chat in Notch",
+"aiSettings.enableAiChatDesc":"Show the AI Chat panel in the notch switcher, wheel cycle, and drag-and-drop target",
+"aiSettings.providerGemini":"Google Gemini",
+"aiSettings.providerGroq":"Groq",
+"aiSettings.providerOpenai":"OpenAI",
+"aiSettings.providerCustom":"Custom API",
+"aiSettings.chatSystemPrompt":"Custom System Prompt (Optional)",
+"aiSettings.chatSystemPromptDesc":"Guide the assistant's tone, language, or role in Notch AI Chat",
+"aiSettings.chatSystemPromptPlaceholder":"Leave empty for a helpful general assistant",
+"aiSettings.localIdleTimeout":"Auto-Stop Local Server",
+"aiSettings.localIdleTimeoutDesc":"Shut down llama-server after inactivity to free RAM",
+"aiSettings.localIdleNever":"Never (keep running)",
+"aiSettings.localIdle1m":"After 1 minute",
+"aiSettings.localIdle5m":"After 5 minutes",
+"aiSettings.localIdle15m":"After 15 minutes",
+"aiSettings.voiceGroup":"Offline Voice-to-Text (Whisper)",
+"aiSettings.voiceEnabled":"Enable Voice Dictation",
+"aiSettings.voiceEnabledDesc":"Speak in Arabic, English, or 99+ languages completely offline",
+"aiSettings.voiceLanguage":"Spoken Language",
+"aiSettings.voiceLanguageDesc":"Lock to one language, mix Arabic & English, or allow all languages",
+"aiSettings.voiceLangAuto":"All Languages (Auto)",
+"aiSettings.voiceLangAr":"Arabic only",
+"aiSettings.voiceLangEn":"English only",
+"aiSettings.voiceLangArEn":"Arabic + English (Mixed)",
+"aiSettings.voiceHotkey":"Global Dictation Hotkey",
+"aiSettings.voiceHotkeyDesc":"Start/stop voice dictation from any app",
+"aiSettings.voiceTriggerMode":"Shortcut Behavior",
+"aiSettings.voiceTriggerModeDesc":"Stop when you release the shortcut or keep recording until pressed again",
+"aiSettings.voiceModeToggle":"Press to toggle",
+"aiSettings.voiceModeHold":"Hold to talk",
+"aiSettings.voiceOutputMode":"Dictation Output",
+"aiSettings.voiceOutputModeDesc":"Choose where transcribed text goes when using the main shortcut",
+"aiSettings.voiceOutputPaste":"Auto-Paste at Cursor (Default)",
+"aiSettings.voiceOutputShelf":"Notch + Quick Shelf & Clipboard",
+"aiSettings.voiceOutputNote":"Notch + Save to Notes",
+"aiSettings.voiceOutputTask":"Notch + Save to Tasks",
+"converter.headerTitle":"File Converter",
+"converter.headerSub":"Drag files with a modifier key to convert offline across 270+ formats",
+"converter.triggerGroup":"Drag & Trigger",
+"converter.enableConverter":"Enable File Converter",
+"converter.enableConverterDesc":"Open the converter donut when dragging files with the trigger key held",
+"converter.triggerKey":"Drag Trigger Key",
+"converter.triggerKeyDesc":"Modifier or drag gesture that opens the converter donut while dragging files",
+"converter.triggerCtrl":"Ctrl + Drag",
+"converter.triggerAlt":"Alt + Drag",
+"converter.triggerShift":"Shift + Drag",
+"converter.triggerRightDrag":"Right-Click Drag",
+"converter.flipKey":"Switch Formats Shortcut",
+"converter.flipKeyDesc":"Alternative key or click to flip between format pages (in addition to mouse wheel)",
+"converter.flipTrigger":"Tap Trigger Key (after release)",
+"converter.flipTab":"Tab",
+"converter.flipSpace":"Space",
+"converter.flipRightClick":"Right-Click",
+"converter.flipOff":"Mouse Wheel Only",
+"converter.browserDrag":"Browser Drag-to-Convert",
+"converter.browserDragDesc":"Allow dragging images or file links directly from Chrome, Edge, or Firefox",
+"converter.outputGroup":"Output & Shell",
+"converter.outputMode":"Output Destination",
+"converter.outputModeDesc":"Where converted files are saved by default",
+"converter.outputNextToSource":"Next to source file",
+"converter.outputFolder":"Custom folder",
+"converter.outputFolderPath":"Custom Output Folder",
+"converter.outputFolderPathDesc":"Destination directory used when Custom folder is selected",
+"converter.outputFolderPlaceholder":"Choose or paste a folder path...",
+"converter.explorerMenu":"Windows Explorer Context Menu",
+"converter.explorerMenuDesc":"Add a “Convert with Helium” entry to the right-click menu in File Explorer",
+"vortexSettings.sectionTitle":"Media Downloader",
+"vortexSettings.enableLabel":"Enable Downloader in Notch",
+"vortexSettings.enableDesc":"Show the quick media downloader tab (video & audio from any site) in the Notch",
+"vortexSettings.autoDetectLabel":"Auto-detect media links on copy",
+"vortexSettings.autoDetectDesc":"Show a quick download pulse in the Notch when copying a supported video/audio URL",
+"vortexSettings.folderLabel":"Default Download Folder",
+"vortexSettings.folderDesc":"Where downloaded files are saved (default: Downloads\\Helium)",
+"vortexSettings.browseBtn":"Browse",
+"vortexSettings.defaultsTitle":"Default Preferences",
+"vortexSettings.defaultTypeLabel":"Default Media Type",
+"vortexSettings.defaultTypeDesc":"Initial format mode when probing a link",
+"vortexSettings.typeVideo":"Video",
+"vortexSettings.typeAudio":"Audio",
+"vortexSettings.defaultVideoQualityLabel":"Default Video Quality",
+"vortexSettings.defaultVideoQualityDesc":"Preferred resolution preset for video downloads",
+"vortexSettings.qualityBest":"Highest available (Best)",
+"vortexSettings.defaultAudioQualityLabel":"Default Audio Quality",
+"vortexSettings.defaultAudioQualityDesc":"Preferred bitrate when extracting MP3 audio",
+"vortexSettings.audioHigh":"High (320 kbps)",
+"vortexSettings.audioMedium":"Medium (192 kbps)",
+"vortexSettings.audioLow":"Low (128 kbps)",
+"vortexSettings.autoShelfLabel":"Auto-add to Shelf",
+"vortexSettings.autoShelfDesc":"Automatically place completed downloads onto the Shelf for quick sharing"},
+ar:{"settingsWindow.title":"الإعدادات",
+"settingsWindow.minimize":"تصغير",
+"settingsWindow.maximize":"تكبير النافذة",
+"settingsWindow.restore":"استعادة النافذة",
+"settingsWindow.close":"إغلاق الإعدادات",
+"settingsWindow.saveError":"تعذّر حفظ التغييرات. تمت استعادة إعداداتك المحفوظة.",
+"settingsWindow.dismissSaveError":"تجاهل خطأ الحفظ",
+"settingsWindow.searchPlaceholder":"ابحث في الإعدادات... (Ctrl+K)",
+"settingsWindow.searchNoResults":"لا توجد نتائج مطابقة",
+"settingsWindow.tabs.general":"عام",
+"settingsWindow.tabs.appearance":"المظهر",
+"settingsWindow.tabs.notch":"النوتش",
+"settingsWindow.tabs.notchGeneral":"عام",
+"settingsWindow.tabs.notchRecording":"التسجيل والاجتماعات",
+"settingsWindow.tabs.notchPrayer":"مواقيت الصلاة",
+"settingsWindow.tabs.notchCalendar":"التقويم والمؤقت",
+"settingsWindow.tabs.notchMedia":"الوسائط",
+"settingsWindow.tabs.notchNotifications":"الإشعارات",
+"settingsWindow.tabs.notchWeather":"الطقس",
+"settingsWindow.tabs.notchClipboard":"الحافظة",
+"settingsWindow.tabs.notchVortex":"التحميل",
+"settingsWindow.tabs.notchShelf":"الرف والمشاركة",
+"settingsWindow.tabs.tasks":"المهام والملاحظات",
+"settingsWindow.tabs.ai":"الذكاء الاصطناعي",
+"settingsWindow.tabs.automations":"الأتمتة",
+"settingsWindow.tabs.dock":"شريط Dock",
+"settingsWindow.tabs.overlays":"الأشرطة الجانبية",
+"settingsWindow.tabs.mouse":"الماوس",
+"settingsWindow.tabs.mouseCompass":"القائمة الدائرية",
+"settingsWindow.tabs.mouseConverter":"المُحوّل",
+"settingsWindow.tabs.translator":"المترجم",
+"settingsWindow.tabs.shortcuts":"الاختصارات",
+"settingsWindow.tabs.about":"حول",
+"general.languageGroup":"اللغة",
+"general.languageLabel":"لغة البرنامج",
+"general.languageDesc":"تغيير لغة البرنامج بالكامل",
+"general.langEnglish":"English",
+"general.langArabic":"العربية",
+"general.systemGroup":"النظام",
+"general.launchAtLogin":"التشغيل عند بدء النظام",
+"general.launchAtLoginDesc":"فتح Helium تلقائياً عند تسجيل الدخول",
+"general.updateIndicator":"مؤشر التحديثات",
+"general.updateIndicatorDesc":"إظهار نقطة خضراء عند توفر تحديث",
+"general.timeFormat24h":"تنسيق 24 ساعة",
+"general.timeFormat24hDesc":"استخدام نظام الوقت بـ 24 ساعة",
+"general.lowBatteryAlert":"تنبيه انخفاض البطارية",
+"general.lowBatteryAlertDesc":(threshold) => `\u0627\u0644\u062A\u0646\u0628\u064A\u0647 \u0639\u0646\u062F ${threshold}%`,
+"general.openSettingsHotkey":"اختصار فتح الإعدادات",
+"general.openSettingsHotkeyDesc":"فتح نافذة الإعدادات من أي مكان",
+"general.appGroup":"التطبيق",
+"general.resetToDefaults":"استعادة الإعدادات الافتراضية",
+"general.resetToDefaultsDesc":"إعادة جميع الإعدادات وإعادة تشغيل Helium",
+"general.resetConfirmTitle":"إعادة ضبط Helium إلى الافتراضي",
+"general.resetConfirmMessage":"ستعود جميع الإعدادات إلى وضعها الافتراضي وسيتم إعادة تشغيل Helium. سيتم الاحتفاظ بالتطبيقات المثبتة والأيقونات المخصّصة.",
+"general.resetConfirmOk":"إعادة الضبط وإعادة التشغيل",
+"general.resetConfirmCancel":"إلغاء",
+"general.restartHelium":"إعادة تشغيل Helium",
+"general.restartHeliumDesc":"إعادة تهيئة جميع مكونات البرنامج",
+"general.quitHelium":"إغلاق Helium",
+"general.quitHeliumDesc":"الخروج من التطبيق بالكامل",
+"general.appRulesGroup":"استثناءات البرامج",
+"general.appRulesTitle":"تعطيل خصائص لبرامج محددة",
+"general.appRulesDesc":"جميع البرامج تعمل بالوضع الافتراضي ما لم تقم بتعطيل خصائص محددة هنا",
+"general.appRulesAddBtn":"إضافة برنامج",
+"general.appRulesManualPlaceholder":"أو اكتب اسم الملف (مثل acad.exe)",
+"general.appRulesEmpty":"لا توجد قواعد مخصّصة بعد. جميع البرامج تعمل بالوضع الافتراضي.",
+"general.appRulesFeatureNotch":"النوتش",
+"general.appRulesFeatureDock":"شريط Dock",
+"general.appRulesFeatureOverlays":"الأشرطة الجانبية",
+"general.appRulesFeatureMouse":"الماوس والمحوّل",
+"general.appRulesRemove":"حذف القاعدة",
+"appearance.themeGroup":"السمة",
+"appearance.themeMode":"وضع المظهر",
+"appearance.themeModeDesc":"تخصيص النمط البصري",
+"appearance.themeDark":"داكن (شفاف)",
+"appearance.themeLight":"فاتح (شفاف)",
+"appearance.themeCustom":"لون مخصّص",
+"appearance.themeAdaptive":"لون متكيّف",
+"appearance.customColor":"لون السمة المخصّص",
+"appearance.customColorDesc":"اختيار لون الخلفية",
+"appearance.backgroundOpacity":"شفافية الخلفية",
+"appearance.backgroundOpacityDesc":(pct) => `\u0636\u0628\u0637 \u0634\u0641\u0627\u0641\u064A\u0629 \u0627\u0644\u0645\u0638\u0647\u0631 (${pct}%)`,
+"appearance.colorSaturation":"تشبّع اللون",
+"appearance.colorSaturationDesc":(pct) => `\u0636\u0628\u0637 \u062D\u064A\u0648\u064A\u0629 \u0623\u0644\u0648\u0627\u0646 \u0627\u0644\u0633\u0645\u0629 (${pct}%)`,
+"appearance.backgroundBrightness":"سطوع الخلفية",
+"appearance.backgroundBrightnessDesc":(pct) => `\u0636\u0628\u0637 \u0625\u0636\u0627\u0621\u0629 \u0627\u0644\u062E\u0644\u0641\u064A\u0629 (${pct}%)`,
+"appearance.displayGroup":"العرض",
+"appearance.screenCorners":"زوايا الشاشة الدائرية",
+"appearance.screenCornersDesc":"تدوير الحواف العلوية للشاشة",
+"appearance.floatingNotch":"نوتش عائم",
+"appearance.floatingNotchDesc":"فصل النوتش عن حافة الشاشة العلوية ليظهر كجزيرة عائمة",
+"appearance.uiScale":"حجم الواجهة والخط",
+"appearance.uiScaleDesc":(pct) => `\u0636\u0628\u0637 \u062D\u062C\u0645 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629 (${pct}%)`,
+"appearance.decreaseScale":"تصغير الحجم",
+"appearance.increaseScale":"تكبير الحجم",
+"notch.notchGroup":"النوتش",
+"notch.recordingGroup":"تسجيل الشاشة",
+"notch.recDefaultMode":"مصدر الالتقاط الافتراضي",
+"notch.recDefaultModeDesc":"التبويب الافتراضي عند فتح مسجل الشاشة",
+"notch.recModeMonitor":"الشاشات",
+"notch.recModeWindow":"النوافذ",
+"notch.recDefaultFps":"معدل الإطارات الافتراضي",
+"notch.recDefaultFpsDesc":"سلاسة الفيديو للتسجيلات الجديدة",
+"notch.recSystemAudio":"تسجيل صوت النظام",
+"notch.recSystemAudioDesc":"التقاط صوت الجهاز تلقائياً",
+"notch.recMic":"تسجيل الميكروفون",
+"notch.recMicDesc":"التقاط صوت الميكروفون تلقائياً",
+"notch.recFolder":"مجلد التسجيلات",
+"notch.recFolderDesc":(encoder) => encoder ? `\u0627\u0644\u062D\u0641\u0638 \u0641\u064A Videos/Helium Recordings \xB7 \u0627\u0644\u0645\u064F\u0631\u0645\u0651\u0632: ${encoder}` : "\u0627\u0644\u062D\u0641\u0638 \u0641\u064A Videos/Helium Recordings",
+"notch.recOpenFolder":"فتح المجلد",
+"notch.meetingGroup":"ملاحظات الاجتماعات بالذكاء الاصطناعي",
+"notch.meetingDefaultMode":"وضع التحليل الافتراضي",
+"notch.meetingDefaultModeDesc":"الوضع المختار تلقائياً عند بدء تحليل الاجتماع",
+"notch.meetingModeAudioVision":"الصوت والصورة معاً",
+"notch.meetingModeVisionOnly":"صورة فقط",
+"notch.meetingModeAudioOnly":"صوت فقط",
+"notch.meetingVisionInterval":"فاصل قراءة الشاشة",
+"notch.meetingVisionIntervalDesc":"المدة بين كل قراءة للشاشة أثناء الاجتماع",
+"notch.enableNotch":"تفعيل النوتش",
+"notch.enableNotchDesc":"إظهار النوتش العلوي — عند إغلاقه تستمر باقي مميزات البرنامج بالعمل بشكل طبيعي",
+"notch.fixedWings":"الأجنحة الجانبية في الوضع الثابت",
+"notch.fixedWingsDesc":"استغلال الفراغ يمين ويسار النوتش لعرض التطبيق النشط والويدجتس",
+"notch.wingActiveApp":"جناح التطبيق النشط",
+"notch.wingActiveAppDesc":"عرض اسم النافذة المفتوحة حالياً في الشريط العلوي",
+"notch.wingStatus":"جناح الحالة السريع",
+"notch.wingStatusDesc":"عرض الويدجتس المختارة بشكل ثابت في الجهة المقابلة",
+"notch.display":"الشاشة",
+"notch.displayMultiDesc":"اختر الشاشة التي يظهر عليها النوتش",
+"notch.primaryDisplay":"الشاشة الرئيسية",
+"notch.allDisplays":"جميع الشاشات",
+"notch.notchBehavior":"سلوك النوتش",
+"notch.notchBehaviorDesc":"اختر طريقة ظهور النوتش",
+"notch.modeFixed":"ثابت",
+"notch.modeSmart":"ذكي",
+"notch.modeWork":"وضع العمل (Ctrl + للأعلى)",
+"notch.modePeek":"إطلالة عند التمرير",
+"notch.peekDelay":"تأخير الإظهار",
+"notch.peekDelayMs":(ms) => `\u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${ms} \u0645\u0644\u0644\u064A \u062B\u0627\u0646\u064A\u0629 \u0639\u0644\u0649 \u0627\u0644\u062D\u0627\u0641\u0629 \u0627\u0644\u0639\u0644\u0648\u064A\u0629 \u0644\u0644\u0625\u0638\u0647\u0627\u0631`,
+"notch.workModeNote":"وضع العمل: لا يفتح النوتش بحركة الماوس العادية لتجنب مقاطعتك أو إزعاجك أثناء العمل على النوافذ والتبويبات العلوية. لفتح النوتش، اضغط مع الاستمرار على مفتاح Ctrl مع تحريك المؤشر لأعلى الشاشة.",
+"notch.notchPosition":"مكان النوتش",
+"notch.notchPositionDesc":"اختر موقع النوتش في أعلى الشاشة",
+"notch.positionLeft":"اليسار",
+"notch.positionRight":"اليمين",
+"notch.navBarPosition":"شريط تنقل النوتش",
+"notch.navBarPositionDesc":"يظهر عند انسدال النوتش للتنقل السريع بين التبويبات",
+"notch.navIntegrated":"مدمج أسفل الساعة",
+"notch.navRight":"يمين النوتش",
+"notch.navLeft":"يسار النوتش",
+"notch.navOff":"مخفي (التمرير فقط)",
+"notch.rememberLastPanel":"تذكّر آخر لوحة",
+"notch.rememberLastPanelDesc":"إعادة فتح آخر لوحة استخدمتها؛ أوقفه لاختيار لوحة افتراضية ثابتة",
+"notch.defaultPanel":"اللوحة الافتراضية",
+"notch.defaultPanelDesc":"تُفتح هذه اللوحة عند النقر على النوتش",
+"notch.panelCalendar":"التقويم والمؤقت",
+"notch.panelCommandCenter":"مركز التحكم",
+"notch.panelPrayer":"مواقيت الصلاة",
+"notch.panelTasks":"المهام والملاحظات",
+"notch.panelAiChat":"الذكاء الاصطناعي",
+"notch.calendarTimer":"التقويم والمؤقت",
+"notch.calendarTimerDesc":"تفعيل العرض المقسّم للتقويم والمؤقت",
+"notch.clipboardHistory":"الحافظة الذكية",
+"notch.clipboardHistoryDesc":"حفظ آخر النصوص والروابط والصور في النوتش مع تجاهل كلمات المرور تلقائياً",
+"notch.paletteEnabled":"لوحة الأوامر السريعة (Alt + Space)",
+"notch.paletteEnabledDesc":"فتح بحث سريع للتطبيقات والأوامر والآلة الحاسبة الفورية من أي مكان باختصار Alt+Space",
+"notch.timerSound":"صوت المؤقت",
+"notch.timerSoundDesc":"تشغيل نغمة تنبيه عند انتهاء المؤقت",
+"notch.timerAutoDnd":"تفعيل وضع التركيز تلقائياً مع المؤقت",
+"notch.timerAutoDndDesc":"كتم إشعارات النوتش أثناء تشغيل البومودورو واستعادة الحالة عند الإيقاف أو الانتهاء",
+"notch.musicMode":"وضع الوسائط",
+"notch.musicModeDesc":"ويدجت تفاعلية للوسائط والموسيقى",
+"notch.compactMode":"الوضع المدمج",
+"notch.compactModeDesc":"إظهار الموجات الصوتية والغلاف عند الطي",
+"notch.mediaLayout":"تخطيط مشغل الوسائط",
+"notch.mediaLayoutDesc":"اختر شكل المشغل عند التوسيع",
+"notch.layoutClassic":"كلاسيكي",
+"notch.layoutCompact":"مدمج",
+"notch.ambientGlow":"توهّج محيطي",
+"notch.ambientGlowDesc":"توهج لوني خلف غلاف الألبوم الموسّع",
+"notch.compactGlow":"توهّج مصغّر",
+"notch.compactGlowDesc":"توهج حول الصورة المصغرة المطوية",
+"notch.notificationsGroup":"الإشعارات",
+"notch.enableNotifications":"تفعيل الإشعارات",
+"notch.enableNotificationsDesc":"السماح لـ Helium بعرض الإشعارات والتنبيهات",
+"notch.silentMode":"الوضع الصامت",
+"notch.silentModeDesc":"عرض التنبيهات بصرياً بدون تشغيل أصوات",
+"notch.showInNotch":"العرض داخل النوتش",
+"notch.showInNotchOnDesc":"تظهر التنبيهات داخل النوتش (مع كتم إشعارات ويندوز)",
+"notch.showInNotchOffDesc":"تظهر التنبيهات عبر إشعارات ويندوز الأصلية",
+"notch.testNotification":"تجربة الإشعار",
+"notch.testNotificationSentDesc":"تم إرسال إشعار تجريبي!",
+"notch.testNotificationNotchDesc":"معاينة التنبيه داخل النوتش",
+"notch.keepItems":"الاحتفاظ بالعناصر",
+"notch.keepItemsDesc":"حفظ عناصر الرف بعد إغلاق Helium",
+"notch.prayerGroup":"مواقيت الصلاة",
+"notch.prayerEnable":"مواقيت الصلاة والأذان",
+"notch.prayerEnableDesc":"عرض مواقيت الصلاة والعد التنازلي المباشر في النوتش",
+"notch.locationMode":"تحديد الموقع",
+"notch.locationAutoOpt":"تحديد تلقائي (GPS / IP)",
+"notch.locationManualOpt":"اختيار يدوي",
+"notch.city":"المدينة",
+"notch.cityCustomDesc":"اكتب اسم المدينة يدوياً",
+"notch.cityPlaceholder":"أدخل اسم المدينة...",
+"notch.calcMethod":"طريقة الحساب",
+"notch.calcMethodDesc":"المعيار المستخدم لحساب زوايا الصلاة",
+"notch.calcMethods.1":"جامعة العلوم الإسلامية (كراتشي)",
+"notch.calcMethods.2":"الجمعية الإسلامية لأمريكا الشمالية (ISNA)",
+"notch.calcMethods.3":"رابطة العالم الإسلامي",
+"notch.calcMethods.4":"أم القرى (مكة المكرمة)",
+"notch.calcMethods.5":"الهيئة المصرية العامة للمساحة",
+"notch.calcMethods.8":"منطقة الخليج",
+"notch.calcMethods.9":"الكويت",
+"notch.calcMethods.10":"قطر",
+"notch.calcMethods.13":"رئاسة الشؤون الدينية التركية (ديانت)",
+"notch.timeOffset":"تعديل التوقيت",
+"notch.timeOffsetDesc":"تعديل التوقيت للتوقيت الصيفي أو فارق الساعات",
+"notch.offsetNeg2":"-ساعتان (-120 دقيقة)",
+"notch.offsetNeg1":"-ساعة واحدة (-60 دقيقة)",
+"notch.offsetZero":"الافتراضي (0 دقيقة)",
+"notch.offsetPos1":"+ساعة واحدة (+60 دقيقة)",
+"notch.offsetPos2":"+ساعتان (+120 دقيقة)",
+"notch.athanAlert":"تنبيه الأذان",
+"notch.athanAlertDesc":"اختر طريقة التنبيه عند دخول وقت الصلاة",
+"notch.alertSoundNotification":"صوت الأذان وإشعار",
+"notch.alertNotificationOnly":"إشعار فقط",
+"notch.alertOff":"إيقاف (صامت)",
+"notch.preAlert":"تنبيه قبل 15 دقيقة",
+"notch.preAlertDesc":"إرسال إشعار قبل دخول وقت الصلاة بـ 15 دقيقة",
+"notch.testAthan":"اختبار صوت الأذان",
+"notch.testAthanDesc":"معاينة صوت الأذان والتنبيه",
+"notch.playAudio":"تشغيل الصوت",
+"notch.clipboardGroup":"الحافظة الذكية",
+"notch.clipboardMaxItems":"حجم السجل",
+"notch.clipboardMaxItemsDesc":"الحد الأقصى للعناصر غير المثبّتة (العناصر المثبّتة تبقى دائماً)",
+"notch.clipboardSaveImages":"حفظ الصور ولقطات الشاشة",
+"notch.clipboardSaveImagesDesc":"الاحتفاظ بالصور ولقطات الشاشة المنسوخة داخل سجل الحافظة",
+"notch.clipboardIgnorePasswords":"تجاهل كلمات المرور والأسرار",
+"notch.clipboardIgnorePasswordsDesc":"تخطّي مديري كلمات المرور والرموز والمفاتيح السرية تلقائياً",
+"notch.clipboardClearOnExit":"مسح غير المثبّت عند الإغلاق",
+"notch.clipboardClearOnExitDesc":"حذف العناصر غير المثبّتة عند إغلاق Helium مع الإبقاء على المثبّتة",
+"notch.clipboardClearNow":"مسح السجل غير المثبّت",
+"notch.clipboardClearNowDesc":"حذف جميع العناصر غير المثبّتة الآن مع الحفاظ على المثبّتة",
+"notch.clipboardClearNowBtn":"مسح الآن",
+"notch.clipboardCleared":"تم المسح",
+"notch.onlineShareGroup":"المشاركة أونلاين",
+"notch.onlineShareProvider":"طريقة المشاركة",
+"notch.onlineShareProviderTunnel":"نفق خاص",
+"notch.onlineShareProviderTemp":"رفع مؤقت",
+"notch.onlineShareProviderCustom":"مخصّص",
+"notch.onlineShareTunnelDesc":"مشاركة مباشرة من جهازك عبر Cloudflare Quick Tunnel بدون حساب",
+"notch.onlineShareTempDesc":"رفع مؤقت بدون تسجيل دخول وينتهي تلقائياً بعد المدة المحددة",
+"notch.onlineShareCustomDesc":"إرسال الملف/النص إلى رابط Webhook أو سيرفر خاص بك",
+"notch.onlineShareAutoCopy":"نسخ الرابط تلقائياً",
+"notch.onlineShareAutoCopyDesc":"نسخ رابط المشاركة إلى الحافظة فور جهوزه",
+"notch.onlineShareTempExpiry":"مدة صلاحية الرابط المؤقت",
+"notch.onlineShareTempExpiryDesc":"المدة التي يبقى فيها الملف متاحاً قبل الحذف التلقائي",
+"notch.onlineShareCustomUrlPlaceholder":"رابط الـ Webhook (https://...)",
+"notch.onlineShareCustomFieldPlaceholder":"اسم الحقل (الافتراضي: file)",
+"notch.onlineShareCustomJsonPathPlaceholder":"مسار الرابط في JSON (مثل data.url)",
+"notch.onlineShareCustomHeadersPlaceholder":"الترويسات (Key: Value أو JSON)",
+"notch.widgetsGroup":"الأدوات (Widgets)",
+"notch.widgetLabels.weather":"الطقس",
+"notch.widgetLabels.battery":"البطارية",
+"notch.widgetLabels.cpu":"المعالج",
+"notch.widgetLabels.ram":"الذاكرة",
+"notch.widgetLabels.disk":"القرص",
+"notch.widgetLabels.net":"الشبكة",
+"dock.group":"شريط Dock",
+"dock.enableDock":"تفعيل شريط Dock",
+"dock.enableDockDesc":"استبدال شريط مهام ويندوز",
+"dock.alwaysFullWidth":"تمديد الشريط بعرض الشاشة دائماً",
+"dock.alwaysFullWidthDesc":"تمديد خلفية الـ Dock على كامل عرض الشاشة في الوضع الثابت",
+"dock.dockScale":"حجم الدوك",
+"dock.dockScaleDesc":(pct) => `\u062A\u063A\u064A\u064A\u0631 \u062D\u062C\u0645 \u0634\u0631\u064A\u0637 \u0627\u0644\u062F\u0648\u0643 \u0628\u0634\u0643\u0644 \u0645\u0633\u062A\u0642\u0644 (${pct}%)`,
+"dock.dockIconSize":"حجم أيقونات التطبيقات",
+"dock.dockIconSizeDesc":(px) => `\u062D\u062C\u0645 \u0623\u064A\u0642\u0648\u0646\u0627\u062A \u0627\u0644\u0628\u0631\u0627\u0645\u062C \u062F\u0627\u062E\u0644 \u0627\u0644\u062F\u0648\u0643 (${px}px)`,
+"dock.dockFloating":"دوك عائم",
+"dock.dockFloatingDesc":"فصل الدوك عن الحافة السفلية كشريط عائم بحواف دائرية",
+"dock.dockBottomOffset":"ارتفاع الدوك عن الأسفل",
+"dock.dockBottomOffsetDesc":(px) => px === 0 ? "\u0645\u0644\u0627\u0635\u0642 \u0644\u0644\u062D\u0627\u0641\u0629 \u0627\u0644\u0633\u0641\u0644\u064A\u0629 (0px)" : `\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0628\u064A\u0646 \u0627\u0644\u062F\u0648\u0643 \u0648\u0623\u0633\u0641\u0644 \u0627\u0644\u0634\u0627\u0634\u0629 (${px}px)`,
+"dock.stacksEnabled":"مجموعات التطبيقات والفواصل",
+"dock.stacksEnabledDesc":"دمج التطبيقات المثبتة في مجموعات وإضافة فواصل مخصصة",
+"dock.dragDropOpen":"السحب والإفلات على الأيقونات",
+"dock.dragDropOpenDesc":"إفلات ملف على أيقونة تطبيق لفتحه أو على سلة المحذوفات لحذفه",
+"dock.windowActions":"أزرار التحكم المتقدم بالنوافذ",
+"dock.windowActionsDesc":"تثبيت النافذة فوق الكل ونقلها للشاشة التالية من المعاينة والقائمة",
+"dock.display":"الشاشة",
+"dock.displayMultiDesc":"اختر الشاشة التي يظهر عليها الشريط",
+"dock.primaryDisplay":"الشاشة الرئيسية",
+"dock.allDisplays":"جميع الشاشات",
+"dock.behavior":"السلوك",
+"dock.behaviorDesc":"اختر طريقة ظهور الشريط",
+"dock.modeFixed":"ثابت",
+"dock.modeSmart":"ذكي",
+"dock.modeWork":"وضع العمل (Ctrl + الحافة)",
+"dock.modePeek":"إطلالة عند التمرير",
+"dock.workModeNote":"وضع العمل: يبقى الدوك مخفياً ولا يفتح بحركة الماوس العادية لتجنب مقاطعتك عند حواف الشاشة. لإظهاره، اضغط مع الاستمرار على مفتاح Ctrl مع تحريك المؤشر إلى حافة الدوك.",
+"dock.position":"موقع الدوك",
+"dock.positionDesc":"اختر حافة الشاشة التي يظهر عليها الدوك",
+"dock.positionBottom":"أسفل الشاشة",
+"dock.positionLeft":"يسار الشاشة",
+"dock.positionRight":"يمين الشاشة",
+"dock.positionSideWarningLeft":"تنبيه: عند وضع الدوك على يسار الشاشة، يتم تعطيل الأشرطة الجانبية اليسرى (الصوت والميكروفون) تلقائياً لتجنب التداخل.",
+"dock.positionSideWarningRight":"تنبيه: عند وضع الدوك على يمين الشاشة، يتم تعطيل الأشرطة الجانبية اليمنى (السطوع ودفء الشاشة) تلقائياً لتجنب التداخل.",
+"dock.peekDelay":"تأخير الإظهار",
+"dock.peekDelayMs":(ms) => `\u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${ms} \u0645\u0644\u0644\u064A \u062B\u0627\u0646\u064A\u0629 \u0639\u0644\u0649 \u0627\u0644\u062D\u0627\u0641\u0629 \u0627\u0644\u0633\u0641\u0644\u064A\u0629 \u0644\u0644\u0625\u0638\u0647\u0627\u0631`,
+"dock.showAppPreviews":"معاينة النوافذ",
+"dock.showAppPreviewsDesc":"إظهار صور مصغرة للنوافذ عند التمرير",
+"dock.iconOnly":"الأيقونات فقط",
+"dock.iconOnlyDesc":"إزالة الخلفية والهوامش حول الأيقونات",
+"dock.appSeparator":"فاصل التطبيقات",
+"dock.appSeparatorDesc":"إظهار خط فاصل قبل التطبيقات غير المثبتة",
+"dock.taskView":"عرض المهام",
+"dock.taskViewDesc":"إظهار زر عرض المهام بجانب زر ابدأ",
+"dock.winNumberShortcuts":"اختصارات Win+رقم",
+"dock.winNumberShortcutsDesc":"فتح التطبيقات المثبتة عبر Win+1 إلى Win+9",
+"dock.adaptiveMode":"الوضع المتكيّف",
+"dock.adaptiveModeDesc":"تمديد الشريط بعرض الشاشة عند تكبير أي نافذة",
+"dock.dockExtras":"إضافات الشريط",
+"dock.dockExtrasDesc":"إظهار الأقراص والمجلدات وسلة المحذوفات بجانب التطبيقات",
+"dock.extrasOff":"إيقاف",
+"dock.extrasLeft":"يسار",
+"dock.extrasRight":"يمين",
+"dock.drives":"الأقراص",
+"dock.drivesDesc":"الأقراص الثابتة والقابلة للإزالة والشبكية المتصلة",
+"dock.recycleBin":"سلة المحذوفات",
+"dock.recycleBinDesc":"إظهار سلة المحذوفات في الإضافات",
+"dock.specialFolders":"المجلدات الخاصة",
+"dock.specialFoldersDesc":"اختر المجلدات التي تظهر في الإضافات",
+"dock.folders.desktop":"سطح المكتب",
+"dock.folders.downloads":"التنزيلات",
+"dock.folders.documents":"المستندات",
+"dock.folders.pictures":"الصور",
+"dock.folders.music":"الموسيقى",
+"dock.folders.videos":"الفيديو",
+"dock.startMenuIcon":"أيقونة قائمة ابدأ",
+"dock.startMenuIconDesc":"اختر أيقونة زر ابدأ في شريط Dock",
+"dock.startPresets.default":"الافتراضي (بسيط)",
+"dock.startPresets.helium-cobalt-orange":"Helium أزرق وبرتقالي",
+"dock.startPresets.helium-emerald":"Helium زمردي",
+"dock.startPresets.helium-gold":"Helium ذهبي",
+"dock.startPresets.helium-iznik-blue":"Helium أزرق إزنيك",
+"dock.startPresets.helium-violet-cyan":"Helium بنفسجي وسماوي",
+"dock.startPresets.helium-teal-coral":"Helium فيروزي ومرجاني",
+"dock.startPresets.windows":"ويندوز 11",
+"overlays.group":"الأشرطة الجانبية",
+"overlays.workMode":"وضع العمل (الضغط على Ctrl)",
+"overlays.workModeDesc":"يتطلب الضغط مع الاستمرار على مفتاح Ctrl عند لمس الحافة اليسرى أو اليمنى لإظهار الأشرطة الجانبية",
+"overlays.cycleKey":"اختصار التقليب بين الأشرطة",
+"overlays.cycleKeyDesc":"اضغط هذا المفتاح أثناء ظهور شريط جانبي للتبديل بين الخصائص الموجودة في نفس الجانب",
+"overlays.cycleKeyOff":"معطّل",
+"overlays.sideLeft":"يسار",
+"overlays.sideRight":"يمين",
+"overlays.volumeHud":"مؤشر مستوى الصوت",
+"overlays.volumeHudDesc":"شريط التحكم بالصوت الخاص بـ Helium",
+"overlays.showOnEdgeHover":"الإظهار عند الحافة",
+"overlays.volumeEdgeDesc":"ينزلق من الحافة اليسرى للشاشة",
+"overlays.brightnessHud":"مؤشر السطوع",
+"overlays.brightnessHudDesc":"شريط التحكم بالسطوع الخاص بـ Helium",
+"overlays.brightnessEdgeDesc":"ينزلق من الحافة اليمنى للشاشة",
+"overlays.keyboardHud":"مؤشر لغة الكتابة والأقفال",
+"overlays.keyboardHudDesc":"يعرض تبديل اللغة و Caps Lock و Num Lock على الحافة",
+"overlays.micHud":"مؤشر الميكروفون",
+"overlays.micHudDesc":"شريط التحكم بكتم ومستوى الميكروفون على الحافة اليسرى",
+"overlays.warmthHud":"شريط الوضع الليلي",
+"overlays.warmthHudDesc":"شريط التحكم بدفء ألوان الشاشة على الحافة اليمنى",
+"overlays.dockConflictLeft":"الأشرطة الجانبية اليسرى (الصوت والميكروفون) متوقفة مؤقتاً لأن الدوك موضوع حالياً على يسار الشاشة.",
+"overlays.dockConflictRight":"الأشرطة الجانبية اليمنى (السطوع ودفء الشاشة) متوقفة مؤقتاً لأن الدوك موضوع حالياً على يمين الشاشة.",
+"overlays.excludedApps":"استثناء التطبيقات",
+"overlays.excludedAppsDesc":"أسماء ملفات التشغيل مفصولة بفاصلة (مثل valorant.exe, obs64.exe) لإخفاء النوتش والدوك والأشرطة تلقائياً عند تشغيلها",
+"overlays.excludedAppsPlaceholder":"valorant.exe, obs64.exe",
+"shortcutsTab.title":"مركز الاختصارات وكشف التعارضات",
+"shortcutsTab.subtitle":"استعرض جميع اختصارات لوحة المفاتيح النشطة في Helium واكتشف أي تعارض بينها.",
+"shortcutsTab.noConflicts":"لا توجد أي تعارضات بين الاختصارات.",
+"shortcutsTab.conflictsFound":(n) => `\u062A\u0645 \u0627\u0643\u062A\u0634\u0627\u0641 ${n} \u062A\u0639\u0627\u0631\u0636 \u0641\u064A \u0627\u0644\u0627\u062E\u062A\u0635\u0627\u0631\u0627\u062A`,
+"shortcutsTab.active":"مفعّل",
+"shortcutsTab.disabled":"معطّل",
+"shortcutsTab.conflictBadge":"تعارض",
+"shortcutsTab.lblTrArToEn":"ترجمة عربي ← إنجليزي",
+"shortcutsTab.lblTrAnyToAr":"ترجمة أي لغة ← عربي",
+"shortcutsTab.lblTrScreen":"ترجمة منطقة من الشاشة",
+"shortcutsTab.lblTrFullpage":"ترجمة صفحة كاملة",
+"shortcutsTab.lblTrToggle":"فتح الإعدادات / التبديل",
+"shortcutsTab.lblVoiceMain":"الكتابة الصوتية",
+"about.title":"Helium",
+"about.version":(v) => `\u0627\u0644\u0625\u0635\u062F\u0627\u0631 ${v}`,
+"about.updatesGroup":"تحديثات البرنامج",
+"about.autoUpdate":"تحديث تلقائي",
+"about.autoUpdateDesc":"التحديث تلقائياً عند بدء التشغيل",
+"about.upToDate":"Helium محدّث إلى آخر إصدار",
+"about.checkForUpdates":"التحقق من التحديثات",
+"about.currentlyRunning":(v) => `\u0627\u0644\u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u062D\u0627\u0644\u064A v${v}`,
+"about.dataGroup":"البيانات والنسخ الاحتياطي",
+"about.exported":"تم التصدير!",
+"about.exportSettings":"تصدير الإعدادات",
+"about.exportSettingsDesc":"حفظ الإعدادات في ملف",
+"about.imported":"تم الاستيراد!",
+"about.importSettings":"استيراد الإعدادات",
+"about.importSettingsDesc":"تحميل الإعدادات من ملف",
+"about.diagnosticsGroup":"التشخيص وحالة النظام",
+"about.resetHooks":"إعادة تهيئة الخطافات",
+"about.resetHooksDesc":"إصلاح النوافذ العائمة وشريط التطبيق",
+"about.hooksResetDone":"تمت إعادة التهيئة!",
+"about.copyDiagReport":"نسخ تقرير تشخيصي",
+"about.copyDiagReportDesc":"نسخ حالة النظام وآخر السجلات للمشاركة",
+"about.diagCopied":"تم النسخ!",
+"about.backupsGroup":"النسخ الاحتياطي التلقائي",
+"about.restoreBackup":"استرجاع",
+"about.backupRestored":"تم الاسترجاع!",
+"mouse.headerTitle":"مشغّل العجلة الدائرية",
+"mouse.headerSub":"اضغط باستمرار على الزر، وجّه نحو أي عنصر بزاوية 360°، ثم أفلت للتشغيل",
+"mouse.subtabs.trigger":"الزر والتوجيه",
+"mouse.subtabs.appearance":"المظهر",
+"mouse.subtabs.sound":"الصوت",
+"mouse.hoverHighlightColor":"لون التمييز عند التمرير",
+"mouse.wheelRadius":"نصف قطر العجلة",
+"mouse.radialSectorWedges":"قطاعات العجلة المضيئة",
+"mouse.radialSectorWedgesDesc":"عرض حزم القطاعات المضيئة والخطوط الفاصلة خلف العناصر",
+"mouse.showShortcutLabels":"إظهار تسميات الاختصارات",
+"mouse.showShortcutLabelsDesc":"عرض التسميات المحاذية حول محيط العجلة",
+"mouse.numberBadges":"شارات الأرقام (1–9)",
+"mouse.numberBadgesDesc":"إظهار أرقام الاختصار الدائرية 1–9 في أعلى يسار العناصر",
+"mouse.triggerMouseButton":"زر تشغيل العجلة",
+"mouse.triggerMouseButtonDesc":"زر الفأرة أو اختصار المفاتيح الذي يفتح العجلة",
+"mouse.gestureMode":"وضع الإيماءة",
+"mouse.holdFlickRelease":"الضغط والتوجيه والإفلات",
+"mouse.holdFlickReleaseDesc":"اضغط باستمرار على زر التشغيل، وجّه نحو أي اتجاه، ثم أفلت للتنفيذ فوراً. الضغطة السريعة الثابتة تمرّر النقر العادي.",
+"mouse.clickToToggle":"النقر للتبديل",
+"mouse.clickToToggleDesc":"انقر مرة لفتح العجلة، ثم انقر أي عنصر لتشغيله أو انقر المركز لإغلاقها.",
+"mouse.aimingMechanics":"آلية التوجيه",
+"mouse.directionalSector":"قطاع اتجاهي 360°",
+"mouse.directionalSectorDesc":"التحرك خارج المنطقة المركزية يحدد العنصر في ذلك الاتجاه حتى عند حافة الشاشة.",
+"mouse.directTileHover":"التمرير المباشر على العنصر",
+"mouse.directTileHoverDesc":"يميز الاختصار فقط عندما يكون المؤشر فوق بطاقته مباشرة.",
+"mouse.spawnPosition":"موضع الظهور",
+"mouse.spawnPositionDesc":"الفتح متمركزاً تحت مؤشر الفأرة أو في منتصف الشاشة",
+"mouse.underMousePointer":"تحت مؤشر الفأرة",
+"mouse.centerOfScreen":"منتصف الشاشة",
+"mouse.quickLaunchKeys":"التشغيل السريع بأرقام 1–9",
+"mouse.quickLaunchKeysDesc":"الضغط على الأرقام 1–9 أثناء فتح العجلة يشغّل العنصر المقابل",
+"mouse.gameModeProtection":"حماية وضع الألعاب بملء الشاشة",
+"mouse.gameModeProtectionDesc":"تعطيل العجلة الدائرية تلقائياً أثناء تشغيل ألعاب ملء الشاشة",
+"mouse.hapticAudio":"المؤثرات الصوتية التفاعلية",
+"mouse.hapticAudioDesc":"نغمات صوتية فورية عبر WebAudio عند فتح العجلة والتمرير بين العناصر",
+"mouse.masterVolume":"مستوى الصوت الرئيسي",
+"mouse.masterVolumeDesc":(vol) => `\u0645\u0633\u062A\u0648\u0649 \u0627\u0644\u0625\u062E\u0631\u0627\u062C: ${vol}%`,
+"mouse.wheelOpenVoice":"صوت فتح العجلة",
+"mouse.wheelOpenVoiceDesc":"النغمة المشغّلة عند ظهور العجلة الدائرية",
+"mouse.sliceHoverVoice":"صوت التمرير بين العناصر",
+"mouse.sliceHoverVoiceDesc":"النغمة المشغّلة عند التنقل بين أقسام العجلة",
+"mouse.triggers.middle":"الزر الأوسط (العجلة)",
+"mouse.triggers.x1":"زر الفأرة 4 (رجوع)",
+"mouse.triggers.x2":"زر الفأرة 5 (تقدم)",
+"mouse.triggers.right":"النقر الأيمن",
+"mouse.triggers.Ctrl+middle":"Ctrl + الزر الأوسط",
+"mouse.triggers.Alt+middle":"Alt + الزر الأوسط",
+"mouse.triggers.Shift+middle":"Shift + الزر الأوسط",
+"mouse.triggers.Ctrl+left":"Ctrl + النقر الأيسر",
+"mouse.triggers.Alt+left":"Alt + النقر الأيسر",
+"mouse.triggers.Ctrl+right":"Ctrl + النقر الأيمن",
+"mouse.triggers.Ctrl+x1":"Ctrl + زر الفأرة 4",
+"mouse.triggers.Ctrl+x2":"Ctrl + زر الفأرة 5",
+"mouse.hoverColors.#FFFFFF":"أبيض ثلجي",
+"mouse.hoverColors.#38BDF8":"سماوي",
+"mouse.hoverColors.#818CF8":"نيلي",
+"mouse.hoverColors.#A855F7":"بنفسجي",
+"mouse.hoverColors.#EC4899":"وردي",
+"mouse.hoverColors.#34D399":"زمردي",
+"mouse.hoverColors.#FBBF24":"عنبري",
+"mouse.hoverColors.#F87171":"مرجاني",
+"mouse.radialSounds.sub-tick":"نقرة عميقة",
+"mouse.radialSounds.thump":"خبطة ناعمة",
+"mouse.radialSounds.pebble":"حصاة",
+"mouse.radialSounds.wooden":"طرق خشبي",
+"mouse.radialSounds.blip":"نبضة لطيفة",
+"mouse.radialSounds.chime":"رنين جرس",
+"mouse.radialSounds.glass":"كريستال",
+"mouse.radialSounds.notch":"تكّة ميكانيكية",
+"mouse.radialSounds.feather":"ريشة",
+"mouse.radialSounds.bubble":"قطرة ماء",
+"prayer.names.Asr":"العصر",
+"translatorTab.recordingShortcut":"اضغط المفاتيح... (Esc للإلغاء)",
+"translatorTab.apiKey":"مفتاح API",
+"translatorTab.apiKeyDesc":"يُحفظ محلياً في ملف الإعدادات ويُرسل فقط للمزوّد المختار",
+"translatorTab.apiKeyPlaceholder":"ألصق مفتاح API هنا...",
+"translatorTab.languages.auto":"اكتشاف تلقائي",
+"translatorTab.languages.ar":"العربية",
+"translatorTab.languages.en":"الإنجليزية",
+"translatorTab.languages.fr":"الفرنسية",
+"translatorTab.languages.es":"الإسبانية",
+"translatorTab.languages.de":"الألمانية",
+"translatorTab.languages.it":"الإيطالية",
+"translatorTab.languages.pt":"البرتغالية",
+"translatorTab.languages.ru":"الروسية",
+"translatorTab.languages.ja":"اليابانية",
+"translatorTab.languages.ko":"الكورية",
+"translatorTab.languages.zh-CN":"الصينية",
+"translatorTab.languages.tr":"التركية",
+"translatorTab.languages.hi":"الهندية",
+"translatorTab.languages.nl":"الهولندية",
+"translatorTab.languages.pl":"البولندية",
+"translatorTab.languages.uk":"الأوكرانية",
+"translatorTab.languages.id":"الإندونيسية",
+"translatorSettings.activationGroup":"التفعيل والمحرك",
+"translatorSettings.enabled":"تفعيل المترجم الفوري",
+"translatorSettings.enabledDesc":"تشغيل الاستماع للاختصارات العالمية في الخلفية طوال عمل Helium",
+"translatorSettings.aiEngine":"محرك الذكاء الاصطناعي",
+"translatorSettings.aiEngineDesc":"اختر بين السرعة السحابية عبر API أو التشغيل المحلي دون إنترنت",
+"translatorSettings.engineCloud":"سحابي (API)",
+"translatorSettings.engineLocal":"محلي (Offline)",
+"translatorSettings.cloudProvider":"مزود الخدمة السحابي",
+"translatorSettings.cloudProviderDesc":"Google Gemini أو Groq أو OpenAI أو أي API مخصص (OpenRouter، DeepSeek، Ollama...)",
+"translatorSettings.localTitle":"Qwen2.5-1.5B-Instruct (GGUF) + محرك llama.cpp",
+"translatorSettings.localIdleDesc":"يتم تحميل الموديل وأدوات التشغيل معاً تلقائياً ليعمل مباشرة دون إعدادات إضافية",
+"translatorSettings.dlBoth":"تحميل الموديل وأدوات التشغيل",
+"translatorSettings.modesGroup":"الأوضاع والسلوك",
+"translatorSettings.targetLanguage":"اللغة المستهدفة للبطاقة والشاشة",
+"translatorSettings.targetLanguageDesc":"اللغة التي تُعرض بها الترجمة والشرح والملخصات",
+"translatorSettings.outputMode":"وضع المعالجة الافتراضي",
+"translatorSettings.outputModeDesc":"يحدد كيف يعالج المترجم النص المحدد في البطاقة العائمة",
+"translatorSettings.modeFull":"ترجمة كاملة",
+"translatorSettings.modeExplain":"شرح سريع",
+"translatorSettings.modeSummarize":"اختصار",
+"translatorSettings.displayTarget":"مكان عرض نتيجة الترجمة",
+"translatorSettings.displayTargetDesc":"اختيار ظهور النتيجة في نافذة عائمة بجانب المؤشر أو داخل النوتش",
+"translatorSettings.displayFloating":"نافذة عائمة",
+"translatorSettings.displayNotch":"النوتش",
+"translatorSettings.autoPasteArToEn":"استبدال النص مباشرة عند الترجمة للإنجليزية",
+"translatorSettings.autoPasteArToEnDesc":"لصق الترجمة الإنجليزية مكان النص المحدد تلقائياً عبر Ctrl+V",
+"translatorSettings.selectAllFallback":"تحديد كل النص تلقائياً عند عدم وجود تحديد",
+"translatorSettings.selectAllFallbackDesc":"يرسل Ctrl+A تلقائياً إذا ضغطت الاختصار دون تحديد نص",
+"translatorSettings.hotkeysGroup":"اختصارات لوحة المفاتيح",
+"translatorSettings.hkArToEn":"ترجمة سريعة ← الإنجليزية (مباشرة)",
+"translatorSettings.hkArToEnDesc":"يترجم النص المحدد إلى الإنجليزية ويستبدله فوراً",
+"translatorSettings.hkAnyToAr":"ترجمة / شرح / اختصار في بطاقة عائمة",
+"translatorSettings.hkAnyToArDesc":"يعرض النتيجة في بطاقة سريعة بجانب المؤشر",
+"translatorSettings.hkScreen":"ترجمة الشاشة فوق النص (Overlay)",
+"translatorSettings.hkScreenDesc":"يلتقط النافذة ويضع الترجمة فوق كل نص مع خلفية ضبابية",
+"translatorSettings.hkFullpage":"ترجمة الصفحة الكاملة بالتمرير",
+"translatorSettings.hkFullpageDesc":"يمرر الصفحة ويدمج اللقطات لترجمة المستند أو المقال بالكامل",
+"translatorSettings.appearanceGroup":"المظهر والتوجيهات",
+"translatorSettings.fontSize":(px) => `\u062D\u062C\u0645 \u062E\u0637 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0648\u0627\u0644\u062A\u0631\u0627\u0643\u0628 (${px}px)`,
+"translatorSettings.fontSizeDesc":"حجم النص داخل البطاقة العائمة وطبقة ترجمة الشاشة",
+"translatorSettings.cardTimeout":(sec) => `\u0645\u062F\u0629 \u0628\u0642\u0627\u0621 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0639\u0627\u0626\u0645\u0629 (${sec} \u062B)`,
+"translatorSettings.cardTimeoutDesc":"تُغلق البطاقة تلقائياً بعد انتهاء المهلة (تتوقف عند مرور الماوس)",
+"tasksSettings.notchGroup":"قائمة النوتش والمظهر",
+"tasksSettings.enableTasks":"تفعيل المهام والملاحظات في النوتش",
+"tasksSettings.enableTasksDesc":"إضافة لوحة المهام والملاحظات إلى عجلة النوتش والتبديل بين اللوحات",
+"tasksSettings.defaultSubTab":"العرض الافتراضي",
+"tasksSettings.defaultSubTabDesc":"اختر التبويب الذي يفتح أولاً داخل لوحة المهام والملاحظات",
+"tasksSettings.subTabTasks":"المهام",
+"tasksSettings.subTabNotes":"الملاحظات",
+"tasksSettings.subTabRemember":"تذكّر الأخير",
+"tasksSettings.showQuickAdd":"إظهار شريط الإضافة السريعة",
+"tasksSettings.showQuickAddDesc":"تثبيت حقل إضافة المهمة أعلى قائمة النوتش",
+"tasksSettings.showCompleted":"إظهار المهام المكتملة",
+"tasksSettings.showCompletedDesc":"إبقاء المهام المنجزة ظاهرة أسفل المهام الحالية",
+"tasksSettings.showSourceBadge":"إظهار شارة المصدر",
+"tasksSettings.showSourceBadgeDesc":"عرض شارة محلي أو Google أو Notion بجانب العناصر",
+"tasksSettings.density":"كثافة القائمة",
+"tasksSettings.densityDesc":"تعديل المسافات بين صفوف المهام داخل النوتش",
+"tasksSettings.densityComfortable":"مريح",
+"tasksSettings.densityCompact":"مضغوط",
+"tasksSettings.defaultTarget":"وجهة المهام الجديدة الافتراضية",
+"tasksSettings.defaultTargetDesc":"أين تُحفظ المهام الجديدة ما لم تختر غير ذلك في الإضافة السريعة",
+"tasksSettings.targetAuto":"تلقائي (المتصل أولاً)",
+"tasksSettings.targetLocal":"محلي (دون إنترنت)",
+"tasksSettings.targetGoogle":"Google Tasks",
+"tasksSettings.targetNotion":"Notion",
+"tasksSettings.notionGroup":"مزامنة Notion ثنائية الاتجاه",
+"tasksSettings.notionToken":"مفتاح التكامل (Integration Token)",
+"tasksSettings.notionTokenDesc":"المفتاح السري للتكامل من notion.so/my-integrations",
+"tasksSettings.notionTokenPlaceholder":"ntn_... أو secret_...",
+"tasksSettings.notionTasksDb":"معرّف أو رابط قاعدة بيانات المهام",
+"tasksSettings.notionTasksDbDesc":"شارك قاعدة البيانات مع التكامل ثم الصق الرابط أو المعرّف",
+"tasksSettings.notionTasksDbPlaceholder":"https://notion.so/... أو معرّف من 32 خانة",
+"tasksSettings.googleGroup":"Google Tasks (تسجيل دخول OAuth 2.0)",
+"tasksSettings.googleSignIn":"تسجيل الدخول عبر Google",
+"tasksSettings.googleDisconnectedDesc":"سجّل الدخول مرة واحدة عبر المتصفح وستبقى الجلسة محفوظة محلياً",
+"tasksSettings.googleTaskList":"قائمة مهام Google",
+"tasksSettings.googleTaskListDesc":"اختر قائمة Google Tasks التي تتزامن مع النوتش",
+"tasksSettings.syncGroup":"المزامنة التلقائية",
+"tasksSettings.autoSync":"مزامنة تلقائية عند الفتح وبشكل دوري",
+"tasksSettings.autoSyncDesc":"تُحفظ التعديلات فوراً وتتزامن في الخلفية دون تأخير",
+"tasksSettings.syncInterval":"فترة التحديث الدوري",
+"tasksSettings.syncIntervalDesc":"معدل جلب التحديثات البعيدة أثناء عمل Helium",
+"tasksSettings.interval60":"كل دقيقة",
+"tasksSettings.interval120":"كل دقيقتين",
+"tasksSettings.interval300":"كل 5 دقائق",
+"aiSettings.engineGroup":"مزود الذكاء الاصطناعي والمحرك",
+"aiSettings.chatGroup":"شات الذكاء الاصطناعي في النوتش",
+"aiSettings.enableAiChat":"تفعيل الذكاء الاصطناعي في النوتش",
+"aiSettings.enableAiChatDesc":"إظهار لوحة الذكاء الاصطناعي في شريط النوتش والتمرير بالعجلة وإفلات الملفات",
+"aiSettings.providerGemini":"Google Gemini",
+"aiSettings.providerGroq":"Groq",
+"aiSettings.providerOpenai":"OpenAI",
+"aiSettings.providerCustom":"API مخصص (Custom)",
+"aiSettings.chatSystemPrompt":"توجيه مخصص للشات (اختياري)",
+"aiSettings.chatSystemPromptDesc":"وجّه أسلوب المساعد ولغته ودوره داخل نافذة الدردشة في النوتش",
+"aiSettings.chatSystemPromptPlaceholder":"اتركه فارغاً لاستخدام المساعد العام الافتراضي",
+"aiSettings.localIdleTimeout":"إيقاف الخادم المحلي تلقائياً",
+"aiSettings.localIdleTimeoutDesc":"إيقاف llama-server عند عدم الاستخدام لتحرير الذاكرة",
+"aiSettings.localIdleNever":"أبداً (إبقاؤه قيد التشغيل)",
+"aiSettings.localIdle1m":"بعد دقيقة واحدة",
+"aiSettings.localIdle5m":"بعد 5 دقائق",
+"aiSettings.localIdle15m":"بعد 15 دقيقة",
+"aiSettings.voiceGroup":"تحويل الكلام إلى نص محلياً (Whisper)",
+"aiSettings.voiceEnabled":"تفعيل الإملاء الصوتي",
+"aiSettings.voiceEnabledDesc":"تحدث بالعربية أو الإنجليزية أو 99+ لغة بدون إنترنت وبشكل شبه لحظي",
+"aiSettings.voiceLanguage":"لغة التحدث",
+"aiSettings.voiceLanguageDesc":"حدّد لغة التحدث بدقة لمنع تعرّف الذكاء الاصطناعي على لغات أخرى",
+"aiSettings.voiceLangAuto":"جميع اللغات (تلقائي)",
+"aiSettings.voiceLangAr":"العربية فقط",
+"aiSettings.voiceLangEn":"الإنجليزية فقط",
+"aiSettings.voiceLangArEn":"عربي + إنجليزي (مختلط)",
+"aiSettings.voiceHotkey":"اختصار الإملاء العام",
+"aiSettings.voiceHotkeyDesc":"بدء وإيقاف الإملاء الصوتي في أي برنامج",
+"aiSettings.voiceTriggerMode":"طريقة عمل الاختصار",
+"aiSettings.voiceTriggerModeDesc":"اختر بين التوقف عند رفع يدك عن الاختصار أو الاستمرار حتى تضغط مجدداً",
+"aiSettings.voiceModeToggle":"ضغطة للبدء / ضغطة للإيقاف",
+"aiSettings.voiceModeHold":"مع الاستمرار بالضغط",
+"aiSettings.voiceOutputMode":"وجهة النص المحوّل",
+"aiSettings.voiceOutputModeDesc":"اختر أين يُحفظ أو يُكتب النص عند استخدام الاختصار الرئيسي",
+"aiSettings.voiceOutputPaste":"الملء التلقائي مكان المؤشر (افتراضي)",
+"aiSettings.voiceOutputShelf":"النوتش + الرف السريع والحافظة",
+"aiSettings.voiceOutputNote":"النوتش + الحفظ في الملاحظات",
+"aiSettings.voiceOutputTask":"النوتش + الحفظ في المهام",
+"converter.headerTitle":"محوّل الملفات",
+"converter.headerSub":"اسحب الملفات مع مفتاح التشغيل لتحويلها محلياً عبر أكثر من 270 صيغة",
+"converter.triggerGroup":"السحب والتشغيل",
+"converter.enableConverter":"تفعيل محوّل الملفات",
+"converter.enableConverterDesc":"فتح دائرة التحويل عند سحب الملفات مع الضغط على مفتاح التشغيل",
+"converter.triggerKey":"مفتاح تشغيل السحب",
+"converter.triggerKeyDesc":"المفتاح أو الإيماءة التي تفتح دائرة التحويل أثناء سحب الملفات",
+"converter.triggerCtrl":"Ctrl + سحب",
+"converter.triggerAlt":"Alt + سحب",
+"converter.triggerShift":"Shift + سحب",
+"converter.triggerRightDrag":"سحب بالزر الأيمن",
+"converter.flipKey":"اختصار تبديل القوائم",
+"converter.flipKeyDesc":"مفتاح أو نقرة بديلة للتبديل بين صفحتَي الصيغ (بالإضافة لعجلة الفأرة)",
+"converter.flipTrigger":"الضغط على مفتاح التشغيل (بعد تركه)",
+"converter.flipTab":"Tab",
+"converter.flipSpace":"مسافة (Space)",
+"converter.flipRightClick":"زر الفأرة الأيمن",
+"converter.flipOff":"عجلة الفأرة فقط",
+"converter.browserDrag":"التحويل بالسحب من المتصفح",
+"converter.browserDragDesc":"السماح بسحب الصور أو روابط الملفات مباشرة من Chrome أو Edge أو Firefox",
+"converter.outputGroup":"الحفظ والنظام",
+"converter.outputMode":"وجهة حفظ الملفات",
+"converter.outputModeDesc":"المكان الافتراضي لحفظ الملفات المحوّلة",
+"converter.outputNextToSource":"بجانب الملف الأصلي",
+"converter.outputFolder":"مجلد مخصّص",
+"converter.outputFolderPath":"مسار المجلد المخصّص",
+"converter.outputFolderPathDesc":"مجلد الحفظ المستخدم عند اختيار «مجلد مخصّص»",
+"converter.outputFolderPlaceholder":"اختر أو الصق مسار المجلد...",
+"converter.explorerMenu":"قائمة النقر الأيمن في المستكشف",
+"converter.explorerMenuDesc":"إضافة خيار «التحويل عبر Helium» إلى قائمة السياق في مستكشف الملفات",
+"vortexSettings.sectionTitle":"محرك التحميل",
+"vortexSettings.enableLabel":"تفعيل التحميل في النوتش",
+"vortexSettings.enableDesc":"إظهار تبويب التحميل السريع (فيديو وصوت من أي موقع) في النوتش",
+"vortexSettings.autoDetectLabel":"اكتشاف روابط الوسائط تلقائيًا عند النسخ",
+"vortexSettings.autoDetectDesc":"إظهار نبضة تحميل سريعة في النوتش عند نسخ رابط فيديو أو صوت مدعوم",
+"vortexSettings.folderLabel":"مجلد الحفظ الافتراضي",
+"vortexSettings.folderDesc":"المسار الذي تُحفظ فيه الملفات المحمّلة (الافتراضي: Downloads\\Helium)",
+"vortexSettings.browseBtn":"تغيير",
+"vortexSettings.defaultsTitle":"إعدادات التحميل الافتراضية",
+"vortexSettings.defaultTypeLabel":"نوع الوسائط الافتراضي",
+"vortexSettings.defaultTypeDesc":"الاختيار المبدئي عند فتح أي رابط",
+"vortexSettings.typeVideo":"فيديو",
+"vortexSettings.typeAudio":"صوت",
+"vortexSettings.defaultVideoQualityLabel":"جودة الفيديو الافتراضية",
+"vortexSettings.defaultVideoQualityDesc":"الدقة المفضّلة عند تحميل الفيديو",
+"vortexSettings.qualityBest":"الأعلى تلقائيًا (Best)",
+"vortexSettings.defaultAudioQualityLabel":"جودة الصوت الافتراضية",
+"vortexSettings.defaultAudioQualityDesc":"معدل البت المفضّل عند استخراج الصوت MP3",
+"vortexSettings.audioHigh":"عالية (320 kbps)",
+"vortexSettings.audioMedium":"متوسطة (192 kbps)",
+"vortexSettings.audioLow":"منخفضة (128 kbps)",
+"vortexSettings.autoShelfLabel":"إرسال تلقائي إلى الرف (Shelf)",
+"vortexSettings.autoShelfDesc":"إضافة الملف المحمّل تلقائيًا إلى الرف لمشاركته فورًا"}};
+
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ic=(n,c="")=>`<svg class="i ${c}"><use href="#${n}"/></svg>`;
+const KEY="helium-mockup-settings", DEF={"helium-language":"en"}, S={};
+let cur="general";
+const L=(x,...a)=>{ if(x&&typeof x==="object")return x[S["helium-language"]]||x.en;
+  const v=STR[S["helium-language"]]?.[x]??STR.en[x]; return v===undefined?x:typeof v==="function"?v(...a):v; };
+
+/* ---------- Row builders. Label = i18n key, description = key + "Desc" ---------- */
+const row=(type,l,k,d,o={})=>{ if(k&&d!==undefined)DEF[k]=d; return {type,l,k,...o}; };
+const T=(l,k,d,o)=>row("toggle",l,k,d,o);
+const O=(l,k,d,opts,o)=>row("select",l,k,d,{opts,...o});
+const G=(l,k,d,opts,o)=>row("seg",l,k,d,{opts,...o});
+const R=(l,k,d,min,max,step,fmt,o)=>row("range",l,k,d,{min,max,step,fmt,...o});
+const H=(l,k,d,o)=>row("hotkey",l,k,d,o);
+const X=(l,k,d,ph,o)=>row("text",l,k,d,{ph,...o});
+const B=(l,btn,act,o)=>row("button",l,null,undefined,{btn,act,...o});
+const C=(l,render,o)=>row("custom",l,null,undefined,{render,...o});
+const N=(l,when)=>row("note",l,null,undefined,{when});
+const on=k=>()=>S[k], is=(k,v)=>()=>S[k]===v, both=(...f)=>()=>f.every(g=>g());
+const pct=v=>Math.round(v*100)+"%", ms=v=>v+" ms", px=v=>v+" px", w=v=>v+"%";
+const LANG=["en","ar","fr"].map(x=>[x,"translatorTab.languages."+x]);
+const SIDES=[["left","overlays.sideLeft"],["right","overlays.sideRight"]];
+const nOn=on("helium-notch-enabled"), dOn=on("helium-dock-enabled"), mOn=on("helium-mouse-radial-enabled"), tOn=on("helium-translator-enabled");
+
+const PAGES=[
+{id:"general",fam:"app",icon:"settings",t:"settingsWindow.tabs.general",sub:()=>"Helium "+L("about.version","1.9.5"),g:[
+  ["general.languageGroup",G("general.languageLabel","helium-language","en",[["en","general.langEnglish"],["ar","general.langArabic"]],{d:"general.languageDesc"})],
+  ["general.systemGroup",
+    T("general.launchAtLogin","helium-autostart",true),
+    T("general.updateIndicator","helium-show-update-indicator",true),
+    T("general.timeFormat24h","helium-time-format-24h",false),
+    H("general.openSettingsHotkey","helium-translator-hotkey-toggle","Ctrl+Alt+Space"),
+    R("general.lowBatteryAlert","helium-low-battery-threshold",20,5,50,5,w)],
+  ["general.appRulesGroup",C("general.appRulesTitle",rules,{d:"general.appRulesDesc",stack:1})],
+  ["general.appGroup",
+    B("general.restartHelium","general.restartHelium","restart"),
+    B("general.resetToDefaults","general.resetConfirmOk","reset",{dng:1}),
+    B("general.quitHelium","general.quitHelium","quit",{dng:1})]]},
+{id:"appearance",fam:"app",icon:"palette",t:"settingsWindow.tabs.appearance",sub:()=>L("appearance.theme"+cap(S["helium-theme-mode"])),g:[
+  ["appearance.themeGroup",
+    C("appearance.themeMode",themes,{d:"appearance.themeModeDesc",stack:1}),
+    row("color","appearance.customColor","helium-theme-color","#1F7A5C",{when:is("helium-theme-mode","custom")}),
+    R("appearance.backgroundOpacity","helium-theme-opacity",.8,.1,1,.05,pct,{dv:v=>Math.round(v*100)}),
+    R("appearance.colorSaturation","helium-theme-saturation",.5,0,1,.02,pct,{dv:v=>Math.round(v*100),when:tinted}),
+    R("appearance.backgroundBrightness","helium-theme-brightness",.15,0,1,.02,pct,{dv:v=>Math.round(v*100),when:tinted})],
+  ["appearance.displayGroup",
+    T("appearance.screenCorners","helium-corners-enabled",false),
+    T("appearance.floatingNotch","helium-notch-floating",true),
+    row("step","appearance.uiScale","helium-scale",1,{min:.8,max:1.3,step:.1,fmt:pct,dv:v=>Math.round(v*100)})]]},
+{id:"notch",fam:"notch",icon:"panel-top",t:"settingsWindow.tabs.notch",kids:[
+  {id:"notch-general",icon:"sliders-horizontal",t:"settingsWindow.tabs.notchGeneral",h:"settingsWindow.tabs.notch",scene:mini,sub:()=>S["helium-notch-enabled"]?L("notch.mode"+cap(S["helium-notch-mode"])):L("shortcutsTab.disabled"),g:[
+    ["notch.notchGroup",
+      T("notch.enableNotch","helium-notch-enabled",true),
+      O("notch.notchBehavior","helium-notch-mode","smart",["fixed","smart","work","peek"].map(m=>[m,"notch.mode"+cap(m)]),{when:nOn}),
+      N("notch.workModeNote",both(nOn,is("helium-notch-mode","work"))),
+      R("notch.peekDelay","helium-notch-edge-delay",300,0,1000,50,ms,{d:"notch.peekDelayMs",when:both(nOn,is("helium-notch-mode","peek"))}),
+      G("notch.notchPosition","helium-notch-position","center",[["left","notch.positionLeft"],["center",{en:"Center",ar:"وسط"}],["right","notch.positionRight"]],{when:nOn}),
+      O("notch.display","helium-notch-display","primary",[["primary","notch.primaryDisplay"],["all","notch.allDisplays"]],{d:"notch.displayMultiDesc",when:nOn}),
+      T("notch.fixedWings","helium-notch-fixed-wings",true,{when:both(nOn,is("helium-notch-mode","fixed"))}),
+      T("notch.wingActiveApp","helium-notch-wing-active-app",true,{when:both(nOn,is("helium-notch-mode","fixed"),on("helium-notch-fixed-wings"))}),
+      T("notch.wingStatus","helium-notch-wing-status",true,{when:both(nOn,is("helium-notch-mode","fixed"),on("helium-notch-fixed-wings"))})],
+    ["notch.navBarPosition",
+      O("notch.navBarPosition","helium-notch-nav-position","integrated",[["integrated","notch.navIntegrated"],["right","notch.navRight"],["left","notch.navLeft"],["off","notch.navOff"]],{when:nOn}),
+      T("notch.rememberLastPanel","helium-notch-remember-panel",true,{when:nOn}),
+      O("notch.defaultPanel","helium-notch-default-panel","calendar",["Calendar","CommandCenter","Prayer","Tasks","AiChat"].map(x=>[x.toLowerCase(),"notch.panel"+x]),{when:both(nOn,()=>!S["helium-notch-remember-panel"])}),
+      T("notch.paletteEnabled","helium-notch-palette-enabled",true,{when:nOn})],
+    ["settingsWindow.tabs.notchCalendar",
+      T("notch.calendarTimer","helium-calendar-enabled",true),T("notch.timerSound","helium-timer-sound",true),T("notch.timerAutoDnd","helium-timer-auto-dnd",false)],
+    ["notch.widgetsGroup",C({en:"Status widgets",ar:"عناصر الحالة"},chips("helium-notch-widgets",["cpu","ram","net","battery","weather","disk"].map(x=>[x,"notch.widgetLabels."+x]),["cpu","ram","net"]),{d:"notch.wingStatusDesc",stack:1})],
+    ["settingsWindow.tabs.notchShelf",
+      T("notch.keepItems","helium-shelf-keep",true),
+      O("notch.onlineShareProvider","helium-share-provider","tunnel",[["tunnel","notch.onlineShareProviderTunnel"],["temp","notch.onlineShareProviderTemp"],["custom","notch.onlineShareProviderCustom"]],{d:()=>"notch.onlineShare"+cap(S["helium-share-provider"])+"Desc"}),
+      O("notch.onlineShareTempExpiry","helium-share-temp-expiry","24h",["1h","12h","24h","72h"].map(x=>[x,x]),{when:is("helium-share-provider","temp")}),
+      T("notch.onlineShareAutoCopy","helium-share-auto-copy",true)]]},
+  {id:"notch-recording",icon:"video",t:"settingsWindow.tabs.notchRecording",sub:()=>L("notch.recFolderDesc",null),scene:()=>isl(`<div class="ln">${ic("circle-dot","c")}<span><b class="big">00:42</b></span></div><div class="ln"><small>${L("notch.recMode"+cap(S["helium-screen-rec-mode"]))}</small><small>${S["helium-screen-rec-fps"]} FPS</small>${S["helium-screen-rec-mic"]?ic("mic","c"):""}${S["helium-screen-rec-system-audio"]?ic("volume-2","c"):""}</div>`),g:[
+    ["notch.recordingGroup",
+      G("notch.recDefaultMode","helium-screen-rec-mode","monitor",[["monitor","notch.recModeMonitor"],["window","notch.recModeWindow"]]),
+      G("notch.recDefaultFps","helium-screen-rec-fps","60",[["30","30 FPS"],["60","60 FPS"]]),
+      T("notch.recSystemAudio","helium-screen-rec-system-audio",true),T("notch.recMic","helium-screen-rec-mic",false),
+      B("notch.recFolder","notch.recOpenFolder","done",{darg:null})],
+    ["notch.meetingGroup",
+      O("notch.meetingDefaultMode","helium-meeting-ai-default-mode","audio_vision",[["audio_vision","notch.meetingModeAudioVision"],["vision_only","notch.meetingModeVisionOnly"],["audio_only","notch.meetingModeAudioOnly"]]),
+      O("notch.meetingVisionInterval","helium-meeting-ai-vision-interval","12",["8","12","20","30"].map(x=>[x,x+" s"]),{when:()=>S["helium-meeting-ai-default-mode"]!=="audio_only"})]]},
+  {id:"notch-prayer",icon:"moon",t:"settingsWindow.tabs.notchPrayer",sub:()=>L("notch.calcMethods."+S["helium-prayer-method"]),scene:()=>isl(`<div class="ln">${ic("moon","c")}<span>${L("prayer.names.Asr")}</span><small>${clock(15,12)}</small></div><b class="big">1:24:08</b><div class="meter" style="--v:62%"></div>`),g:[
+    ["notch.prayerGroup",
+      T("notch.prayerEnable","helium-prayer-enabled",true),
+      O("notch.locationMode","helium-prayer-location-mode","auto",[["auto","notch.locationAutoOpt"],["manual","notch.locationManualOpt"]],{d:()=>"notch.locationMode"+cap(S["helium-prayer-location-mode"])+"Desc",when:on("helium-prayer-enabled")}),
+      X("notch.city","helium-prayer-city","","notch.cityPlaceholder",{d:"notch.cityCustomDesc",when:both(on("helium-prayer-enabled"),is("helium-prayer-location-mode","manual"))}),
+      O("notch.calcMethod","helium-prayer-method","5",["4","5","3","2","1","13","8","9","10"].map(x=>[x,"notch.calcMethods."+x]),{when:on("helium-prayer-enabled")}),
+      O("notch.timeOffset","helium-prayer-time-offset","0",[["-120","notch.offsetNeg2"],["-60","notch.offsetNeg1"],["0","notch.offsetZero"],["60","notch.offsetPos1"],["120","notch.offsetPos2"]],{when:on("helium-prayer-enabled")})],
+    ["notch.athanAlert",
+      O("notch.athanAlert","helium-prayer-alert-type","sound",[["sound","notch.alertSoundNotification"],["notification","notch.alertNotificationOnly"],["off","notch.alertOff"]],{when:on("helium-prayer-enabled")}),
+      T("notch.preAlert","helium-prayer-pre-alert",true,{when:on("helium-prayer-enabled")}),
+      B("notch.testAthan","notch.playAudio","done",{when:on("helium-prayer-enabled")})]]},
+  {id:"notch-media",icon:"music",t:"settingsWindow.tabs.notchMedia",sub:()=>L("notch.musicModeDesc"),scene:()=>isl(`<div class="ln"><div class="eq">${[.1,.5,.3,.7,.2].map(d=>`<i style="animation-delay:-${d}s"></i>`).join("")}</div><span><b>Harvest Moon</b><br><small>Neil Young</small></span>${ic("pause","c")}</div><div class="meter" style="--v:38%"></div>`),g:[
+    ["settingsWindow.tabs.notchMedia",
+      T("notch.musicMode","helium-music-enabled",true),
+      T("notch.compactMode","helium-music-compact",true,{when:on("helium-music-enabled")}),
+      G("notch.mediaLayout","helium-media-layout","classic",[["classic","notch.layoutClassic"],["compact","notch.layoutCompact"]],{when:on("helium-music-enabled")}),
+      T("notch.ambientGlow","helium-ambient-glow",true,{when:on("helium-music-enabled")}),
+      T("notch.compactGlow","helium-compact-glow",false,{when:on("helium-music-enabled")})]]},
+  {id:"notch-notifications",icon:"bell",t:"settingsWindow.tabs.notchNotifications",sub:()=>L(S["helium-notifications-in-notch"]?"notch.showInNotchOnDesc":"notch.showInNotchOffDesc"),scene:()=>isl(`<div class="ln">${ic("bell","c")}<span><b>Helium</b></span><small>${clock()}</small></div><small>${L("notch.testNotificationNotchDesc")}</small>`),g:[
+    ["notch.notificationsGroup",
+      T("notch.enableNotifications","helium-notifications-enabled",true),
+      T("notch.silentMode","helium-notifications-silent",false,{when:on("helium-notifications-enabled")}),
+      T("notch.showInNotch","helium-notifications-in-notch",true,{d:()=>S["helium-notifications-in-notch"]?"notch.showInNotchOnDesc":"notch.showInNotchOffDesc",when:on("helium-notifications-enabled")}),
+      B("notch.testNotification","notch.testNotification","testnote",{d:"notch.testNotificationNotchDesc",when:on("helium-notifications-enabled")})]]},
+  {id:"notch-clipboard",icon:"clipboard",t:"settingsWindow.tabs.notchClipboard",sub:()=>L("notch.clipboardHistoryDesc"),scene:()=>isl(`<div class="ln">${ic("link","c")}<span>github.com/tauri-apps</span></div><div class="ln">${ic("image","c")}<span>Screenshot.png</span></div><div class="ln">${ic("lock","c")}<span>${S["helium-clipboard-ignore-passwords"]?"••••••••":"hunter2"}</span></div>`),g:[
+    ["notch.clipboardGroup",
+      T("notch.clipboardHistory","helium-clipboard-enabled",true),
+      O("notch.clipboardMaxItems","helium-clipboard-max-items","40",["20","40","80","150"].map(x=>[x,x]),{when:on("helium-clipboard-enabled")}),
+      T("notch.clipboardSaveImages","helium-clipboard-save-images",true,{when:on("helium-clipboard-enabled")}),
+      T("notch.clipboardIgnorePasswords","helium-clipboard-ignore-passwords",true,{when:on("helium-clipboard-enabled")}),
+      T("notch.clipboardClearOnExit","helium-clipboard-clear-on-exit",false,{when:on("helium-clipboard-enabled")}),
+      B("notch.clipboardClearNow","notch.clipboardClearNowBtn","done",{dng:1,said:"notch.clipboardCleared"})]]},
+  {id:"notch-vortex",icon:"download",t:"settingsWindow.tabs.notchVortex",sub:()=>L("vortexSettings.enableDesc"),scene:()=>isl(`<div class="ln">${ic(S["helium-vortex-default-type"]==="audio"?"music":"video","c")}<span>${S["helium-vortex-default-type"]==="audio"?"interview.mp3":"interview.mp4"}</span><small>64%</small></div><div class="meter" style="--v:64%"></div><small>8.2 MB/s</small>`),g:[
+    ["vortexSettings.sectionTitle",
+      T("vortexSettings.enableLabel","helium-vortex-enabled",true,{d:"vortexSettings.enableDesc"}),
+      T("vortexSettings.autoDetectLabel","helium-vortex-auto-detect",true,{d:"vortexSettings.autoDetectDesc"}),
+      B("vortexSettings.folderLabel","vortexSettings.browseBtn","done",{d:"vortexSettings.folderDesc"})],
+    ["vortexSettings.defaultsTitle",
+      G("vortexSettings.defaultTypeLabel","helium-vortex-default-type","video",[["video","vortexSettings.typeVideo"],["audio","vortexSettings.typeAudio"]],{d:"vortexSettings.defaultTypeDesc"}),
+      O("vortexSettings.defaultVideoQualityLabel","helium-vortex-default-video-quality","high",[["high","vortexSettings.qualityBest"],["1080p","1080p"],["720p","720p"],["480p","480p"],["360p","360p"]],{d:"vortexSettings.defaultVideoQualityDesc",when:is("helium-vortex-default-type","video")}),
+      O("vortexSettings.defaultAudioQualityLabel","helium-vortex-default-audio-quality","high",[["high","vortexSettings.audioHigh"],["medium","vortexSettings.audioMedium"],["low","vortexSettings.audioLow"]],{d:"vortexSettings.defaultAudioQualityDesc",when:is("helium-vortex-default-type","audio")}),
+      T("vortexSettings.autoShelfLabel","helium-vortex-auto-shelf",false,{d:"vortexSettings.autoShelfDesc"})]]}]},
+{id:"dock",fam:"dock",icon:"panel-bottom",t:"settingsWindow.tabs.dock",scene:mini,sub:()=>S["helium-dock-enabled"]?L("dock.mode"+cap(S["helium-dock-mode"]))+", "+L("dock.position"+cap(S["helium-dock-position"])):L("shortcutsTab.disabled"),g:[
+  ["dock.group",
+    T("dock.enableDock","helium-dock-enabled",true),
+    O("dock.behavior","helium-dock-mode","smart",["fixed","smart","work","peek"].map(m=>[m,"dock.mode"+cap(m)]),{when:dOn}),
+    N("dock.workModeNote",both(dOn,is("helium-dock-mode","work"))),
+    R("dock.peekDelay","helium-dock-edge-delay",300,0,1000,50,ms,{d:"dock.peekDelayMs",when:both(dOn,is("helium-dock-mode","peek"))}),
+    G("dock.position","helium-dock-position","bottom",[["left","dock.positionLeft"],["bottom","dock.positionBottom"],["right","dock.positionRight"]],{when:dOn}),
+    N("dock.positionSideWarningLeft",both(dOn,is("helium-dock-position","left"))),
+    N("dock.positionSideWarningRight",both(dOn,is("helium-dock-position","right"))),
+    O("dock.display","helium-dock-display","primary",[["primary","dock.primaryDisplay"],["all","dock.allDisplays"]],{d:"dock.displayMultiDesc",when:dOn}),
+    T("dock.alwaysFullWidth","helium-dock-full-width",false,{when:both(dOn,is("helium-dock-mode","fixed"))}),
+    T("dock.adaptiveMode","helium-dock-adaptive",false,{when:dOn})],
+  ["settingsWindow.tabs.appearance",
+    R("dock.dockScale","helium-dock-scale",1,.75,1.5,.05,pct,{dv:v=>Math.round(v*100),when:dOn}),
+    R("dock.dockIconSize","helium-dock-icon-size",36,24,48,2,px,{when:dOn}),
+    T("dock.dockFloating","helium-dock-floating",true,{when:dOn}),
+    R("dock.dockBottomOffset","helium-dock-bottom-offset",12,0,48,2,px,{when:both(dOn,on("helium-dock-floating"))}),
+    T("dock.iconOnly","helium-dock-icon-only",false,{when:dOn}),
+    T("dock.appSeparator","helium-dock-separator-enabled",true,{when:dOn}),
+    C("dock.startMenuIcon",startIcons,{d:"dock.startMenuIconDesc",stack:1,when:dOn})],
+  [{en:"Apps",ar:"التطبيقات"},
+    T("dock.showAppPreviews","helium-dock-preview-enabled",true,{when:dOn}),
+    T("dock.windowActions","helium-dock-window-actions",true,{when:dOn}),
+    T("dock.stacksEnabled","helium-dock-stacks-enabled",true,{when:dOn}),
+    T("dock.dragDropOpen","helium-dock-drag-drop-open",true,{when:dOn}),
+    T("dock.taskView","helium-dock-task-view",false,{when:dOn}),
+    T("dock.winNumberShortcuts","helium-dock-win-number",true,{when:dOn})],
+  ["dock.dockExtras",
+    G("dock.dockExtras","helium-dock-extras-position","off",[["off","dock.extrasOff"],["left","dock.extrasLeft"],["right","dock.extrasRight"]],{when:dOn}),
+    T("dock.drives","helium-dock-extras-drives",true,{when:both(dOn,()=>S["helium-dock-extras-position"]!=="off")}),
+    T("dock.recycleBin","helium-dock-extras-recycle-bin",true,{when:both(dOn,()=>S["helium-dock-extras-position"]!=="off")}),
+    C("dock.specialFolders",chips("helium-dock-extras-folders",["desktop","downloads","documents","pictures","music","videos"].map(x=>[x,"dock.folders."+x]),["downloads"]),{d:"dock.specialFoldersDesc",stack:1,when:both(dOn,()=>S["helium-dock-extras-position"]!=="off")})]]},
+{id:"overlays",fam:"edge",icon:"panel-right",t:"settingsWindow.tabs.overlays",scene:mini,sub:()=>L("overlays.cycleKeyDesc"),g:[
+  ["overlays.group",
+    T("overlays.workMode","helium-overlays-work-mode",false),
+    O("overlays.cycleKey","helium-overlays-cycle-key","alt",[["alt","Alt"],["tab","Tab"],["shift","Shift"],["space","Space"],["off","overlays.cycleKeyOff"]]),
+    ...[["volume","left"],["brightness","right"],["mic","left"],["warmth","right"],["keyboard","right"]].map(([n,s])=>{const e=`helium-${n}-overlay-enabled`,p=`helium-${n}-overlay-side`;DEF[p]=s;return T(`overlays.${n}Hud`,e,true,{side:p})})],
+  ["overlays.excludedApps",X("overlays.excludedApps","helium-excluded-apps","","overlays.excludedAppsPlaceholder")]]},
+{id:"mouse",fam:"mouse",icon:"mouse-pointer",t:"settingsWindow.tabs.mouse",kids:[
+  {id:"mouse-compass",icon:"aperture",t:"settingsWindow.tabs.mouseCompass",sub:()=>L("mouse.headerSub"),scene:wheel,g:[
+    ["mouse.subtabs.trigger",
+      T("mouse.headerTitle","helium-mouse-radial-enabled",true,{d:"mouse.headerSub"}),
+      O("mouse.triggerMouseButton","helium-mouse-trigger-button","middle",["middle","x1","x2","Ctrl+middle","Alt+middle"].map(x=>[x,"mouse.triggers."+x]),{when:mOn}),
+      G("mouse.gestureMode","helium-mouse-trigger-mode","hold",[["hold","mouse.holdFlickRelease"],["click","mouse.clickToToggle"]],{stack:1,d:()=>S["helium-mouse-trigger-mode"]==="hold"?"mouse.holdFlickReleaseDesc":"mouse.clickToToggleDesc",when:mOn}),
+      G("mouse.aimingMechanics","helium-mouse-selection-mode","area",[["area","mouse.directionalSector"],["cursor","mouse.directTileHover"]],{stack:1,d:()=>S["helium-mouse-selection-mode"]==="area"?"mouse.directionalSectorDesc":"mouse.directTileHoverDesc",when:mOn}),
+      O("mouse.spawnPosition","helium-mouse-placement","cursor",[["cursor","mouse.underMousePointer"],["center","mouse.centerOfScreen"]],{when:mOn}),
+      T("mouse.quickLaunchKeys","helium-mouse-number-launch",true,{when:mOn}),
+      T("mouse.gameModeProtection","helium-mouse-game-protection",true,{when:mOn})],
+    ["mouse.subtabs.appearance",
+      C("mouse.hoverHighlightColor",hoverColors,{when:mOn}),
+      R("mouse.wheelRadius","helium-mouse-menu-radius",130,90,200,5,px,{when:mOn}),
+      T("mouse.radialSectorWedges","helium-mouse-area-wedges",true,{when:mOn}),
+      T("mouse.showShortcutLabels","helium-mouse-show-labels",true,{when:mOn}),
+      T("mouse.numberBadges","helium-mouse-number-labels",true,{when:mOn})],
+    ["mouse.subtabs.sound",
+      T("mouse.hapticAudio","helium-mouse-sound-enabled",true,{when:mOn}),
+      R("mouse.masterVolume","helium-mouse-sound-volume",70,0,100,5,w,{when:both(mOn,on("helium-mouse-sound-enabled"))}),
+      ...[["mouse.wheelOpenVoice","open","thump"],["mouse.sliceHoverVoice","hover","sub-tick"]].map(([l,k,d])=>O(l,`helium-mouse-${k}-sound`,d,["sub-tick","thump","pebble","wooden","blip","chime","glass"].map(x=>[x,"mouse.radialSounds."+x]),{when:both(mOn,on("helium-mouse-sound-enabled"))}))]]},
+  {id:"mouse-converter",icon:"arrow-right-left",t:"settingsWindow.tabs.mouseConverter",h:"converter.headerTitle",sub:()=>L("converter.headerSub"),scene:donut,g:[
+    ["converter.triggerGroup",
+      T("converter.enableConverter","helium-converter-enabled",true),
+      O("converter.triggerKey","helium-converter-trigger-key","ctrl",[["ctrl","converter.triggerCtrl"],["alt","converter.triggerAlt"],["shift","converter.triggerShift"],["right-drag","converter.triggerRightDrag"]],{when:on("helium-converter-enabled")}),
+      O("converter.flipKey","helium-converter-flip-key","trigger",[["trigger","converter.flipTrigger"],["tab","converter.flipTab"],["space","converter.flipSpace"],["right-click","converter.flipRightClick"],["off","converter.flipOff"]],{when:on("helium-converter-enabled")}),
+      T("converter.browserDrag","helium-converter-browser-drag",true,{when:on("helium-converter-enabled")})],
+    ["converter.outputGroup",
+      O("converter.outputMode","helium-converter-output-mode","next-to-source",[["next-to-source","converter.outputNextToSource"],["folder","converter.outputFolder"]]),
+      X("converter.outputFolderPath","helium-converter-output-folder","","converter.outputFolderPlaceholder",{when:is("helium-converter-output-mode","folder")}),
+      T("converter.explorerMenu","helium-converter-explorer",false)]]}]},
+{gap:1},
+{id:"tasks",fam:"tools",icon:"square-check",t:"settingsWindow.tabs.tasks",sub:()=>L("tasksSettings.enableTasksDesc"),scene:()=>isl(`<div class="ln">${ic("square-check","c")}<span style="text-decoration:line-through;opacity:.75">Reply to Sara</span></div><div class="ln">${ic("square")}<span>Book the dentist</span>${S["helium-tasks-source-badge"]?`<small class="c">Google</small>`:""}</div><div class="ln">${ic("square")}<span>Renew passport</span></div>`),g:[
+  ["tasksSettings.notchGroup",
+    T("tasksSettings.enableTasks","helium-tasks-enabled",true),
+    O("tasksSettings.defaultSubTab","helium-tasks-default-tab","remember",[["tasks","tasksSettings.subTabTasks"],["notes","tasksSettings.subTabNotes"],["remember","tasksSettings.subTabRemember"]]),
+    T("tasksSettings.showQuickAdd","helium-tasks-quick-add",true),T("tasksSettings.showCompleted","helium-tasks-completed",true),T("tasksSettings.showSourceBadge","helium-tasks-source-badge",true),
+    G("tasksSettings.density","helium-tasks-density","comfortable",[["comfortable","tasksSettings.densityComfortable"],["compact","tasksSettings.densityCompact"]]),
+    O("tasksSettings.defaultTarget","helium-tasks-target","auto",[["auto","tasksSettings.targetAuto"],["local","tasksSettings.targetLocal"],["google","tasksSettings.targetGoogle"],["notion","tasksSettings.targetNotion"]])],
+  ["tasksSettings.googleGroup",B("tasksSettings.googleTaskList","tasksSettings.googleSignIn","done",{d:"tasksSettings.googleDisconnectedDesc",pri:1})],
+  ["tasksSettings.notionGroup",X("tasksSettings.notionToken","helium-notion-token","","tasksSettings.notionTokenPlaceholder"),X("tasksSettings.notionTasksDb","helium-notion-tasks-db","","tasksSettings.notionTasksDbPlaceholder")],
+  ["tasksSettings.syncGroup",T("tasksSettings.autoSync","helium-tasks-auto-sync",true),
+    O("tasksSettings.syncInterval","helium-tasks-sync-interval","120",[["60","tasksSettings.interval60"],["120","tasksSettings.interval120"],["300","tasksSettings.interval300"]],{when:on("helium-tasks-auto-sync")})]]},
+{id:"ai",fam:"tools",icon:"sparkles",t:"settingsWindow.tabs.ai",sub:()=>L(S["helium-ai-engine"]==="local"?"translatorSettings.engineLocal":"translatorSettings.engineCloud"),scene:()=>isl(`<small>What is on my screen?</small><div class="ln">${ic("sparkles","c")}<span>A Tauri build log.</span></div><small class="c">No errors, two warnings.</small>`),g:[
+  ["aiSettings.engineGroup",
+    G("translatorSettings.aiEngine","helium-ai-engine","cloud",[["cloud","translatorSettings.engineCloud"],["local","translatorSettings.engineLocal"]]),
+    O("translatorSettings.cloudProvider","helium-ai-provider","gemini",[["gemini","aiSettings.providerGemini"],["groq","aiSettings.providerGroq"],["openai","aiSettings.providerOpenai"],["custom","aiSettings.providerCustom"]],{when:is("helium-ai-engine","cloud")}),
+    X("translatorTab.apiKey","helium-ai-key","","translatorTab.apiKeyPlaceholder",{pw:1,when:is("helium-ai-engine","cloud")}),
+    B("translatorSettings.localTitle","translatorSettings.dlBoth","done",{d:"translatorSettings.localIdleDesc",stack:1,pri:1,when:is("helium-ai-engine","local")}),
+    O("aiSettings.localIdleTimeout","helium-ai-local-idle","5",[["0","aiSettings.localIdleNever"],["1","aiSettings.localIdle1m"],["5","aiSettings.localIdle5m"],["15","aiSettings.localIdle15m"]],{when:is("helium-ai-engine","local")})],
+  ["aiSettings.chatGroup",T("aiSettings.enableAiChat","helium-ai-chat-enabled",true),X("aiSettings.chatSystemPrompt","helium-ai-chat-prompt","","aiSettings.chatSystemPromptPlaceholder",{stack:1})],
+  ["aiSettings.voiceGroup",
+    T("aiSettings.voiceEnabled","helium-voice-enabled",true),
+    H("aiSettings.voiceHotkey","helium-voice-hotkey","Win+Alt",{when:on("helium-voice-enabled")}),
+    G("aiSettings.voiceTriggerMode","helium-voice-trigger-mode","toggle",[["toggle","aiSettings.voiceModeToggle"],["hold","aiSettings.voiceModeHold"]],{stack:1,when:on("helium-voice-enabled")}),
+    O("aiSettings.voiceLanguage","helium-voice-language","ar-en",[["auto","aiSettings.voiceLangAuto"],["ar","aiSettings.voiceLangAr"],["en","aiSettings.voiceLangEn"],["ar-en","aiSettings.voiceLangArEn"]],{when:on("helium-voice-enabled")}),
+    O("aiSettings.voiceOutputMode","helium-voice-output","paste",[["paste","aiSettings.voiceOutputPaste"],["shelf","aiSettings.voiceOutputShelf"],["note","aiSettings.voiceOutputNote"],["task","aiSettings.voiceOutputTask"]],{when:on("helium-voice-enabled")})]]},
+{id:"automations",fam:"tools",icon:"workflow",t:"settingsWindow.tabs.automations",sub:()=>L(AUTO.desc),scene:()=>isl(`<div class="ln">${ic("battery-low","c")}<span>${L({en:"Low Battery",ar:"انخفاض البطارية"})}</span></div><div class="ln">${ic("arrow-down","c")}<small>${L({en:"then",ar:"ثم"})}</small></div><div class="ln">${ic("sun","c")}<span>${L({en:"Brightness 30%",ar:"السطوع 30%"})}</span></div>`),g:[
+  [{en:"Local Automations",ar:"الأتمتة المحلية"},T({en:"Enable Local Automations",ar:"تفعيل الأتمتة المحلية"},"helium-automations-enabled",true,{d:()=>AUTO.desc})],
+  [{en:"Automation Rules",ar:"قواعد الأتمتة"},...AUTO_RULES()]]},
+{id:"translator",fam:"tools",icon:"languages",t:"settingsWindow.tabs.translator",sub:()=>L("translatorSettings.mode"+cap(S["helium-translator-mode"])),scene:()=>isl(`<div dir="rtl" style="font-size:19px;font-weight:600">صباح الخير</div><div class="ln">${ic("arrow-down","c")}<small>${L("translatorTab.languages."+S["helium-translator-target"])}</small></div><div dir="auto" class="c" style="font-size:19px;font-weight:600">${{en:"Good morning",ar:"صباح الخير",fr:"Bonjour"}[S["helium-translator-target"]]}</div>`),g:[
+  ["translatorSettings.activationGroup",T("translatorSettings.enabled","helium-translator-enabled",true)],
+  ["translatorSettings.modesGroup",
+    O("translatorSettings.targetLanguage","helium-translator-target","en",LANG,{when:tOn}),
+    O("translatorSettings.outputMode","helium-translator-mode","full",["full","explain","summarize"].map(x=>[x,"translatorSettings.mode"+cap(x)]),{when:tOn}),
+    G("translatorSettings.displayTarget","helium-translator-display","floating",[["floating","translatorSettings.displayFloating"],["notch","translatorSettings.displayNotch"]],{when:tOn}),
+    T("translatorSettings.autoPasteArToEn","helium-translator-auto-paste",true,{when:tOn}),
+    T("translatorSettings.selectAllFallback","helium-translator-select-all",false,{when:tOn})],
+  ["translatorSettings.hotkeysGroup",
+    H("translatorSettings.hkArToEn","helium-translator-hotkey-ar-to-en","Ctrl+Alt+A",{when:tOn}),H("translatorSettings.hkAnyToAr","helium-translator-hotkey-any-to-ar","Ctrl+Alt+X",{when:tOn}),
+    H("translatorSettings.hkScreen","helium-translator-hotkey-screen","Ctrl+Alt+S",{when:tOn}),H("translatorSettings.hkFullpage","helium-translator-hotkey-fullpage","Ctrl+Alt+W",{when:tOn})],
+  ["translatorSettings.appearanceGroup",
+    R("translatorSettings.fontSize","helium-translator-font-size",14,11,24,1,px,{d:"translatorSettings.fontSizeDesc",lv:1,when:tOn}),
+    R("translatorSettings.cardTimeout","helium-translator-timeout",12,3,60,1,v=>v+" s",{d:"translatorSettings.cardTimeoutDesc",lv:1,when:tOn})]]},
+{gap:1},
+{id:"shortcuts",fam:"app",icon:"keyboard",t:"settingsWindow.tabs.shortcuts",sub:()=>{const n=conflicts().size;return n?L("shortcutsTab.conflictsFound",n):L("shortcutsTab.noConflicts")},scene:()=>`<div class="mid"><div class="keys"><kbd>Alt</kbd><kbd>Space</kbd></div></div>`,g:[
+  ["shortcutsTab.title",{...N("shortcutsTab.subtitle")},...[
+    ["shortcutsTab.lblTrToggle","helium-translator-hotkey-toggle"],["shortcutsTab.lblTrArToEn","helium-translator-hotkey-ar-to-en"],["shortcutsTab.lblTrAnyToAr","helium-translator-hotkey-any-to-ar"],["shortcutsTab.lblTrScreen","helium-translator-hotkey-screen"],["shortcutsTab.lblTrFullpage","helium-translator-hotkey-fullpage"],["shortcutsTab.lblVoiceMain","helium-voice-hotkey"]
+    ].map(([l,k])=>H(l,k,undefined,{d:()=>conflicts().has(k)?"shortcutsTab.conflictBadge":"shortcutsTab.active",conf:1}))]]},
+{id:"about",fam:"app",icon:"info",t:"settingsWindow.tabs.about",h:"about.title",sub:()=>L("about.version","1.9.5"),scene:()=>`<div class="mid"><svg style="width:104px;height:104px;--h1:#0B1020;--h2:#fff"><use href="#he"/></svg></div>`,g:[
+  ["about.updatesGroup",T("about.autoUpdate","helium-auto-update",true),B("about.checkForUpdates","about.checkForUpdates","done",{d:"about.currentlyRunning",darg:"1.9.5",said:"about.upToDate",pri:1})],
+  ["about.dataGroup",B("about.exportSettings","about.exportSettings","done",{said:"about.exported"}),B("about.importSettings","about.importSettings","done",{said:"about.imported"})],
+  ["about.backupsGroup",B({en:"Backup #1",ar:"نسخة #1"},"about.restoreBackup","done",{d:{en:"22 Dec 2026, 6:40 PM",ar:"22 ديسمبر 2026، 6:40 م"},said:"about.backupRestored"})],
+  ["about.diagnosticsGroup",B("about.resetHooks","about.resetHooks","done",{said:"about.hooksResetDone"}),B("about.copyDiagReport","about.copyDiagReport","done",{said:"about.diagCopied"})]]}
+];
+const ALL=PAGES.flatMap(p=>p.gap?[]:p.kids?p.kids.map(k=>({...k,fam:p.fam,parent:p})):[p]);
+
+function cap(s){return s[0].toUpperCase()+s.slice(1)}
+function tinted(){return ["custom","adaptive"].includes(S["helium-theme-mode"])}
+function AUTO_RULES(){ return [
+  ["focus",{en:"Focus Mode",ar:"وضع التركيز"},{en:"Focus Start",ar:"بدء التركيز"},true],
+  ["battery",{en:"Battery Saver",ar:"توفير البطارية"},{en:"Low Battery",ar:"انخفاض البطارية"},true],
+  ["prayer",{en:"Prayer Mute",ar:"وقت الصلاة"},{en:"Prayer Time",ar:"وقت الصلاة"},false],
+  ["morning",{en:"Morning Workspace",ar:"روتين الصباح"},{en:"Daily 08:30",ar:"يومياً 08:30"},false],
+  ["eye",{en:"Eye Break 20-20-20",ar:"راحة العين (20-20-20)"},{en:"Every 20m",ar:"كل 20 دقيقة"},true]
+ ].map(([k,l,d,v])=>T(l,"rule-"+k,v,{d,when:on("helium-automations-enabled")})); }
+var AUTO={desc:{en:"Run local rules automatically inside Helium with no external servers",ar:"تشغيل القواعد المحلية تلقائياً داخل Helium بدون خوادم خارجية"}};
+
+/* ---------- Custom controls ---------- */
+function chips(k,opts,d){DEF[k]=d;return()=>opts.map(([v,l])=>`<button class="chip" data-chip="${k}" data-v="${v}" aria-pressed="${S[k].includes(v)}">${ic("check","ok")}${esc(L(l))}</button>`).join("")}
+function themes(){const m=S["helium-theme-mode"];return `<div class="pick">${["dark","light","custom","adaptive"].map(x=>{const t=themeOf(x);return `<button data-set="helium-theme-mode" data-v="${x}" aria-pressed="${m===x}"><span class="sw" style="background:rgb(${t.bg})"><i style="background:${t.tone==="dark"?"rgba(0,0,0,.35)":"rgba(90,110,160,.22)"}"></i><i></i></span>${esc(L("appearance.theme"+cap(x)))}</button>`}).join("")}</div>`}
+var STARTS;
+function startIcons(){STARTS??={"default":["#fff","#fff"],"helium-cobalt-orange":["#4C86FF","#F97316"],"helium-emerald":["#34D399","#FBBF24"],"helium-gold":["#F2B632","#fff"],"helium-iznik-blue":["#2BA6D9","#E4572E"],"helium-teal-coral":["#2EC4B6","#FF6B6B"]};
+  return `<div class="icons">${Object.entries(STARTS).map(([k,c])=>`<button data-set="helium-start-icon" data-v="${k}" aria-pressed="${S["helium-start-icon"]===k}" aria-label="${esc(L("dock.startPresets."+k))}" title="${esc(L("dock.startPresets."+k))}"><svg style="--h1:${c[0]};--h2:${c[1]}"><use href="#he"/></svg></button>`).join("")}</div>`}
+DEF["helium-start-icon"]="helium-cobalt-orange";
+DEF["helium-mouse-hover-color"]="#F87171";
+function hoverColors(){return `<div class="dots">${["#FFFFFF","#38BDF8","#EC4899","#34D399","#FBBF24","#F87171"].map(c=>`<button style="background:${c}" data-set="helium-mouse-hover-color" data-v="${c}" aria-pressed="${S["helium-mouse-hover-color"]===c}" aria-label="${esc(L("mouse.hoverColors."+c))}" title="${esc(L("mouse.hoverColors."+c))}"></button>`).join("")}</div>`}
+DEF["helium-app-rules"]=[]; DEF["helium-theme-mode"]="dark";
+function rules(){const r=S["helium-app-rules"],F=["Notch","Dock","Overlays","Mouse"];
+  return (r.length?r.map((x,i)=>`<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:110px">${esc(x.exe)}</b>${F.map(f=>`<button class="chip" data-rule="${i}" data-f="${f}" aria-pressed="${x.off.includes(f)}">${ic("eye-off","ok")}${esc(L("general.appRulesFeature"+f))}</button>`).join("")}<button class="btn sq dng" data-del="${i}" aria-label="${esc(L("general.appRulesRemove"))}">${ic("x")}</button></div>`).join(""):`<span class="ds" style="width:100%">${esc(L("general.appRulesEmpty"))}</span>`)
+  +`<input class="tx" id="exe" style="flex:1" placeholder="${esc(L("general.appRulesManualPlaceholder"))}" aria-label="${esc(L("general.appRulesManualPlaceholder"))}"><button class="btn" data-addrule>${esc(L("general.appRulesAddBtn"))}</button>`}
+
+/* ---------- Scenes ---------- */
+function isl(h){return `<div class="isl">${h}</div>`}
+function clock(h,m){const d=new Date();h??=d.getHours();m??=d.getMinutes();const mm=String(m).padStart(2,"0");return "\u2066"+(S["helium-time-format-24h"]?`${String(h).padStart(2,"0")}:${mm}`:`${h%12||12}:${mm} ${h<12?"AM":"PM"}`)+"\u2069"}
+function paused(side){return S["helium-dock-enabled"]&&S["helium-dock-position"]===side}
+function mini(){const g=k=>S["helium-"+k],p=g("notch-position"),side=g("dock-position"),t=themeOf(g("theme-mode"));let h="";
+  h+=`<div class="w" style="background:rgb(${t.bg})"></div>`;
+  if(g("notch-enabled"))h+=`<div class="n ${g("notch-floating")?"float":""} ${g("notch-mode")==="fixed"&&g("notch-fixed-wings")?"fix":""}" style="${p==="center"?"left:50%;transform:translateX(-50%)":p+":14px"}"></div>`;
+  if(g("dock-enabled")){const z=g("dock-icon-size")*g("dock-scale")/3.4,f=g("dock-floating")?Math.min(10,2+g("dock-bottom-offset")/5):0,ed=g("dock-mode")==="fixed"&&g("dock-full-width");
+    h+=`<div class="d" style="${side==="bottom"?`${ed?"left:0;right:0":"left:50%;transform:translateX(-50%)"};bottom:${f}px;border-radius:${f?"7px":"7px 7px 0 0"}`:`${side}:${f}px;top:50%;transform:translateY(-50%);flex-direction:column;border-radius:7px`}">${`<i style="width:${z}px;height:${z}px"></i>`.repeat(5)}</div>`}
+  for(const s of ["left","right"]){let i=0;if(!paused(s))for(const n of ["volume","brightness","mic","warmth","keyboard"])if(g(n+"-overlay-enabled")&&g(n+"-overlay-side")===s)h+=cur==="overlays"?`<div class="h" style="${s}:${4+13*i++}px"></div>`:""}
+  return `<div class="mini ${g("corners-enabled")?"cor":""}">${h}</div>`}
+function ring(items,rot,lit,col,r=50){const n=items.length,P=(a,q)=>[62+q*Math.cos(a),62+q*Math.sin(a)];let s="";
+  items.forEach((t,i)=>{const a=(i-.5)/n*2*Math.PI-Math.PI/2+.03,b=(i+.5)/n*2*Math.PI-Math.PI/2-.03,[x1,y1]=P(a,r+10),[x2,y2]=P(b,r+10),[x3,y3]=P(b,24),[x4,y4]=P(a,24),[cx,cy]=P((a+b)/2,(r+34)/2);
+    s+=`<path d="M${x1} ${y1}A${r+10} ${r+10} 0 0 1 ${x2} ${y2}L${x3} ${y3}A24 24 0 0 0 ${x4} ${y4}Z" fill="${i===lit?col:"#05070D"}"/><g color="${i===lit?"#0B1020":"#F2F5FC"}">${t(cx,cy)}</g>`});
+  return `<div class="mid"><svg viewBox="0 0 124 124" style="width:124px;height:124px;overflow:visible">${s}</svg></div>`}
+function wheel(){const r=36+S["helium-mouse-menu-radius"]/10;return ring(["folder","globe","terminal","music","code","camera"].map((n,i)=>(x,y)=>`<use href="#${n}" x="${x-7}" y="${y-7}" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"/>`),0,1,S["helium-mouse-hover-color"],r)}
+function donut(){return ring(["PNG","WEBP","PDF","ICO","JPG"].map(n=>(x,y)=>`<text x="${x}" y="${y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${n}</text>`),0,1,"#fff")}
+const SCENES={general:()=>isl(`<b class="big">${clock()}</b><div class="ln">${ic("battery-low","c")}<div class="meter" style="flex:1;--v:${S["helium-low-battery-threshold"]}%"></div><small>${S["helium-low-battery-threshold"]}%</small></div>`),appearance:mini};
+
+/* ---------- Theme (same rules as src/theme.ts) ---------- */
+function hsl2rgb(h,s,l){const f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))))};return[f(0),f(8),f(4)].join(",")}
+function hue(hex){const[r,g,b]=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)/255),M=Math.max(r,g,b),d=M-Math.min(r,g,b);if(!d)return 0;return 60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)}
+function themeOf(m){if(m==="light")return{tone:"light",bg:"247,249,253"};if(m==="dark")return{tone:"dark",bg:"13,18,32"};
+  const l=S["helium-theme-brightness"],hx=m==="custom"?S["helium-theme-color"]:"#0078D4";
+  /* Keep out of the 35-72% band, where no text colour stays readable */
+  const safe=l>.55?Math.max(l,.8):Math.min(l,.26);
+  return{tone:l>.55?"light":"dark",bg:hsl2rgb(hue(hx),S["helium-theme-saturation"],safe)}}
+
+/* ---------- Rendering ---------- */
+const page=()=>ALL.find(p=>p.id===cur);
+const descOf=r=>{let d=r.d;if(typeof d==="function")d=d();d??=typeof r.l==="string"?r.l+"Desc":"";const v="darg" in r?r.darg:r.dv?r.dv(S[r.k]):S[r.k];const t=L(d,v);return t===d&&/^\w+\.\w+$/.test(d)?"":t};
+const labelOf=r=>L(r.l,S[r.k]).replace(r.lv?/\s*\([^)]*\)$/:/$^/,"");
+const idOf=r=>"c-"+(r.k||(typeof r.l==="string"?r.l:r.l.en)).replace(/[^\w-]/g,"-");
+const keys=c=>c?`<span class="keys">${c.split("+").map(k=>`<kbd>${esc(k)}</kbd>`).join("")}</span>`:"";
+const seg=(k,opts,lab)=>`<div class="seg" role="group" aria-label="${esc(lab)}">${opts.map(([v,l])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${esc(L(l))}</button>`).join("")}</div>`;
+function control(r){const id=idOf(r),v=S[r.k],lab=labelOf(r),A=`id="${id}" data-k="${r.k}" aria-labelledby="${id}-l" aria-describedby="${id}-d"`;
+  switch(r.type){
+    case"toggle":return(r.side?`<span data-side="${r.k}">${seg(r.side,SIDES,lab)}</span>`:"")+`<input type="checkbox" role="switch" ${A} ${v?"checked":""}>`;
+    case"select":return`<span class="sel"><select ${A}>${r.opts.map(([o,l])=>`<option value="${o}" ${o===v?"selected":""}>${esc(L(l))}</option>`).join("")}</select>${ic("chevron-down")}</span>`;
+    case"seg":return seg(r.k,r.opts,lab);
+    case"range":return`<input type="range" ${A} min="${r.min}" max="${r.max}" step="${r.step}" value="${v}" style="--p:${(v-r.min)/(r.max-r.min)*100}%"><output id="${id}-o">${r.fmt(v)}</output>`;
+    case"step":return`<button class="btn sq" data-step="-1" aria-label="${esc(L("appearance.decreaseScale"))}">${ic("minus")}</button><output id="${id}-o" style="text-align:center">${r.fmt(v)}</output><button class="btn sq" data-step="1" aria-label="${esc(L("appearance.increaseScale"))}">${ic("plus")}</button>`;
+    case"color":return`<output id="${id}-o" style="min-width:64px">${v.toUpperCase()}</output><input type="color" ${A} value="${v}">`;
+    case"hotkey":return`<button class="hk" id="${id}" data-hk="${r.k}" aria-label="${esc(lab)}: ${esc(v)}">${keys(v)}</button>`;
+    case"text":return`<input class="tx" ${A} type="${r.pw?"password":"text"}" value="${esc(v)}" placeholder="${esc(L(r.ph))}" ${r.stack?'style="width:100%"':""} autocomplete="off">`;
+    case"button":return`<button class="btn ${r.dng?"dng":""} ${r.pri?"pri":""}" data-act="${r.act}" data-said="${esc(r.said?L(r.said):lab)}">${esc(L(r.btn))}</button>`;
+    case"custom":return r.render();
+  }}
+function renderList(){const p=page();
+  $("#list").innerHTML=p.g.map(([t,...rows],i)=>`<section data-g="${i}"><h2>${esc(L(t))}</h2>${rows.map((r,j)=>r.type==="note"?`<p class="note" data-r="${i}.${j}">${esc(L(r.l))}</p>`:
+    `<div class="row ${r.stack?"stack":""} ${r.dng?"dng":""} ${r.type==="toggle"&&!r.side?"tg":""}" data-r="${i}.${j}" id="${idOf(r)}-row"><div class="tx"><span class="lb" id="${idOf(r)}-l">${esc(labelOf(r))}</span><span class="ds" id="${idOf(r)}-d"></span></div><div class="ct">${control(r)}</div></div>`).join("")}</section>`).join("");
+  $("#jump").innerHTML=p.g.map(([t],i)=>`<button data-j="${i}">${esc(L(t))}</button>`).join("");
+  $("#jump").hidden=p.g.length<3;refresh()}
+function refresh(){const p=page();
+  p.g.forEach(([,...rows],i)=>{let any=0;rows.forEach((r,j)=>{const el=$(`[data-r="${i}.${j}"]`),hide=r.when?!r.when():false;el.hidden=hide;any+=!hide;
+      if(r.type==="note")return;const d=descOf(r),de=$("#"+idOf(r)+"-d");const bad=r.conf&&conflicts().has(r.k);de.innerHTML=bad?`<span class="warn">${ic("triangle-alert")}${esc(d)}</span>`:esc(d);de.hidden=!d;
+      if(r.side)el.querySelector("[data-side]").hidden=!S[r.k]});
+    $(`section[data-g="${i}"]`).hidden=!any;const j=$(`[data-j="${i}"]`);if(j)j.hidden=!any});
+  document.querySelectorAll("[data-set]").forEach(b=>b.setAttribute("aria-pressed",String(S[b.dataset.set])===b.dataset.v));
+  document.querySelectorAll("[data-chip]").forEach(b=>b.setAttribute("aria-pressed",S[b.dataset.chip].includes(b.dataset.v)));
+  stage();spy()}
+let lastScene="";
+function stage(){const p=page();$("#h").textContent=L(p.h||p.t);$("#sub").textContent=p.sub();const h=(p.scene||SCENES[p.id])();if(h!==lastScene)$("#scene").innerHTML=lastScene=h}
+function renderNav(){const q=$("#q").value.trim().toLowerCase();
+  if(q){const hits=ALL.flatMap(p=>p.g.flatMap(([,...rs])=>rs.filter(r=>r.type!=="note"&&(!r.when||r.when())).map(r=>({p,r,s:labelOf(r)+" "+descOf(r)+" "+(typeof r.l==="string"?STR.en[r.l]:r.l.en)})))).filter(x=>q.split(/\s+/).every(t=>(x.s+" "+L(x.p.t)).toLowerCase().includes(t))).slice(0,14);
+    $("#nav").innerHTML=hits.length?hits.map(({p,r})=>`<button class="hit" data-fam="${p.fam}" data-go="${p.id}" data-row="${idOf(r)}"><span>${esc(labelOf(r))}</span><small>${esc((p.parent?L(p.parent.t)+", ":"")+L(p.t))}</small></button>`).join(""):`<div class="none">${esc(L("settingsWindow.searchNoResults"))}</div>`;return}
+  const n=conflicts().size,b=p=>`<button data-fam="${p.fam}" data-go="${p.id}" title="${esc(L(p.t))}" ${p.id===cur?'aria-current="page"':""}>${ic(p.icon)}<span>${esc(L(p.t))}</span>${p.id==="shortcuts"&&n?`<b class="bad">${n}</b>`:""}</button>`;
+  $("#nav").innerHTML=PAGES.map(p=>p.gap?`<div class="gap"></div>`:p.kids?`<button data-fam="${p.fam}" data-open="${p.id}" title="${esc(L(p.t))}" aria-expanded="${open.has(p.id)}">${ic(p.icon)}<span>${esc(L(p.t))}</span>${ic("chevron-down","chev")}</button>${open.has(p.id)?`<div class="sub" data-fam="${p.fam}">${p.kids.map(k=>b({...k,fam:p.fam})).join("")}</div>`:""}`:b(p)).join("")}
+const open=new Set();
+function go(id,rowId){cur=id;const p=page();open.clear();if(p.parent)open.add(p.parent.id);$("#win").dataset.fam=p.fam;$("#side").classList.remove("open");
+  renderNav();renderList();$("#list").scrollTop=0;desktop();
+  document.querySelectorAll("#spec i").forEach(i=>i.classList.toggle("on",i.dataset.fam===p.fam));
+  history.replaceState(null,"","#"+id);
+  if(rowId){const el=$("#"+rowId+"-row");el.scrollIntoView({block:"center"});el.classList.add("hit");el.querySelector("input,select,button")?.focus({focusVisible:true})}
+  else $("#nav [aria-current]")?.scrollIntoView({block:"nearest"})}
+
+/* ---------- Desktop: real notch and dock in the same theme ---------- */
+let saying=null,sayT;
+function say(t){saying=t;$("#live").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>{saying=null;desktop()},2200);desktop()}
+function desktop(){const g=k=>S["helium-"+k],n=$("#notch"),d=$("#dock"),fam=page().fam,rtl=g("language")==="ar";
+  n.dataset.fam=saying?fam:"notch";n.hidden=!g("notch-enabled")&&!saying;
+  const wide=g("notch-mode")==="fixed"&&g("notch-fixed-wings"),p=g("notch-position");
+  n.className=(g("notch-floating")?"float ":"")+(wide?"wide":"");n.style.cssText=p==="center"?"left:50%;transform:translateX(-50%)":`${p}:24px`;
+  const W={cpu:["cpu","18%","mouse"],ram:["memory-stick","54%","tools"],net:["arrow-up-down","1.7K","edge"],battery:["battery-medium","82%","dock"],weather:["sun","24°","app"],disk:["hard-drive","61%","notch"]};
+  const ws=g("notch-widgets").map(x=>`<span class="st" data-fam="${W[x][2]}"><svg class="i" style="color:var(--c)"><use href="#${W[x][0]}"/></svg>${W[x][1]}</span>`);
+  const say_=`<span class="say">${ic("check")}${esc(saying||"")}</span>`,t=`<time>${clock()}</time>`,half=Math.ceil(ws.length/2);
+  n.innerHTML=saying?say_:wide?`<span>${g("notch-wing-active-app")?esc(L("settingsWindow.title")):""}</span>${t}<span style="display:flex;gap:14px">${g("notch-wing-status")?ws.join(""):""}</span>`:innerWidth<560?t:ws.slice(0,half).join("")+t+ws.slice(half).join("");
+  const side=g("dock-position"),z=g("dock-icon-size")*g("dock-scale"),fl=g("dock-floating"),full=g("dock-mode")==="fixed"&&g("dock-full-width")&&side==="bottom";
+  d.hidden=!g("dock-enabled")||quit;d.className=(side!=="bottom"?"v ":"")+(g("dock-icon-only")?"bare":"");
+  const off=fl?g("dock-bottom-offset"):0;
+  d.style.cssText=side==="bottom"?`${full?"left:0;right:0;justify-content:center;border-radius:0":"left:50%;transform:translateX(-50%);border-radius:"+(fl?"16px":"16px 16px 0 0")};bottom:${full?0:off}px`:`${side}:${fl?8:0}px;top:50%;transform:translateY(-50%);border-radius:${fl?"16px":side==="left"?"0 16px 16px 0":"16px 0 0 16px"}`;
+  const c=(startIcons(),STARTS[g("start-icon")]),app=(i,f,nm,x="",cl="")=>`<button data-fam="${f}" class="${cl}" style="width:${z}px;height:${z}px" aria-label="${nm}" title="${nm}" ${x}><svg class="i" style="width:${z*.55}px;height:${z*.55}px"><use href="#${i}"/></svg></button>`;
+  const ex=g("dock-extras-position"),xs=[...(g("dock-extras-drives")?[["hard-drive","app","C:"]]:[]),...g("dock-extras-folders").slice(0,3).map(f=>["folder","app",L("dock.folders."+f)]),...(g("dock-extras-recycle-bin")?[["trash-2","edge",L("dock.recycleBin")]]:[])].map(a=>app(...a)).join("");
+  d.innerHTML=(ex==="left"&&xs?xs+"<hr>":"")+`<button class="start" style="width:${z}px;height:${z}px" aria-label="Helium" title="Helium"><svg style="width:${z*.86}px;height:${z*.86}px;--h1:${c[0]};--h2:${c[1]}"><use href="#he"/></svg></button>`
+   +(g("dock-task-view")?app("layers","edge",L("dock.taskView")):"")+app("folder","app","File Explorer")+app("globe","notch","Browser","","run")+app("music","tools","Music")
+   +(g("dock-separator-enabled")?"<hr>":"")+app("terminal","dock","Terminal","","run")+app("settings","mouse",L("settingsWindow.title"),"data-reopen",$("#win").hidden?"":"run on")+(ex==="right"&&xs?"<hr>"+xs:"");
+  const I={volume:["volume-2",62],brightness:["sun",80],mic:["mic",45],warmth:["moon",30],keyboard:["keyboard",100]};
+  $("#huds").innerHTML=cur!=="overlays"||innerWidth<960?"":["left","right"].map(s=>paused(s)?"":`<div class="hud ${s[0]}">${Object.keys(I).filter(k=>g(k+"-overlay-enabled")&&g(k+"-overlay-side")===s).map(k=>`<div style="--v:${I[k][1]}%"><b></b>${ic(I[k][0])}</div>`).join("")}</div>`).join("")}
+let quit=false;
+function theme(){const t=themeOf(S["helium-theme-mode"]),e=document.documentElement;e.dataset.tone=t.tone;e.style.setProperty("--bg",t.bg);$("#win").style.setProperty("--op",S["helium-theme-opacity"]);$("#win").style.zoom=S["helium-scale"]}
+function lang(){const l=S["helium-language"];document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";
+  $("#wt").textContent=L("settingsWindow.title");$("#q").placeholder=L("settingsWindow.searchPlaceholder").replace(/\s*\([^)]*\)/,"");$("#q").title=L("settingsWindow.searchPlaceholder");$("#q").setAttribute("aria-label",L("settingsWindow.searchPlaceholder"));
+  $("#nav").setAttribute("aria-label",L("settingsWindow.title"));
+  $("#wc").innerHTML=[["min","minus","minimize",""],["max","square","maximize",""],["cls","x","close","x"]].map(([a,i,k,c])=>`<button data-w="${a}" class="${c}" aria-label="${esc(L("settingsWindow."+k))}" title="${esc(L("settingsWindow."+k))}">${ic(i)}</button>`).join("")}
+
+/* ---------- State + events ---------- */
+const HK=()=>Object.keys(DEF).filter(k=>/hotkey/.test(k));
+function conflicts(){const by={},out=new Set();for(const k of HK()){const v=S[k];if(v)(by[v]??=[]).push(k)}for(const a of Object.values(by))if(a.length>1)a.forEach(k=>out.add(k));return out}
+function set(k,v){S[k]=v;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+  if(k==="helium-language"){lang();renderNav();renderList()}
+  if(/theme|scale/.test(k))theme(); if(k==="helium-theme-color"||/satur|bright/.test(k)){const p=$(".pick");if(p)p.outerHTML=themes()}
+  refresh();desktop();if(/hotkey/.test(k))renderNav()}
+const rowOf=k=>page().g.flatMap(g=>g.slice(1)).find(r=>r.k===k);
+document.addEventListener("input",e=>{const el=e.target,k=el.dataset.k;if(el.id==="q")return renderNav();if(!k)return;
+  if(el.type==="checkbox")return set(k,el.checked);if(el.tagName==="SELECT")return set(k,el.value);
+  const r=rowOf(k),o=$("#"+idOf(r)+"-o");
+  if(el.type==="range"){const v=+el.value;el.style.setProperty("--p",(v-r.min)/(r.max-r.min)*100+"%");o.textContent=r.fmt(v);return set(k,v)}
+  if(el.type==="color")o.textContent=el.value.toUpperCase();set(k,el.value)});
+const redo=(sel)=>{const y=$("#list").scrollTop;renderList();$("#list").scrollTop=y;$(sel)?.focus()};
+let rec=null;
+function stopRec(){if(!rec)return;const id=rec.id;rec=null;redo("#"+id)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
+  if(rec&&b!==rec)stopRec();
+  if(D.go){$("#q").value="";return go(D.go,D.row)}
+  if(D.open){const g=PAGES.find(p=>p.id===D.open);if(open.has(g.id))open.delete(g.id);else open.add(g.id);
+    if(open.has(g.id)&&!g.kids.some(k=>k.id===cur))go(g.kids[0].id);else renderNav();return $(`[data-open=${g.id}]`).focus()}
+  if(D.set)return set(D.set,D.v);
+  if(D.chip){const a=S[D.chip];return set(D.chip,a.includes(D.v)?a.filter(x=>x!==D.v):[...a,D.v])}
+  if(D.step){const v=Math.round((S["helium-scale"]+D.step*.1)*10)/10;if(v<.8||v>1.3)return;set("helium-scale",v);$("#c-helium-scale-o").textContent=pct(v);return}
+  if(D.j){const s=$(`section[data-g="${D.j}"]`);$("#list").scrollTo({top:s.offsetTop,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
+  if("addrule" in D){const v=$("#exe").value.trim();if(!v)return $("#exe").focus();set("helium-app-rules",[...S["helium-app-rules"],{exe:/\.exe$/i.test(v)?v:v+".exe",off:["Notch"]}]);return redo("#exe")}
+  if(D.rule){const a=structuredClone(S["helium-app-rules"]),r=a[D.rule];r.off=r.off.includes(D.f)?r.off.filter(x=>x!==D.f):[...r.off,D.f];set("helium-app-rules",a);return redo(`[data-rule="${D.rule}"][data-f="${D.f}"]`)}
+  if(D.del){set("helium-app-rules",S["helium-app-rules"].filter((_,i)=>i!=D.del));return redo("#exe")}
+  if(D.hk){if(rec===b)return stopRec();rec=b;b.classList.add("rec");b.textContent=L("translatorTab.recordingShortcut");return}
+  if(D.w){const w=$("#win");if(D.w==="max")w.classList.toggle("max");else{w.hidden=true;desktop();$("[data-reopen]")?.focus()}return}
+  if("reopen" in D){const w=$("#win");w.hidden=!w.hidden;return desktop()}
+  if(D.act==="reset")return ask();
+  if(D.act==="restart"||D.act==="quit"){const w=$("#win");w.hidden=quit=true;say(D.said);return setTimeout(()=>{w.hidden=quit=false;desktop()},1600)}
+  if(D.act==="testnote")return say(L("notch.testNotificationSentDesc"));
+  if(D.act)say(D.said)});
+document.addEventListener("keydown",e=>{
+  if(rec){e.preventDefault();e.stopPropagation();if(e.key==="Escape")return stopRec();
+    if(["Control","Alt","Shift","Meta"].includes(e.key))return;
+    const m=[e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",e.metaKey&&"Win"].filter(Boolean);if(!m.length)return;
+    const k=e.code==="Space"?"Space":/^Key|^Digit/.test(e.code)?e.code.replace(/Key|Digit/,""):e.key;const key=rec.dataset.hk;set(key,[...m,k].join("+"));return stopRec()}
+  if((e.ctrlKey||e.metaKey)&&/^[kf]$/i.test(e.key)){e.preventDefault();$("#q").focus();$("#q").select()}
+  if(e.target.id==="q"){if(e.key==="Escape"){$("#q").value="";renderNav();$("#side").classList.remove("open")}if(e.key==="Enter")$("#nav .hit")?.click()}
+  if(e.target.id==="exe"&&e.key==="Enter")$("[data-addrule]").click();
+  if(e.target.closest?.("#nav,#q")&&/^Arrow(Up|Down)$/.test(e.key)){const a=[...$("#nav").querySelectorAll("button")],i=a.indexOf(document.activeElement);e.preventDefault();a[Math.max(0,Math.min(a.length-1,i+(e.key==="ArrowDown"?1:-1)))]?.focus()}});
+$("#q").addEventListener("focus",()=>$("#side").classList.add("open"));
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#side"))$("#side").classList.remove("open")});
+function ask(){$("#dt").textContent=L("general.resetConfirmTitle");$("#dp").textContent=L("general.resetConfirmMessage");$("#dn").textContent=L("general.resetConfirmCancel");$("#dy").textContent=L("general.resetConfirmOk");
+  const d=$("#dlg");d.returnValue="";d.showModal();d.onclose=()=>{if(d.returnValue==="ok"){localStorage.removeItem(KEY);location.hash="";location.reload()}}}
+function spy(){const l=$("#list"),ss=[...l.querySelectorAll("section:not([hidden])")];let a=ss[0];for(const s of ss)if(s.offsetTop<=l.scrollTop+24)a=s;if(l.scrollTop+l.clientHeight>=l.scrollHeight-2&&l.scrollTop>0)a=ss.at(-1);
+  document.querySelectorAll("[data-j]").forEach(b=>b.classList.toggle("on",b.dataset.j===a?.dataset.g))}
+$("#list").addEventListener("scroll",spy,{passive:true});
+$("#bar").addEventListener("pointerdown",e=>{const w=$("#win");if(e.target.closest("button")||w.classList.contains("max"))return;const z=S["helium-scale"],r=w.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+  const mv=v=>{w.style.left=Math.max(80-r.width,Math.min(innerWidth-80,v.clientX-dx))/z+"px";w.style.top=Math.max(0,Math.min(innerHeight-40,v.clientY-dy))/z+"px"},up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)});
+$("#bar").addEventListener("dblclick",e=>{if(!e.target.closest("button"))$("#win").classList.toggle("max")});
+/* Opens at the app's real size, 740 x 620, or whatever fits */
+function place(){const w=$("#win"),W=Math.min(740,innerWidth-(innerWidth<800?0:120)),H=Math.min(620,innerHeight-108);w.style.width=W+"px";w.style.height=H+"px";w.style.left=(innerWidth-W)/2+"px";w.style.top=Math.max(48,(innerHeight-H)/2-12)+"px"}
+addEventListener("resize",()=>{place();desktop()});
+
+Object.assign(S,structuredClone(DEF));try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch{}
+const x=nm=>(nm-430)/(720-430)*100;
+$("#spec").innerHTML=[[447,"notch"],[492,"edge"],[502,"dock"],[588,"app"],[668,"mouse"],[706,"tools"]].map(([n,f])=>`<i data-fam="${f}" style="left:${x(n)}%"></i>`).join("");
+theme();lang();place();go(ALL.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):"general");
+setInterval(()=>{desktop();if(cur==="general")stage()},15000);
+</script>
+</body>
+</html>
