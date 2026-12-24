@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorText, useWin } from "./core";
 import { HeliumLogo } from "./Logo";
+import { Select } from "./menu";
 
 const EMAIL = "hello@abdulllrahman.dev";
 const DRIFT_Y = [-9, 7, -4, 10, -7, 5, -10];
@@ -190,43 +191,85 @@ interface Backup {
 	modified_ms: number;
 }
 
+const BACKUP_NAMES: Record<string, [en: string, ar: string]> = {
+	"settings.json": ["Settings", "الإعدادات"],
+	"tasks_store.json": ["Tasks and notes", "المهام والملاحظات"],
+	"ai_chats.json": ["AI chats", "محادثات الذكاء الاصطناعي"]
+};
+
+/** One row per backed-up file; its versions are picked by date from a list. */
 export function Backups() {
 	const { e, toast } = useWin();
 	const [list, setList] = useState<Backup[] | null>(null);
+	const [picked, setPicked] = useState<Record<string, string>>({});
+	const [busy, setBusy] = useState(false);
 	useEffect(() => {
 		invoke<Backup[]>("list_auto_backups").then(setList).catch(console.error);
 	}, []);
 	if (!list) return null;
 	if (list.length === 0) return <ActionRow label={e.L("about.noBackups")} desc="" />;
-	const several = new Set(list.map((backup) => backup.file_name)).size > 1;
-	const date = new Intl.DateTimeFormat(e.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
-		day: "numeric",
-		month: "short",
-		year: "numeric",
+
+	const locale = e.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
+	const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+	const clock = new Intl.DateTimeFormat(locale, {
 		hour: "numeric",
 		minute: "2-digit",
 		hour12: !e.s["helium-time-format-24h"]
 	});
-	const restore = (backup: Backup) =>
+	const yesterday = new Date();
+	yesterday.setDate(yesterday.getDate() - 1);
+	const when = ({ modified_ms: ms, slot }: Backup) => {
+		if (!ms) return e.tr(`Backup #${slot}`, `نسخة #${slot}`);
+		const date = day.format(ms);
+		const name =
+			date === day.format(Date.now())
+				? e.tr("Today", "اليوم")
+				: date === day.format(yesterday)
+					? e.tr("Yesterday", "أمس")
+					: date;
+		const time = clock.format(ms).replace(/\b[ap]m\b/, (half) => half.toUpperCase());
+		return `${name}${e.tr(", ", "، ")}${time}`;
+	};
+	const restore = (backup: Backup) => {
+		setBusy(true);
 		invoke("restore_auto_backup", { fileName: backup.file_name, slot: backup.slot })
 			.then(() => toast(e.L("about.backupRestored")))
-			.catch((error) => toast(errorText(error)));
-	return list.map((backup) => (
-		<ActionRow
-			key={`${backup.file_name}:${backup.slot}`}
-			label={
-				e.tr(`Backup #${backup.slot}`, `نسخة #${backup.slot}`) +
-				(several ? ` · \u2066${backup.file_name}\u2069` : "")
-			}
-			desc={
-				backup.modified_ms
-					? date.format(backup.modified_ms).replace(/\b[ap]m\b/, (half) => half.toUpperCase())
-					: ""
-			}
-			button={e.L("about.restoreBackup")}
-			onClick={() => void restore(backup)}
-		/>
-	));
+			.catch((error) => toast(errorText(error)))
+			.finally(() => setBusy(false));
+	};
+
+	return [...new Set(list.map((backup) => backup.file_name))].map((file) => {
+		const versions = list
+			.filter((backup) => backup.file_name === file)
+			.sort((a, b) => a.slot - b.slot);
+		const chosen = versions.find((v) => String(v.slot) === picked[file]) ?? versions[0];
+		const names = BACKUP_NAMES[file];
+		const name = names ? e.tr(...names) : file;
+		return (
+			<div className="row" key={file}>
+				<div className="tx1">
+					<span className="lb">{name}</span>
+				</div>
+				<div className="ct">
+					<Select
+						value={String(chosen.slot)}
+						items={versions.map((v) => [String(v.slot), when(v)])}
+						label={`${e.tr("Backup date", "تاريخ النسخة")}: ${name}`}
+						onPick={(slot) => setPicked((now) => ({ ...now, [file]: slot }))}
+					/>
+					<button
+						type="button"
+						className="btn"
+						disabled={busy}
+						aria-label={`${e.L("about.restoreBackup")}: ${name}`}
+						onClick={() => restore(chosen)}
+					>
+						{e.L("about.restoreBackup")}
+					</button>
+				</div>
+			</div>
+		);
+	});
 }
 
 interface Diagnostics {

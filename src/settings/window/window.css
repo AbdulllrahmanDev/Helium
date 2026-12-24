@@ -310,7 +310,7 @@ dialog h2{font:700 calc(var(--h) + 3px)/1.4 var(--f-head)}dialog p{margin:6px 0 
 dialog form{display:flex;gap:8px;justify-content:flex-end}
 
 @container win (max-width:640px){
-  .side,#bar::before{width:54px}.nav{padding-inline:8px}
+  .side,#bar::before{width:54px}#wt{display:none}.bar .nm{padding-inline-start:18.5px}.nav{padding-inline:8px}
   .side:not(.open) .nav button{justify-content:center;padding:3px 0}
   .side:not(.open) .nav button>span:not(.tile),.side:not(.open) .bad{display:none}
   .side:not(.open) .nav h2{height:1px;padding:0;margin:8px 6px;background:var(--hair);overflow:hidden;color:transparent}
