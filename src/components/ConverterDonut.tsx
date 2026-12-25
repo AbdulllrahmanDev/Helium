@@ -190,6 +190,7 @@ const PROGRESS_RING_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RING_RADIUS;
 const INSTALL_CARD_WIDTH = 320;
 const INSTALL_CARD_HEIGHT_EST = 220;
 const PROGRESS_RING_SIZE_EST = 52;
+const PROGRESS_CANCEL_WIDTH = 32;
 
 function readHeliumAccentHex(): { accent: string; isLight: boolean } {
 	if (typeof document === "undefined") {
@@ -986,6 +987,7 @@ export function ConverterDonut({
 		[clearWheelNotice]
 	);
 
+	// An installation under way goes on in the background, without the conversion.
 	const dismissWheelOrInstall = useCallback(() => {
 		sessionGenRef.current += 1;
 		clearCheckingState();
@@ -2091,6 +2093,26 @@ export function ConverterDonut({
 		};
 	}, [jobState?.jobId, jobState?.status, ringHovered]);
 
+	/** Stops whatever the ring shows: a download, the check before it, or the conversion. */
+	const handleCancelJob = (job: JobState) => {
+		sessionGenRef.current += 1;
+		const checking = job.status === "checking";
+		if (checking) {
+			clearCheckingState();
+			// The overlay stays locked until the check is over.
+			void releaseOverlayLock();
+		}
+		if (job.status === "converting") {
+			cancelledJobIdsRef.current.add(job.jobId);
+			invoke("converter_cancel", { jobId: job.jobId }).catch(() => {});
+		}
+		if (job.cropGroupId) cancelledCropGroupsRef.current.add(job.cropGroupId);
+		activeCropGroupProgressRef.current = null;
+		setRingHovered(false);
+		setJobState({ ...job, status: "cancelled", error: null });
+		emitJobFinished(job.cropGroupId ?? job.jobId, "cancelled", job.option, job.inputs, []);
+	};
+
 	const handleRevealOutput = useCallback(() => {
 		if (!jobState || jobState.status !== "done") return;
 		const target = jobState.outputs[0] ?? jobState.inputs[0];
@@ -2148,11 +2170,17 @@ export function ConverterDonut({
 			: jobState
 		: null;
 
+	const ringCancellable =
+		activeRingJob?.status === "checking" ||
+		activeRingJob?.status === "downloading" ||
+		activeRingJob?.status === "converting";
+
 	const progressRingPos = useMemo(() => {
 		if (!activeRingJob) return { left: 0, top: 0 };
+		// Room for the cancel button, with the ring itself under the pointer.
 		return clampBoxPosition(
-			activeRingJob.dropPoint,
-			PROGRESS_RING_SIZE_EST,
+			{ x: activeRingJob.dropPoint.x + PROGRESS_CANCEL_WIDTH / 2, y: activeRingJob.dropPoint.y },
+			PROGRESS_RING_SIZE_EST + PROGRESS_CANCEL_WIDTH,
 			PROGRESS_RING_SIZE_EST,
 			viewportSize
 		);
@@ -2455,7 +2483,6 @@ export function ConverterDonut({
 								type="button"
 								className="zn-conv-close-mini"
 								onClick={dismissWheelOrInstall}
-								disabled={installPrompt.installing}
 								title={t.common.cancel}
 								aria-label={t.common.cancel}
 							>
@@ -2522,7 +2549,6 @@ export function ConverterDonut({
 								type="button"
 								className="zn-conv-btn"
 								onClick={dismissWheelOrInstall}
-								disabled={installPrompt.installing}
 							>
 								{t.common.cancel}
 							</button>
@@ -2563,7 +2589,7 @@ export function ConverterDonut({
 					<motion.div
 						ref={progressRingRef}
 						key="converter-progress-ring"
-						className={`converter-progress-ring is-${activeRingJob.status}`}
+						className={`converter-progress-ring is-${activeRingJob.status}${ringCancellable ? " has-cancel" : ""}`}
 						style={{ left: progressRingPos.left, top: progressRingPos.top }}
 						initial={{ opacity: 0, scale: 0.9 }}
 						animate={{ opacity: 1, scale: 1 }}
@@ -2636,6 +2662,17 @@ export function ConverterDonut({
 								)}
 							</div>
 						</div>
+						{ringCancellable && (
+							<button
+								type="button"
+								className="zn-conv-ring-cancel"
+								aria-label={c.donut.cancelJob}
+								title={c.donut.cancelJob}
+								onClick={() => handleCancelJob(activeRingJob)}
+							>
+								<X size={14} strokeWidth={2.4} />
+							</button>
+						)}
 					</motion.div>
 				)}
 			</AnimatePresence>

@@ -39,6 +39,7 @@ export default defineConfig(async () => ({
 				overlay: "overlay.html",
 				settings: "settings.html",
 				dock: "dock.html",
+				start: "start.html",
 				translatorCard: "translator-card.html",
 				translatorOverlay: "translator-overlay.html",
 				translatorRegion: "translator-region.html",

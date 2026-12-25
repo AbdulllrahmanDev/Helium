@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { VoiceStateEvent } from "../components/VoiceNotchBar";
+import { keepsVoiceOpen } from "../notch/utils/voiceView";
 
 interface UseVoiceNotchParams<TMode extends string> {
 	windowLabel: string;
@@ -60,6 +61,7 @@ export function useVoiceNotch<TMode extends string>({
 					setVoiceState(p);
 					expand();
 					setMode("voice" as TMode);
+					if (keepsVoiceOpen(p)) return;
 					doneTimer = window.setTimeout(() => {
 						if (cancelled) return;
 						setVoiceState(null);
@@ -75,7 +77,7 @@ export function useVoiceNotch<TMode extends string>({
 					expand();
 					setMode("voice" as TMode);
 				}
-				if (p.status === "error") {
+				if (p.status === "error" && !keepsVoiceOpen(p)) {
 					errTimer = window.setTimeout(() => {
 						if (cancelled) return;
 						setVoiceState(null);

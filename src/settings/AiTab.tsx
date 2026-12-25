@@ -25,6 +25,7 @@ import {
 import { SettingRow } from "./SettingRow";
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { HeliumSelect } from "../components/HeliumSelect";
+import { VOICE_MODELS, voiceModelId, type VoiceModelId } from "./voiceModels";
 import { HeliumAiIcon } from "../icons/HeliumAiIcon";
 import { useI18n } from "../i18n";
 import type { LocalModelCatalogEntry } from "../types/automations";
@@ -88,8 +89,8 @@ export interface AiTabProps {
 	toggleVoiceEnabled: () => void;
 	voiceEngine: "local" | "groq";
 	handleVoiceEngineChange: (v: "local" | "groq") => void;
-	voiceModel: "base" | "small" | "turbo";
-	handleVoiceModelChange: (v: "base" | "small" | "turbo") => void;
+	voiceModel: VoiceModelId;
+	handleVoiceModelChange: (v: VoiceModelId) => void;
 	voiceLanguage: "auto" | "ar" | "en" | "ar-en";
 	handleVoiceLanguageChange: (v: "auto" | "ar" | "en" | "ar-en") => void;
 	voiceHotkey: string;
@@ -832,12 +833,14 @@ export function AiTab(props: AiTabProps) {
 						className="settings-select"
 						value={props.voiceModel}
 						onChange={(e) =>
-							props.handleVoiceModelChange(e.target.value as "base" | "small" | "turbo")
+							props.handleVoiceModelChange(voiceModelId(e.target.value))
 						}
 					>
-						<option value="base">{ai.voiceModelBase}</option>
-						<option value="small">{ai.voiceModelSmall}</option>
-						<option value="turbo">{ai.voiceModelTurbo}</option>
+						{Object.entries(VOICE_MODELS).map(([id, m]) => (
+							<option key={id} value={id}>
+								{m.name}
+							</option>
+						))}
 					</HeliumSelect>
 				</SettingRow>
 
@@ -845,13 +848,7 @@ export function AiTab(props: AiTabProps) {
 					<div className="tr-local-header">
 						<div>
 							<div className="tr-local-title">
-								Whisper.cpp (
-								{props.voiceModel === "base"
-									? "Base"
-									: props.voiceModel === "small"
-										? "Small"
-										: "Large-v3 Turbo"}
-								)
+								Whisper.cpp ({VOICE_MODELS[props.voiceModel].name})
 							</div>
 							<div className="tr-local-sub">
 								{voiceStatus.ready

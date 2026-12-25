@@ -2285,7 +2285,19 @@ unsafe extern "system" fn mouse_hook_proc(
     // the press first, so it records whether Start was open for the click to
     // use. A cheap foreground check, and only on presses.
     if code >= 0 && wparam.0 == WM_LBUTTONDOWN as usize {
-        START_OPEN_AT_PRESS.store(CURRENT_START_MENU_OPEN.load(Ordering::Relaxed), Ordering::Relaxed);
+        START_OPEN_AT_PRESS.store(
+            CURRENT_START_MENU_OPEN.load(Ordering::Relaxed) || crate::start_menu::is_open(),
+            Ordering::Relaxed,
+        );
+    }
+    if code >= 0
+        && (wparam.0 == WM_LBUTTONDOWN as usize || wparam.0 == WM_RBUTTONDOWN as usize)
+        && crate::start_menu::is_open()
+    {
+        let point = (*(lparam.0 as *const MSLLHOOKSTRUCT)).pt;
+        if crate::start_menu::pressed_outside(point) && !dock_takes_press(point) {
+            crate::start_menu::close_from_hook();
+        }
     }
     // A dock menu or the Add App popup closes when you press outside it. The
     // dock window's region keeps it from catching that press, so the dock

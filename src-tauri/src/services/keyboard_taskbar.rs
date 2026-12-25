@@ -2,11 +2,14 @@ use super::*;
 
 static KEYBOARD_HOOK_APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 /// Physical Win key state, tracked so Win+1-9 can be claimed while the Win key
-/// itself keeps flowing to the shell (a lone Win tap must still open Start).
+/// itself keeps flowing to the shell.
 static WIN_KEY_DOWN: AtomicBool = AtomicBool::new(false);
 /// Digit (1-9) of the currently held Win+Number combo, 0 when none. Key
 /// auto-repeat re-fires the keydown; only the first press may toggle an app.
 static WIN_NUMBER_HELD: AtomicU8 = AtomicU8::new(0);
+/// Win is down and nothing else was pressed since: its release is a tap.
+static WIN_TAP_ARMED: AtomicBool = AtomicBool::new(false);
+static CTRL_ESC_HELD: AtomicBool = AtomicBool::new(false);
 static PALETTE_ALT_SPACE_HELD: AtomicBool = AtomicBool::new(false);
 /// Virtual key Microsoft documents as "unassigned", used as the mask key.
 /// See `send_start_menu_mask`.
@@ -15,19 +18,21 @@ const MASK_VK: u16 = 0xE8;
 /// Raw handle of the installed keyboard hook, 0 while none is installed.
 static KEYBOARD_HOOK: AtomicIsize = AtomicIsize::new(0);
 
-/// Win+1-9 is the only feature that needs a global keyboard hook: Explorer
-/// already registers those hotkeys, so `RegisterHotKey` can't claim them.
-/// Volume and brightness keys are left to Windows, and Helium's overlays follow
-/// the resulting changes instead. The hook only exists while Win+1-9 is in use
-/// (the dock replaces the taskbar and the setting is on); the rest of the time
-/// Helium doesn't see the keyboard at all.
+/// Win+1-9 and the Win key itself need a global keyboard hook: Explorer owns
+/// them, so `RegisterHotKey` can't claim them. Volume and brightness keys are
+/// left to Windows, and Helium's overlays follow the resulting changes instead.
+/// The hook only exists while the dock replaces the taskbar and one of the two
+/// is on, or dictation needs it; the rest of the time Helium doesn't see the
+/// keyboard at all.
 pub fn setup_keyboard_hook(app_handle: AppHandle) {
     let _ = KEYBOARD_HOOK_APP_HANDLE.set(app_handle.clone());
     std::thread::spawn(move || {
         // Exiting removes the hook with the process; never touch it mid-shutdown.
         while !SHUTTING_DOWN.load(Ordering::Relaxed) {
             let wanted = (NATIVE_TASKBAR_HIDDEN.load(Ordering::Relaxed) && dock_win_number_enabled())
+                || crate::start_menu::replaces_native()
                 || crate::voice::wants_keyboard_hook();
+            crate::start_menu::prepare();
             if wanted != (KEYBOARD_HOOK.load(Ordering::Relaxed) != 0) {
                 // A low-level hook runs on the thread that installed it, which
                 // needs a message loop, so install and remove it on the main thread.
@@ -51,6 +56,7 @@ fn set_keyboard_hook(enabled: bool) {
             KEYBOARD_HOOK.store(0, Ordering::Relaxed);
             WIN_KEY_DOWN.store(false, Ordering::Relaxed);
             WIN_NUMBER_HELD.store(0, Ordering::Relaxed);
+            WIN_TAP_ARMED.store(false, Ordering::Relaxed);
         }
     }
 }
@@ -97,12 +103,28 @@ fn win_key_physically_down() -> bool {
 /// Swallowing a Win+Number combo would look exactly like that on Win release,
 /// so a tap of an unassigned key is injected first — the same trick as
 /// AutoHotkey's `#MenuMaskKey` — making the shell treat Win as a real modifier.
+///
+/// A lone Win tap that opens Helium's Start menu needs the mask in front of the
+/// release that is waiting in the hook, so that caller sends `mask_inputs`
+/// itself instead of from another thread.
 fn send_start_menu_mask() {
+    let inputs = mask_inputs();
+    std::thread::spawn(move || send_inputs(&inputs));
+}
+
+fn send_inputs(inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT};
+    unsafe {
+        SendInput(inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+fn mask_inputs() -> [windows::Win32::UI::Input::KeyboardAndMouse::INPUT; 2] {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
+        INPUT, INPUT_0, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
     };
     let mask = VIRTUAL_KEY(MASK_VK);
-    let inputs = [
+    [
         INPUT {
             r#type: windows::Win32::UI::Input::KeyboardAndMouse::INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
@@ -127,11 +149,55 @@ fn send_start_menu_mask() {
                 },
             },
         },
-    ];
-    let inputs_vec = inputs.to_vec();
-    std::thread::spawn(move || unsafe {
-        SendInput(&inputs_vec, std::mem::size_of::<INPUT>() as i32);
-    });
+    ]
+}
+
+/// Sends a Win tap or Ctrl+Esc to Helium's Start menu instead of Windows'.
+/// True when the event must not go any further. Other programs' injected taps
+/// (touchpad gestures, remote desktops) count too: they would open Start.
+fn route_start_keys(vk: u16, is_down: bool) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
+    let is_win = vk == VK_LWIN.0 || vk == VK_RWIN.0;
+    let modifier_held = is_vk_down(VK_CONTROL) || is_vk_down(VK_MENU) || is_vk_down(VK_SHIFT);
+    // The system's key state still shows the moment before this event.
+    let win_was_down = win_key_physically_down();
+    let tapped = crate::start_menu::completes_win_tap(
+        &WIN_TAP_ARMED,
+        is_win,
+        is_down,
+        win_was_down,
+        modifier_held,
+    );
+    let search = is_down && win_was_down && matches!(vk, 0x51 | 0x53);
+    // Most keys end here, before the settings are looked at.
+    if !(tapped || search || vk == VK_ESCAPE.0) || !crate::start_menu::replaces_native() {
+        return false;
+    }
+    if tapped {
+        send_inputs(&mask_inputs());
+        crate::start_menu::toggle_from_keyboard();
+        return false;
+    }
+    if search {
+        crate::start_menu::note_search_shortcut();
+    }
+    if vk == VK_ESCAPE.0 {
+        if !is_down {
+            CTRL_ESC_HELD.store(false, Ordering::Relaxed);
+        } else if is_vk_down(VK_CONTROL)
+            && !is_vk_down(VK_SHIFT)
+            && !is_vk_down(VK_MENU)
+            && !win_was_down
+        {
+            if !CTRL_ESC_HELD.swap(true, Ordering::Relaxed) {
+                crate::start_menu::toggle_from_keyboard();
+            }
+            return true;
+        }
+    }
+    false
 }
 
 /// Hands the slot to the dock window, whose click handler already knows how to
@@ -191,6 +257,16 @@ unsafe extern "system" fn keyboard_hook_proc(
         let vk_code = VIRTUAL_KEY(kb.vkCode as u16);
         let is_down = wparam.0 == WM_KEYDOWN as usize || wparam.0 == WM_SYSKEYDOWN as usize;
         let is_up = wparam.0 == WM_KEYUP as usize || wparam.0 == WM_SYSKEYUP as usize;
+
+        if (kb.flags.0 & LLKHF_INJECTED.0) == 0
+            && crate::voice::swallows_repeat(vk_code.0, is_down)
+        {
+            return windows::Win32::Foundation::LRESULT(1);
+        }
+
+        if (is_down || is_up) && route_start_keys(vk_code.0, is_down) {
+            return windows::Win32::Foundation::LRESULT(1);
+        }
 
         // Only physical presses drive the Win+Number replacement; injected
         // events (our own Start taps and mask key) must not re-enter it.

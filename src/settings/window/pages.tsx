@@ -793,6 +793,13 @@ const PAGES: Page[] = [
 				),
 				T("dock.iconOnly", "helium-dock-icon-only", { when: dOn }),
 				T("dock.appSeparator", "helium-dock-separator-enabled", { when: dOn }),
+				T({ en: "Helium's Start menu", ar: "قائمة ابدأ من Helium" }, "helium-start-menu-enabled", {
+					d: {
+						en: "Opens with the Windows key and the Start button instead of Windows' own menu",
+						ar: "تفتح بمفتاح ويندوز وبزر ابدأ بدلًا من قائمة ويندوز الأصلية"
+					},
+					when: dOn
+				}),
 				C("dock.startMenuIcon", () => <StartIcons />, {
 					d: "dock.startMenuIconDesc",
 					stack: true,

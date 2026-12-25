@@ -4,9 +4,14 @@ import { useTauriEvent } from "../../hooks/useTauriEvent";
 import { errorText, Icon, useWin } from "./core";
 import { Cell, Size } from "./LocalModel";
 import { Select } from "./menu";
+import { VOICE_MODELS, voiceModelId, voiceModelNote, type VoiceModelInfo } from "../voiceModels";
 
 interface VoiceStatus {
 	ready: boolean;
+	runtime_ready: boolean;
+	active_model: string;
+	measured_ms: number | null;
+	measuring: boolean;
 	downloading: boolean;
 	percent: number;
 	phase: string;
@@ -15,12 +20,6 @@ interface VoiceStatus {
 
 const KEY = "helium-voice-model";
 const LEVELS = 3;
-const MODELS = {
-	base: { name: "Whisper Base", mb: 57, speed: 3, accuracy: 1 },
-	small: { name: "Whisper Small", mb: 181, speed: 2, accuracy: 2 },
-	turbo: { name: "Whisper Large v3 Turbo", mb: 547, speed: 1, accuracy: 3 }
-} as const;
-type ModelId = keyof typeof MODELS;
 
 const Level = ({ n }: { n: number }) => (
 	<span className="mbars" aria-hidden="true">
@@ -113,8 +112,8 @@ export function VoiceCheck() {
 export function VoiceModel() {
 	const { e, set, toast } = useWin();
 	const { L, tr } = e;
-	const id = (String(e.s[KEY]) in MODELS ? String(e.s[KEY]) : "base") as ModelId;
-	const model = MODELS[id];
+	const id = voiceModelId(e.s[KEY]);
+	const model: VoiceModelInfo = VOICE_MODELS[id];
 	const [state, setState] = useState<VoiceStatus | null>(null);
 	const [error, setError] = useState("");
 	const [confirming, setConfirming] = useState(false);
@@ -154,6 +153,40 @@ export function VoiceModel() {
 			: state?.phase === "runtime"
 				? "voiceDownloadingRuntime"
 				: "voiceDownloadingModel";
+	const phaseText =
+		state?.phase === "verify"
+			? tr("Checking the file…", "جارٍ التأكد من سلامة الملف…")
+			: L(`aiSettings.${phase}`, percent);
+
+	const note = state && !downloading ? voiceModelNote(id, state) : null;
+	const active = VOICE_MODELS[voiceModelId(state?.active_model)].name;
+	const seconds = ((state?.measured_ms ?? 0) / 1000).toFixed(1);
+	const lighter = VOICE_MODELS[model.arabic && id !== "small-egy" ? "small-egy" : "base"].name;
+	const noteText = note && {
+		missing: tr(
+			`Until you download it, dictation uses ${active}.`,
+			`لحد ما تحمّله، الإملاء شغّال بـ ${active}.`
+		),
+		measuring:
+			state?.active_model === id
+				? tr("Checking how fast this model is on your computer…", "جارٍ قياس سرعة الموديل على جهازك…")
+				: tr(
+						`Checking how fast this model is on your computer. Until then dictation uses ${active}.`,
+						`جارٍ قياس سرعة الموديل على جهازك. لحد ما يخلص، الإملاء شغّال بـ ${active}.`
+					),
+		unmeasured: tr(
+			`This model's speed is not known yet, so dictation uses ${active}. Run the test below to check it.`,
+			`سرعة الموديل لسه ما اتقاستش، فالإملاء شغّال بـ ${active}. شغّل التجربة تحت لقياسها.`
+		),
+		slow: tr(
+			`This model is too slow for live text on your computer (${seconds} s for 3 s of speech), so dictation uses ${active}.`,
+			`الموديل ده أبطأ من الكتابة الفورية على جهازك (${seconds} ث لكل 3 ث كلام)، فالإملاء شغّال بـ ${active}.`
+		),
+		"slow-alone": tr(
+			`This model is slow on your computer (${seconds} s for 3 s of speech), so text will lag.${id === "base" ? "" : ` Download ${lighter} for faster text.`}`,
+			`الموديل ده بطيء على جهازك (${seconds} ث لكل 3 ث كلام) فالنص هيتأخر.${id === "base" ? "" : ` حمّل ${lighter} لنتيجة أسرع.`}`
+		)
+	}[note];
 
 	return (
 		<div className="mdl">
@@ -165,7 +198,7 @@ export function VoiceModel() {
 				<div className="ct">
 					<Select
 						value={id}
-						items={Object.entries(MODELS).map(([key, m]) => [key, m.name])}
+						items={Object.entries(VOICE_MODELS).map(([key, m]) => [key, m.name])}
 						label={L("aiSettings.voiceModel")}
 						disabled={downloading}
 						onPick={(next) => set(KEY, next)}
@@ -197,6 +230,19 @@ export function VoiceModel() {
 					<Level n={model.accuracy} />
 				</Cell>
 			</div>
+			{model.arabic && (
+				<p className="msum" style={{ marginTop: 10 }}>
+					{tr(
+						"Trained on Arabic speech with English words in it. Published by independent developers, not OpenAI.",
+						"متدرّب على كلام عربي فيه كلمات إنجليزي. ناشره مطوّرون مستقلون، مش OpenAI."
+					)}{" "}
+					{model.speed === 1 &&
+						tr(
+							"It needs a strong processor to keep up with live text.",
+							"محتاج معالج قوي عشان يلحق الكتابة الفورية."
+						)}
+				</p>
+			)}
 			<div className="mact" style={{ marginTop: 12 }}>
 				{downloading ? (
 					<>
@@ -206,11 +252,11 @@ export function VoiceModel() {
 							aria-valuemin={0}
 							aria-valuemax={100}
 							aria-valuenow={percent}
-							aria-label={L(`aiSettings.${phase}`, percent)}
+							aria-label={phaseText}
 						>
 							<i style={{ width: `${percent}%` }} />
 						</div>
-						<span className="ds">{L(`aiSettings.${phase}`, percent)}</span>
+						<span className="ds">{phaseText}</span>
 						<button type="button" className="btn" onClick={() => void run("voice_cancel_download")}>
 							{tr("Cancel", "إلغاء")}
 						</button>
@@ -219,7 +265,9 @@ export function VoiceModel() {
 					<>
 						<span className="mok">
 							<Icon n="check" />
-							{tr("Installed and in use", "مثبّت وقيد الاستخدام")}
+							{state.active_model === id
+								? tr("Installed and in use", "مثبّت وقيد الاستخدام")
+								: tr("Installed", "مثبّت")}
 						</span>
 						{confirming && (
 							<button type="button" className="btn" onClick={() => setConfirming(false)}>
@@ -255,6 +303,11 @@ export function VoiceModel() {
 					</button>
 				)}
 			</div>
+			{noteText && (
+				<p className={`msum ${note === "measuring" || note === "missing" ? "" : "warn"}`} style={{ marginTop: 10 }} role="status">
+					{noteText}
+				</p>
+			)}
 			{(error || state?.error) && <p className="msum warn">{error || state?.error}</p>}
 			{state?.ready && !downloading && (
 				<CheckRow

@@ -730,6 +730,73 @@ fn extract_qualities_from_json(info: &serde_json::Value) -> Vec<VortexQualityOpt
         .collect()
 }
 
+/// Retry after YouTube refuses a request. Refusals come and go, so the default
+/// clients get a second chance, with one more client beside them.
+const YOUTUBE_FALLBACK_ARGS: [&str; 2] =
+    ["--extractor-args", "youtube:player_client=default,android_vr"];
+
+/// Whether a failed download is worth one more try.
+fn is_youtube_refusal(error: &str) -> bool {
+    let error = error.to_ascii_lowercase();
+    [
+        "http error 403",
+        "not a bot",
+        "page needs to be reloaded",
+        "requested format is not available",
+    ]
+    .iter()
+    .any(|needle| error.contains(needle))
+}
+
+fn is_youtube_url(url: &str) -> bool {
+    detect_source_name(url) == "YouTube"
+}
+
+/// yt-dlp versions are dates; `--js-runtimes` arrived in 2025.11.12.
+fn version_supports_js_runtimes(version: &str) -> bool {
+    let mut parts = version.trim().split('.').map(|p| p.parse::<u32>().ok());
+    match (parts.next().flatten(), parts.next().flatten(), parts.next().flatten()) {
+        (Some(y), Some(m), Some(d)) => (y, m, d) >= (2025, 11, 12),
+        _ => false,
+    }
+}
+
+/// Lets yt-dlp use Node.js when it is installed (yt-dlp ignores the option when
+/// it is not). Older versions reject the option, so the version is checked
+/// first, once per binary.
+fn js_runtime_args(ytdlp: &Path) -> &'static [&'static str] {
+    type Checked = Option<(PathBuf, Option<std::time::SystemTime>, bool)>;
+    static CHECKED: Mutex<Checked> = Mutex::new(None);
+
+    let modified = std::fs::metadata(ytdlp).and_then(|m| m.modified()).ok();
+    let mut checked = lock_recover(&CHECKED);
+    let known = checked
+        .as_ref()
+        .filter(|(path, time, _)| path == ytdlp && *time == modified)
+        .map(|(_, _, supported)| *supported);
+    let supported = known.unwrap_or_else(|| {
+        let version = run_ytdlp_with_timeout(
+            ytdlp,
+            &["--version"],
+            Duration::from_secs(15),
+            "Could not read yt-dlp version",
+        );
+        match version {
+            Ok(v) => {
+                let supported = version_supports_js_runtimes(&v);
+                *checked = Some((ytdlp.to_path_buf(), modified, supported));
+                supported
+            }
+            Err(_) => false,
+        }
+    });
+    if supported {
+        &["--js-runtimes", "node"]
+    } else {
+        &[]
+    }
+}
+
 fn run_ytdlp_with_timeout(
     ytdlp: &Path,
     args: &[&str],
@@ -842,44 +909,40 @@ pub async fn vortex_probe(app: AppHandle, query: String) -> Result<VortexProbeRe
         let ytdlp_clone = ytdlp.clone();
         let url_clone = trimmed.clone();
         let raw_json = tauri::async_runtime::spawn_blocking(move || {
+            let mut base_args = vec![
+                "--dump-single-json",
+                "--no-playlist",
+                "--no-check-formats",
+                "--no-warnings",
+                "--socket-timeout",
+                "10",
+                "--extractor-retries",
+                "2",
+            ];
+            let is_youtube = is_youtube_url(&url_clone);
+            if is_youtube {
+                base_args.extend(js_runtime_args(&ytdlp_clone));
+            }
+            let mut args = base_args.clone();
+            args.push(&url_clone);
             let primary = run_ytdlp_with_timeout(
                 &ytdlp_clone,
-                &[
-                    "--dump-single-json",
-                    "--no-playlist",
-                    "--no-check-formats",
-                    "--no-warnings",
-                    "--socket-timeout",
-                    "10",
-                    "--extractor-retries",
-                    "2",
-                    &url_clone,
-                ],
+                &args,
                 Duration::from_secs(30),
                 "Could not read media info from URL",
             );
             if primary.is_ok() {
                 return primary;
             }
-            let lower = url_clone.to_ascii_lowercase();
-            if lower.contains("youtube.com") || lower.contains("youtu.be") {
+            if is_youtube {
                 let fallback_url = youtube_shorts_watch_fallback(&url_clone)
                     .unwrap_or_else(|| url_clone.clone());
+                let mut args = base_args;
+                args.extend(YOUTUBE_FALLBACK_ARGS);
+                args.push(&fallback_url);
                 let retry = run_ytdlp_with_timeout(
                     &ytdlp_clone,
-                    &[
-                        "--dump-single-json",
-                        "--no-playlist",
-                        "--no-check-formats",
-                        "--no-warnings",
-                        "--socket-timeout",
-                        "10",
-                        "--extractor-retries",
-                        "2",
-                        "--extractor-args",
-                        "youtube:player_client=android,web",
-                        &fallback_url,
-                    ],
+                    &args,
                     Duration::from_secs(30),
                     "Could not read media info from URL",
                 );
@@ -1161,105 +1224,118 @@ pub async fn vortex_download(
             args.extend(["--merge-output-format".into(), "mp4".into()]);
         }
 
+        let is_youtube = is_youtube_url(&url);
+        if is_youtube {
+            args.extend(js_runtime_args(&ytdlp).iter().map(|a| a.to_string()));
+        }
         args.push(url);
 
-        let mut cmd = Command::new(&ytdlp);
-        cmd.env("PYTHONUTF8", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .args(&args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        #[cfg(target_os = "windows")]
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        let mut can_fall_back = is_youtube;
+        let (final_filepath, path_report) = loop {
+            let mut cmd = Command::new(&ytdlp);
+            cmd.env("PYTHONUTF8", "1")
+                .env("PYTHONIOENCODING", "utf-8")
+                .args(&args)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            #[cfg(target_os = "windows")]
+            cmd.creation_flags(CREATE_NO_WINDOW);
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("Failed to start download: {e}"))?;
+            let mut child = cmd
+                .spawn()
+                .map_err(|e| format!("Failed to start download: {e}"))?;
 
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
+            let stdout = child.stdout.take();
+            let stderr = child.stderr.take();
 
-        control.attach(child)?;
+            control.attach(child)?;
 
-        let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(10)));
-        let err_handle = stderr.map(|err_stream| {
-            let tail_ref = Arc::clone(&stderr_tail);
-            std::thread::Builder::new()
-                .name("helium-vortex-stderr".to_string())
-                .spawn(move || {
-                    let reader = BufReader::new(err_stream);
-                    for line in reader.lines().map_while(Result::ok) {
-                        let trimmed = line.trim();
-                        if !trimmed.is_empty() {
-                            let mut guard = tail_ref.lock().unwrap_or_else(|e| e.into_inner());
-                            if guard.len() >= 10 {
-                                guard.pop_front();
+            let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(10)));
+            let err_handle = stderr.map(|err_stream| {
+                let tail_ref = Arc::clone(&stderr_tail);
+                std::thread::Builder::new()
+                    .name("helium-vortex-stderr".to_string())
+                    .spawn(move || {
+                        let reader = BufReader::new(err_stream);
+                        for line in reader.lines().map_while(Result::ok) {
+                            let trimmed = line.trim();
+                            if !trimmed.is_empty() {
+                                let mut guard = tail_ref.lock().unwrap_or_else(|e| e.into_inner());
+                                if guard.len() >= 10 {
+                                    guard.pop_front();
+                                }
+                                guard.push_back(trimmed.to_string());
                             }
-                            guard.push_back(trimmed.to_string());
                         }
-                    }
-                })
-                .ok()
-        });
+                    })
+                    .ok()
+            });
 
-        let mut final_filepath: Option<String> = None;
-        if let Some(out_stream) = stdout {
-            let mut reader = BufReader::new(out_stream);
-            let mut buf = Vec::new();
-            loop {
-                buf.clear();
-                match reader.read_until(b'\n', &mut buf) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {
-                        let line = String::from_utf8_lossy(&buf);
-                        if let Some(ev) = parse_progress_line(&line) {
-                            let _ = app_clone.emit("vortex-progress", &ev);
-                        } else if line.contains("[Merger]")
-                            || line.contains("[ExtractAudio]")
-                            || line.contains("[Fixup")
-                        {
-                            let _ = app_clone.emit(
-                                "vortex-progress",
-                                VortexProgressEvent {
-                                    stage: "processing".to_string(),
-                                    percent: 99.0,
-                                    downloaded: 0,
-                                    total: 0,
-                                    speed_str: String::new(),
-                                    eta_str: String::new(),
-                                },
-                            );
-                        } else if let Some(path) = line.trim().strip_prefix("VORTEX_FILE|") {
-                            if !path.trim().is_empty() {
-                                final_filepath = Some(path.trim().to_string());
+            let mut final_filepath: Option<String> = None;
+            if let Some(out_stream) = stdout {
+                let mut reader = BufReader::new(out_stream);
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&buf);
+                            if let Some(ev) = parse_progress_line(&line) {
+                                let _ = app_clone.emit("vortex-progress", &ev);
+                            } else if line.contains("[Merger]")
+                                || line.contains("[ExtractAudio]")
+                                || line.contains("[Fixup")
+                            {
+                                let _ = app_clone.emit(
+                                    "vortex-progress",
+                                    VortexProgressEvent {
+                                        stage: "processing".to_string(),
+                                        percent: 99.0,
+                                        downloaded: 0,
+                                        total: 0,
+                                        speed_str: String::new(),
+                                        eta_str: String::new(),
+                                    },
+                                );
+                            } else if let Some(path) = line.trim().strip_prefix("VORTEX_FILE|") {
+                                if !path.trim().is_empty() {
+                                    final_filepath = Some(path.trim().to_string());
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        if let Some(Some(h)) = err_handle {
-            let _ = h.join();
-        }
+            if let Some(Some(h)) = err_handle {
+                let _ = h.join();
+            }
 
-        let status = control.wait();
-        // Read the path file before any early return so it never lingers in %TEMP%.
-        let path_report = std::fs::read_to_string(&path_file).ok();
-        let _ = std::fs::remove_file(&path_file);
-        let status = status?;
+            let status = control.wait();
+            // Read the path file before any early return so it never lingers in %TEMP%.
+            let path_report = std::fs::read_to_string(&path_file).ok();
+            let _ = std::fs::remove_file(&path_file);
+            let status = status?;
 
-        if !status.success() {
-            let detail = stderr_tail
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .back()
-                .cloned();
-            return Err(match detail {
-                Some(d) => d.chars().take(220).collect(),
-                None => format!("Download failed ({status})"),
-            });
-        }
+            if !status.success() {
+                let detail = stderr_tail
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .back()
+                    .cloned();
+                if can_fall_back && detail.as_deref().is_some_and(is_youtube_refusal) {
+                    can_fall_back = false;
+                    args.extend(YOUTUBE_FALLBACK_ARGS.iter().map(|a| a.to_string()));
+                    continue;
+                }
+                return Err(match detail {
+                    Some(d) => d.chars().take(220).collect(),
+                    None => format!("Download failed ({status})"),
+                });
+            }
+            break (final_filepath, path_report);
+        };
 
         let from_file = path_report.and_then(|content| {
             content
@@ -1769,6 +1845,32 @@ pub(crate) fn handle_media_protocol_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn js_runtimes_option_needs_a_recent_ytdlp() {
+        assert!(version_supports_js_runtimes("2025.11.12"));
+        assert!(version_supports_js_runtimes("2026.08.19\n"));
+        assert!(version_supports_js_runtimes("2026.01.02.123456"));
+        assert!(!version_supports_js_runtimes("2025.10.22"));
+        assert!(!version_supports_js_runtimes("unknown"));
+    }
+
+    #[test]
+    fn only_refusals_restart_a_download() {
+        assert!(is_youtube_refusal(
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden"
+        ));
+        assert!(is_youtube_refusal("Sign in to confirm you\u{2019}re not a bot"));
+        assert!(!is_youtube_refusal("ERROR: [youtube] abc: Private video"));
+        assert!(!is_youtube_refusal("ERROR: No space left on device"));
+    }
+
+    #[test]
+    fn only_youtube_links_get_the_youtube_fallback() {
+        assert!(is_youtube_url("https://youtu.be/abc"));
+        assert!(is_youtube_url("https://www.youtube.com/shorts/abc"));
+        assert!(!is_youtube_url("https://example.org/?u=youtube.com"));
+    }
 
     #[test]
     fn detects_known_media_sources() {

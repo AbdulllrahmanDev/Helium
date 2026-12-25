@@ -3,6 +3,7 @@ import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { useTauriEvent } from "./hooks/useTauriEvent";
 import "./Dock.css";
 
 const currentWindow = getCurrentWebviewWindow();
@@ -833,6 +834,33 @@ const Dock = memo(function Dock() {
 		await invoke("save_pinned_apps", { apps: newPinned });
 		closeMenu();
 	};
+
+	// "Keep in dock" in the Start menu. Every dock shows the pin; one saves it.
+	useTauriEvent<{ name: string; path: string }>("dock-pin-app", (picked) => {
+		const app: AppInfo = { ...picked, icon: null, is_running: false, is_pinned: true };
+		if (pinnedApps.some((a) => isSameApp(a, app))) return;
+		const next = [...pinnedApps, app];
+		fetchIcon(app.path, app.name);
+		setPinnedApps(next);
+		if (getCurrentWebviewWindow().label === "dock") {
+			invoke("save_pinned_apps", { apps: next }).catch(console.error);
+		}
+	});
+
+	// The dock never takes focus, so a press on it has to close the Start menu.
+	// Its own button is left alone: that one toggles the menu.
+	const [startOpen, setStartOpen] = useState(false);
+	useTauriEvent<boolean>("start-menu-state", setStartOpen);
+	useEffect(() => {
+		if (!startOpen) return;
+		const onPress = (e: PointerEvent) => {
+			if (!(e.target as Element).closest?.("[data-start-button]")) {
+				invoke("start_menu_close").catch(() => {});
+			}
+		};
+		document.addEventListener("pointerdown", onPress, true);
+		return () => document.removeEventListener("pointerdown", onPress, true);
+	}, [startOpen]);
 
 	const menuRef = useRef<HTMLDivElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);
@@ -1695,6 +1723,7 @@ const Dock = memo(function Dock() {
 											scale: { type: "spring", stiffness: 400, damping: 25, delay: 0.15 }
 										}}
 										className="dock-icon-wrapper"
+										data-start-button
 										onContextMenu={(e) => handleContextMenu(e, startItem)}
 										onMouseEnter={() => setHoveredApp(itemKey(startItem))}
 										onMouseLeave={() => {

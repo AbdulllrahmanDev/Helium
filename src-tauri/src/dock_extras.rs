@@ -7,8 +7,8 @@ use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVo
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures,
     FOLDERID_Videos, SHGetFileInfoW, SHGetKnownFolderPath, SHGetStockIconInfo, KF_FLAG_DEFAULT,
-    SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGSI_ICON, SHGSI_LARGEICON, SHSTOCKICONINFO,
-    SIID_RECYCLER, SIID_RECYCLERFULL,
+    SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGSI_ICON, SHGSI_LARGEICON, SHSTOCKICONID,
+    SHSTOCKICONINFO, SIID_DESKTOPPC, SIID_RECYCLER, SIID_RECYCLERFULL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, SW_SHOWNORMAL};
 
@@ -76,26 +76,34 @@ unsafe fn file_icon(path: &str) -> Option<String> {
 
 /// Shell icons for drives and folders are cached by path: the dock re-enumerates
 /// on every poll, and extracting an icon hits the disk.
-fn icon_for_path(path: &str) -> Option<String> {
+pub(crate) fn icon_for_path(path: &str) -> Option<String> {
     cached_icon(path, || unsafe { file_icon(path) })
 }
 
-unsafe fn stock_icon(full: bool) -> Option<String> {
+/// A file's icon, cached by type unless the file carries its own.
+pub(crate) fn icon_for_file(path: &str, extension: &str) -> Option<String> {
+    if matches!(extension, "exe" | "ico" | "lnk" | "url") {
+        return icon_for_path(path);
+    }
+    cached_icon(&format!("type:{extension}"), || unsafe { file_icon(path) })
+}
+
+pub(crate) fn this_pc_icon() -> Option<String> {
+    cached_icon("this-pc", || unsafe { stock_icon(SIID_DESKTOPPC) })
+}
+
+pub(crate) fn known_folder(id: &str) -> Option<String> {
+    let (_, _, folder) = KNOWN_FOLDERS.iter().find(|(known, _, _)| *known == id)?;
+    unsafe { known_folder_path(folder) }
+}
+
+unsafe fn stock_icon(id: SHSTOCKICONID) -> Option<String> {
     let mut info = SHSTOCKICONINFO {
         cbSize: std::mem::size_of::<SHSTOCKICONINFO>() as u32,
         ..Default::default()
     };
 
-    SHGetStockIconInfo(
-        if full {
-            SIID_RECYCLERFULL
-        } else {
-            SIID_RECYCLER
-        },
-        SHGSI_ICON | SHGSI_LARGEICON,
-        &mut info,
-    )
-    .ok()?;
+    SHGetStockIconInfo(id, SHGSI_ICON | SHGSI_LARGEICON, &mut info).ok()?;
     let icon = icon_to_base64(info.hIcon);
     let _ = DestroyIcon(info.hIcon);
     icon
@@ -121,7 +129,8 @@ fn recycle_bin_icon(full: bool) -> Option<String> {
     } else {
         "recycle-bin:empty"
     };
-    cached_icon(key, || unsafe { stock_icon(full) })
+    let id = if full { SIID_RECYCLERFULL } else { SIID_RECYCLER };
+    cached_icon(key, || unsafe { stock_icon(id) })
 }
 
 /// Windows reports the share a drive letter maps to, without touching the

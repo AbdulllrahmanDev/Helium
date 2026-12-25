@@ -134,6 +134,7 @@ export const SETTINGS_SCHEMA = {
 	"helium-dock-isolation": boolSetting(false),
 	"helium-dock-task-view": boolSetting(false),
 	"helium-start-icon": strSetting("default"),
+	"helium-start-menu-enabled": boolSetting(true),
 	"helium-dock-extras-position": strSetting("off"),
 	"helium-dock-extras-drives": boolSetting(true),
 	"helium-dock-extras-recycle-bin": boolSetting(true),

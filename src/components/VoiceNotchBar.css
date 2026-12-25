@@ -105,3 +105,106 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+.voice-pill.is-running {
+	position: relative;
+	padding: 0 36px;
+}
+
+.voice-pill.has-text {
+	padding-inline-start: 12px;
+	gap: 10px;
+	justify-content: flex-start;
+}
+
+.voice-pill.has-text .voice-pill-wave,
+.voice-pill.has-text .voice-pill-spinner {
+	flex-shrink: 0;
+}
+
+/* One line, kept at its end: the newest words are the ones to see. */
+.voice-pill-live {
+	display: flex;
+	justify-content: flex-end;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.voice-pill-live > span {
+	flex-shrink: 0;
+}
+
+.voice-note {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	color: var(--helium-text, #ffffff);
+}
+
+.voice-note-head {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	height: 38px;
+	padding: 0 36px;
+}
+
+.voice-note-label {
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.voice-note-close {
+	position: absolute;
+	inset-inline-end: 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	opacity: 0.7;
+	cursor: pointer;
+}
+
+.voice-note-close:hover,
+.voice-note-close:focus-visible {
+	background: rgba(255, 255, 255, 0.12);
+	opacity: 1;
+}
+
+.voice-note-body {
+	flex: 1;
+	min-height: 0;
+	margin: 0 12px 12px;
+	overflow-y: auto;
+	font-size: 13px;
+	line-height: 21px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.voice-note-body.is-link {
+	cursor: pointer;
+}
+
+.voice-note-partial {
+	opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.voice-pill-spinner {
+		animation-duration: 2s;
+	}
+}

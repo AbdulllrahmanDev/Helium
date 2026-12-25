@@ -1,9 +1,10 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::sync::watch;
@@ -753,6 +754,95 @@ pub(super) fn remap_cli_event(event: CliEvent, temp_to_orig: &HashMap<String, St
     }
 }
 
+/// What the output folders held before a conversion, to tell afterwards which
+/// files it has made.
+pub(super) struct FoldersBefore {
+    folders: HashMap<PathBuf, HashSet<std::ffi::OsString>>,
+}
+
+impl FoldersBefore {
+    pub(super) fn new(req: &ConvertRequest) -> Self {
+        let mut folders = HashMap::new();
+        for input in &req.inputs {
+            let Some(folder) = output_folder(req, input) else {
+                continue;
+            };
+            if folders.contains_key(&folder) {
+                continue;
+            }
+            // Of a folder that can't be read, nothing is known to be new.
+            if let Ok(entries) = std::fs::read_dir(&folder) {
+                let names = entries.flatten().map(|e| e.file_name()).collect();
+                folders.insert(folder, names);
+            }
+        }
+        Self { folders }
+    }
+
+    /// The unfinished files of a cancelled conversion: new ones that are named
+    /// after an input and were not reported as `finished`.
+    pub(super) fn unfinished(&self, req: &ConvertRequest, finished: &[String]) -> Vec<PathBuf> {
+        let extension = req.to.trim().trim_start_matches('.');
+        let finished: HashSet<String> =
+            finished.iter().map(|f| f.replace('/', "\\").to_lowercase()).collect();
+        let mut found = Vec::new();
+        for input in &req.inputs {
+            let Some(folder) = output_folder(req, input) else {
+                continue;
+            };
+            let (Some(before), Some(stem), Ok(entries)) = (
+                self.folders.get(&folder),
+                Path::new(input).file_stem().and_then(|s| s.to_str()),
+                std::fs::read_dir(&folder),
+            ) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let named_after_input = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .and_then(|name| name.strip_prefix(stem))
+                    .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric));
+                let right_kind = extension.is_empty()
+                    || path
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case(extension));
+                if named_after_input
+                    && right_kind
+                    && !before.contains(&entry.file_name())
+                    && entry.file_type().is_ok_and(|t| t.is_file())
+                    && !finished.contains(&path.to_string_lossy().replace('/', "\\").to_lowercase())
+                    && !found.contains(&path)
+                {
+                    found.push(path);
+                }
+            }
+        }
+        found
+    }
+
+    async fn remove_unfinished(&self, req: &ConvertRequest, finished: &[String]) {
+        for path in self.unfinished(req, finished) {
+            // The ended process may hold on to its file for a moment.
+            for _ in 0..10 {
+                if std::fs::remove_file(&path).is_ok() || !path.exists() {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        }
+    }
+}
+
+/// Where the converter puts the result for `input`.
+fn output_folder(req: &ConvertRequest, input: &str) -> Option<PathBuf> {
+    match req.output_dir.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(folder) => Some(PathBuf::from(folder)),
+        None => Path::new(input).parent().map(Path::to_path_buf),
+    }
+}
+
 pub(super) async fn run_single_cli_convert(
     app: &AppHandle,
     paths: &ConverterPaths,
@@ -764,6 +854,8 @@ pub(super) async fn run_single_cli_convert(
         return Err("CANCELLED".to_string());
     }
 
+    let before = FoldersBefore::new(cli_req);
+    let finished = Arc::new(Mutex::new(Vec::<String>::new()));
     let args = build_convert_args(cli_req, paths);
     let std_cmd = build_cli_command(&paths.cli_exe, &args, paths);
     let mut cmd = tokio::process::Command::from(std_cmd);
@@ -794,6 +886,7 @@ pub(super) async fn run_single_cli_convert(
     let app_for_stderr = app.clone();
     let job_id_for_stderr = cli_req.job_id.clone();
     let temp_map_for_stderr = temp_to_orig.clone();
+    let finished_in_stderr = finished.clone();
     let read_stderr = async move {
         let mut stderr_files = Vec::new();
         let mut missing_engine: Option<String> = None;
@@ -823,6 +916,12 @@ pub(super) async fn run_single_cli_convert(
                                 missing_engine: file_missing,
                             } = remapped
                             {
+                                if state.eq_ignore_ascii_case("done") {
+                                    finished_in_stderr
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .extend(outputs.iter().cloned());
+                                }
                                 if missing_engine.is_none() {
                                     missing_engine = file_missing.clone();
                                 }
@@ -858,6 +957,8 @@ pub(super) async fn run_single_cli_convert(
     };
     let Some((stdout_bytes, (stderr_files, mut missing_engine, stderr_tail))) = io_result else {
         terminate_child_and_tree(&mut child, pid).await;
+        let finished = std::mem::take(&mut *finished.lock().unwrap_or_else(|e| e.into_inner()));
+        before.remove_unfinished(cli_req, &finished).await;
         return Err("CANCELLED".to_string());
     };
 
@@ -871,6 +972,8 @@ pub(super) async fn run_single_cli_convert(
     };
     let Some(wait_status_res) = wait_result else {
         terminate_child_and_tree(&mut child, pid).await;
+        let finished = std::mem::take(&mut *finished.lock().unwrap_or_else(|e| e.into_inner()));
+        before.remove_unfinished(cli_req, &finished).await;
         return Err("CANCELLED".to_string());
     };
     let status = wait_status_res.map_err(|e| format!("CLI_WAIT_FAILED: {e}"))?;

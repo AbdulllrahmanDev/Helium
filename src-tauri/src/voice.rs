@@ -18,25 +18,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::utils::{lock_recover, CREATE_NO_WINDOW};
+
+mod engine;
+mod focus;
+mod live;
+mod models;
+mod segments;
+mod typing;
+
+use models::{model_spec, normalize_model_id};
+
 const MIN_VALID_MODEL_BYTES: u64 = 30 * 1024 * 1024;
 const WHISPER_RUNTIME_ZIP_URL: &str =
     "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip";
 const WHISPER_RUNTIME_APPROX_MB: f64 = 9.2;
-
-const MODEL_BASE_FILENAME: &str = "ggml-base-q5_1.bin";
-const MODEL_BASE_URL: &str =
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin";
-const MODEL_BASE_APPROX_MB: f64 = 57.0;
-
-const MODEL_TURBO_FILENAME: &str = "ggml-large-v3-turbo-q5_0.bin";
-const MODEL_TURBO_URL: &str =
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin";
-const MODEL_TURBO_APPROX_MB: f64 = 547.0;
-
-const MODEL_SMALL_FILENAME: &str = "ggml-small-q5_1.bin";
-const MODEL_SMALL_URL: &str =
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin";
-const MODEL_SMALL_APPROX_MB: f64 = 181.0;
 
 const MAX_RECORDING_MS: u64 = 120_000;
 const MAX_MEETING_RECORDING_MS: u64 = 3_600_000;
@@ -60,14 +55,27 @@ pub struct VoiceRuntimeStatus {
     pub total_mb: f64,
     pub phase: String,
     pub error: Option<String>,
+    /// The model dictation runs on while `model_id` is the chosen one.
+    pub active_model: String,
+    /// Time `model_id` took for three seconds of sound, if it was timed.
+    pub measured_ms: Option<u64>,
+    pub measuring: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct VoiceStatePayload {
-    pub status: String, // "idle" | "starting" | "recording" | "transcribing" | "error"
-    pub target: String, // "dictate" | "ai-chat"
+    /// "idle" | "starting" | "recording" | "transcribing" | "done" | "error"
+    pub status: String,
+    pub target: String,
+    /// Where the text goes: "field" | "note" | "shelf" | "task" | "ai-chat",
+    /// empty until that is known.
+    pub route: String,
+    /// Words that may still change.
     pub partial_text: String,
+    /// All certain text so far. For "ai-chat", only what is new.
     pub final_text: String,
+    /// The note a finished dictation was saved as.
+    pub note_id: Option<String>,
     pub level: f32,
     pub elapsed_ms: u64,
     pub error: Option<String>,
@@ -95,8 +103,9 @@ struct CaptureSession {
     started_at: Instant,
     stream_cancel: Arc<AtomicBool>,
     committed_idx: Arc<AtomicUsize>,
-    has_pasted: Arc<AtomicBool>,
     chunk_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Live transcription; meetings have their own.
+    dictation: Option<live::Dictation>,
     meeting_notes: Option<Arc<tokio::sync::Mutex<MeetingNotesState>>>,
 }
 
@@ -142,6 +151,8 @@ static CAPTURE_SESSION: OnceLock<Mutex<Option<CaptureSession>>> = OnceLock::new(
 
 static MONOTONIC_EPOCH: OnceLock<Instant> = OnceLock::new();
 static LAST_ACTIVITY_SECS: AtomicU64 = AtomicU64::new(0);
+/// The chosen model is being timed, or about to be.
+static MEASURING: AtomicBool = AtomicBool::new(false);
 static ACTIVE_REQUESTS: AtomicUsize = AtomicUsize::new(0);
 static IDLE_WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
 
@@ -177,6 +188,9 @@ static TRIGGER_HOLD_MODE: AtomicBool = AtomicBool::new(false);
 static HOLD_ACTIVE: AtomicBool = AtomicBool::new(false);
 static HOLD_STOP_PENDING: AtomicBool = AtomicBool::new(false);
 static HOLD_RELEASE_GEN: AtomicU64 = AtomicU64::new(0);
+/// The held shortcut has a normal key in it, which repeats while it is down.
+static HOLD_HAS_KEY: AtomicBool = AtomicBool::new(false);
+static LAST_CAPTURE_ERROR: Mutex<Option<String>> = Mutex::new(None);
 static SERVER_START_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 static REGISTERED_HOTKEYS: OnceLock<Mutex<std::collections::HashMap<i32, (u32, u32)>>> =
     OnceLock::new();
@@ -215,9 +229,12 @@ fn download_mutex() -> &'static Mutex<VoiceRuntimeStatus> {
             downloading: false,
             percent: 0,
             downloaded_mb: 0.0,
-            total_mb: MODEL_TURBO_APPROX_MB + WHISPER_RUNTIME_APPROX_MB,
+            total_mb: model_spec("turbo").approx_mb + WHISPER_RUNTIME_APPROX_MB,
             phase: "idle".to_string(),
             error: None,
+            active_model: String::new(),
+            measured_ms: None,
+            measuring: false,
         })
     })
 }
@@ -248,37 +265,6 @@ impl Drop for ActiveRequestGuard {
     fn drop(&mut self) {
         touch_activity();
         ACTIVE_REQUESTS.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
-fn normalize_model_id(id: &str) -> &'static str {
-    match id.trim() {
-        "small" => "small",
-        "turbo" => "turbo",
-        _ => "base",
-    }
-}
-
-fn model_spec(model_id: &str) -> (&'static str, &'static str, &'static str, f64) {
-    match normalize_model_id(model_id) {
-        "small" => (
-            "small",
-            MODEL_SMALL_FILENAME,
-            MODEL_SMALL_URL,
-            MODEL_SMALL_APPROX_MB,
-        ),
-        "turbo" => (
-            "turbo",
-            MODEL_TURBO_FILENAME,
-            MODEL_TURBO_URL,
-            MODEL_TURBO_APPROX_MB,
-        ),
-        _ => (
-            "base",
-            MODEL_BASE_FILENAME,
-            MODEL_BASE_URL,
-            MODEL_BASE_APPROX_MB,
-        ),
     }
 }
 
@@ -359,8 +345,7 @@ fn is_valid_model_file(path: &Path) -> bool {
 }
 
 fn resolve_model_path(app: &AppHandle, model_id: &str) -> Option<PathBuf> {
-    let (_, filename, _, _) = model_spec(model_id);
-    let candidate = voice_models_dir(app).join(filename);
+    let candidate = voice_models_dir(app).join(model_spec(model_id).filename);
     if is_valid_model_file(&candidate) {
         Some(candidate)
     } else {
@@ -386,15 +371,28 @@ fn emit_voice_state(app: &AppHandle, payload: VoiceStatePayload) {
     let _ = app.emit("voice-state", payload);
 }
 
+fn emit_voice_error(app: &AppHandle, target: &str, error: &str) {
+    emit_voice_state(
+        app,
+        VoiceStatePayload {
+            status: "error".to_string(),
+            target: target.to_string(),
+            error: Some(error.to_string()),
+            ..Default::default()
+        },
+    );
+}
+
 #[tauri::command]
 pub fn voice_get_status(app: AppHandle, model: Option<String>) -> VoiceRuntimeStatus {
     let model_id = model
         .as_deref()
         .map(|m| normalize_model_id(m).to_string())
         .unwrap_or_else(|| configured_model_id(&app));
-    let (_, _, _, approx_mb) = model_spec(&model_id);
+    let approx_mb = model_spec(&model_id).approx_mb;
     let model_ok = resolve_model_path(&app, &model_id).is_some();
     let rt_ok = is_runtime_ready(&app);
+    let (active_model, measured_ms) = engine::model_in_use(&app, &model_id);
     let mut guard = lock_recover(download_mutex());
     if !guard.downloading {
         guard.model_id = model_id;
@@ -404,6 +402,9 @@ pub fn voice_get_status(app: AppHandle, model: Option<String>) -> VoiceRuntimeSt
         guard.total_mb = approx_mb + WHISPER_RUNTIME_APPROX_MB;
         guard.percent = if guard.ready { 100 } else { 0 };
         guard.phase = if guard.ready { "ready" } else { "idle" }.to_string();
+        guard.active_model = active_model.to_string();
+        guard.measured_ms = measured_ms;
+        guard.measuring = MEASURING.load(Ordering::Acquire);
     }
     guard.clone()
 }
@@ -420,7 +421,7 @@ pub fn voice_delete_model(app: AppHandle, model: Option<String>) -> Result<(), S
         .as_deref()
         .map(|m| normalize_model_id(m).to_string())
         .unwrap_or_else(|| configured_model_id(&app));
-    let (_, filename, _, _) = model_spec(&model_id);
+    let filename = model_spec(&model_id).filename;
     let path = voice_models_dir(&app).join(filename);
     if path.exists() {
         std::fs::remove_file(&path).map_err(|e| format!("Failed to delete voice model: {e}"))?;
@@ -459,7 +460,8 @@ pub async fn voice_download_runtime_and_model(
         .as_deref()
         .map(|m| normalize_model_id(m).to_string())
         .unwrap_or_else(|| configured_model_id(&app));
-    let (_, filename, model_url, model_approx_mb) = model_spec(&model_id);
+    let spec = model_spec(&model_id);
+    let filename = spec.filename;
 
     let runtime_dir = voice_runtime_dir(&app);
     let models_dir = voice_models_dir(&app);
@@ -470,7 +472,7 @@ pub async fn voice_download_runtime_and_model(
     let need_model = resolve_model_path(&app, &model_id).is_none();
 
     let total_mb = (if need_runtime { WHISPER_RUNTIME_APPROX_MB } else { 0.0 })
-        + (if need_model { model_approx_mb } else { 0.0 });
+        + (if need_model { spec.approx_mb } else { 0.0 });
 
     emit_download_status(&app, |s| {
         s.model_id = model_id.clone();
@@ -580,7 +582,7 @@ pub async fn voice_download_runtime_and_model(
         match stream_download_to_file(
             &app,
             &client,
-            model_url,
+            spec.url,
             &model_part,
             "model",
             base_bytes,
@@ -589,6 +591,24 @@ pub async fn voice_download_runtime_and_model(
         .await
         {
             Ok(_) => {
+                if let Some(sha256) = spec.sha256 {
+                    emit_download_status(&app, |s| s.phase = "verify".to_string());
+                    let part = model_part.clone();
+                    let checked = tokio::task::spawn_blocking(move || models::check_file(&part, sha256))
+                        .await
+                        .unwrap_or_else(|e| Err(format!("Model check failed: {e}")));
+                    if let Err(msg) = checked {
+                        // Kept, it would be "resumed" into the same bad file.
+                        let _ = std::fs::remove_file(&model_part);
+                        download_guard.finished = true;
+                        emit_download_status(&app, |s| {
+                            s.downloading = false;
+                            s.phase = "error".to_string();
+                            s.error = Some(msg.clone());
+                        });
+                        return Err(msg);
+                    }
+                }
                 if model_final.exists() {
                     let _ = std::fs::remove_file(&model_final);
                 }
@@ -633,6 +653,7 @@ pub async fn voice_download_runtime_and_model(
         s.phase = if s.ready { "ready" } else { "idle" }.to_string();
         s.error = None;
     });
+    measure_soon(&app, Duration::from_secs(1));
 
     Ok(())
 }
@@ -853,6 +874,35 @@ fn find_free_port() -> Result<u16, String> {
 }
 
 async fn ensure_whisper_server_running(app: &AppHandle) -> Result<u16, String> {
+    ensure_whisper_server(app, engine::live_model(app)).await
+}
+
+/// Whether local dictation can start at all, without starting anything.
+fn check_local_engine(app: &AppHandle) -> Result<(), String> {
+    if !is_runtime_ready(app) {
+        return Err(
+            "أدوات Whisper غير مثبتة بعد — افتح إعدادات الذكاء الاصطناعي واضغط «تحميل أداة الصوت والموديل»"
+                .to_string(),
+        );
+    }
+    resolve_model_path(app, engine::live_model(app))
+        .map(|_| ())
+        .ok_or_else(|| {
+            "موديل الصوت المحلي غير محمّل بعد — افتح إعدادات الذكاء الاصطناعي واضغط «تحميل أداة الصوت والموديل»"
+                .to_string()
+        })
+}
+
+/// For the local server only: a system proxy must not get in between.
+fn local_client(timeout: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .no_proxy()
+        .timeout(timeout)
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))
+}
+
+async fn ensure_whisper_server(app: &AppHandle, model_id: &str) -> Result<u16, String> {
     start_idle_watcher_once(app);
     touch_activity();
 
@@ -864,8 +914,7 @@ async fn ensure_whisper_server_running(app: &AppHandle) -> Result<u16, String> {
                 .to_string(),
         );
     }
-    let model_id = configured_model_id(app);
-    let model_path = resolve_model_path(app, &model_id).ok_or_else(|| {
+    let model_path = resolve_model_path(app, model_id).ok_or_else(|| {
         "موديل الصوت المحلي غير محمّل بعد — افتح إعدادات الذكاء الاصطناعي واضغط «تحميل أداة الصوت والموديل»"
             .to_string()
     })?;
@@ -905,6 +954,8 @@ async fn ensure_whisper_server_running(app: &AppHandle) -> Result<u16, String> {
             "-bs",
             "1",
             "-nt",
+            // Would run the whole model once more per request.
+            "-nlp",
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -921,14 +972,13 @@ async fn ensure_whisper_server_running(app: &AppHandle) -> Result<u16, String> {
         });
     }
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(2))
-        .build()
-        .map_err(|e| format!("HTTP client error: {e}"))?;
+    // A model of 1.5 GB can take long to come off a slow disk.
+    let start_limit = Duration::from_secs(if model_spec(model_id).approx_mb > 1000.0 { 60 } else { 20 });
+    let client = local_client(Duration::from_secs(2))?;
     let health_url = format!("http://127.0.0.1:{port}/");
     let start = Instant::now();
 
-    while start.elapsed() < Duration::from_secs(35) {
+    while start.elapsed() < start_limit {
         if let Ok(mut guard) = server_mutex().lock() {
             if let Some(st) = guard.as_mut() {
                 if let Ok(Some(status)) = st.child.try_wait() {
@@ -1044,23 +1094,11 @@ pub fn should_flush_live_chunk(uncommitted: &[i16]) -> bool {
     compute_rms_level(&uncommitted[tail_start..]) < SILENCE_RMS_THRESHOLD
 }
 
-pub fn format_chunk_for_paste(text: &str, already_pasted: bool) -> String {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return String::new();
-    }
-    if already_pasted {
-        format!(" {trimmed}")
-    } else {
-        trimmed.to_string()
-    }
-}
-
 fn whisper_lang_and_prompt(mode: &str) -> (Option<&'static str>, Option<&'static str>) {
     match mode {
         "ar" => (
             Some("ar"),
-            Some("بسم الله الرحمن الرحيم، السلام عليكم، هذا نص عربي واضح وفصيح."),
+            Some("أهلًا، أنا عايز أكتب رسالة واضحة. تمام، هبعتها لك بعد شوية إن شاء الله."),
         ),
         "en" => (Some("en"), Some("Hello, this is clear English speech.")),
         "ar-en" => (
@@ -1094,6 +1132,20 @@ pub fn has_non_ar_en_script(text: &str) -> bool {
 }
 
 pub fn build_whisper_multipart(wav: &[u8], language: &str) -> (String, Vec<u8>) {
+    let (lang, prompt) = whisper_lang_and_prompt(language);
+    let samples = wav.len().saturating_sub(44) / 2;
+    local_multipart(wav, lang.unwrap_or("auto"), prompt, engine::window_steps(samples), "json")
+}
+
+/// `window` is how much of Whisper's 30 s window is computed; the time a
+/// request takes depends on it far more than on the length of the clip.
+fn local_multipart(
+    wav: &[u8],
+    language: &str,
+    prompt: Option<&str>,
+    window: usize,
+    format: &str,
+) -> (String, Vec<u8>) {
     let boundary = "----HeliumWhisperBoundary7MA4YWxkTrZu0gW";
     let mut body = Vec::with_capacity(wav.len() + 512);
 
@@ -1104,11 +1156,11 @@ pub fn build_whisper_multipart(wav: &[u8], language: &str) -> (String, Vec<u8>) 
         );
     };
 
-    let (lang, prompt) = whisper_lang_and_prompt(language);
     push_field("temperature", "0.0");
     push_field("temperature_inc", "0.0");
-    push_field("response_format", "json");
-    push_field("language", lang.unwrap_or("auto"));
+    push_field("response_format", format);
+    push_field("audio_ctx", &window.to_string());
+    push_field("language", language);
     if let Some(p) = prompt {
         push_field("prompt", p);
     }
@@ -1151,18 +1203,19 @@ async fn transcribe_wav(
     let wav = encode_wav_16k_mono(samples);
     let (content_type, body) = build_whisper_multipart(&wav, language);
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
-        .build()
-        .map_err(|e| format!("HTTP client error: {e}"))?;
-
-    let resp = client
+    let resp = local_client(Duration::from_secs(60))?
         .post(format!("http://127.0.0.1:{port}/inference"))
         .header(reqwest::header::CONTENT_TYPE, content_type)
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("فشل الاتصال بـ whisper-server: {e}"))?;
+        .map_err(|e| {
+            if e.is_timeout() {
+                // It would finish the abandoned request before any other.
+                stop_whisper_server();
+            }
+            format!("فشل الاتصال بـ whisper-server: {e}")
+        })?;
 
     if !resp.status().is_success() {
         let code = resp.status();
@@ -1412,6 +1465,8 @@ fn spawn_wasapi_capture(
                 let _ = tx.send(Ok(()));
             }
 
+            // An unplugged microphone would otherwise look like silence.
+            let lost = || "انقطع الاتصال بالميكروفون أثناء التسجيل".to_string();
             let mut last_level_emit = Instant::now();
             let mut recent_for_level: Vec<i16> = Vec::with_capacity(2048);
 
@@ -1425,7 +1480,7 @@ fn spawn_wasapi_capture(
                     break;
                 }
 
-                let mut packet_len = capture_client.GetNextPacketSize().unwrap_or(0);
+                let mut packet_len = capture_client.GetNextPacketSize().map_err(|_| lost())?;
                 while packet_len > 0 {
                     let mut data_ptr: *mut u8 = std::ptr::null_mut();
                     let mut num_frames: u32 = 0;
@@ -1458,7 +1513,7 @@ fn spawn_wasapi_capture(
                         }
                     }
 
-                    packet_len = capture_client.GetNextPacketSize().unwrap_or(0);
+                    packet_len = capture_client.GetNextPacketSize().map_err(|_| lost())?;
                 }
 
                 if last_level_emit.elapsed() >= Duration::from_millis(80) {
@@ -1486,19 +1541,10 @@ fn spawn_wasapi_capture(
             if let Some(tx) = init_tx.take() {
                 let _ = tx.send(Err(err));
             } else {
-                VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
-                emit_voice_state(
-                    &app,
-                    VoiceStatePayload {
-                        status: "error".to_string(),
-                        target,
-                        partial_text: String::new(),
-                        final_text: String::new(),
-                        level: 0.0,
-                        elapsed_ms: 0,
-                        error: Some(err),
-                    },
-                );
+                *lock_recover(&LAST_CAPTURE_ERROR) = Some(err);
+                tauri::async_runtime::spawn(async move {
+                    let _ = voice_stop_recording(app).await;
+                });
             }
         }
     })
@@ -1777,18 +1823,7 @@ fn spawn_wasapi_meeting_capture(
                 let _ = tx.send(Err(err));
             } else {
                 VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
-                emit_voice_state(
-                    &app,
-                    VoiceStatePayload {
-                        status: "error".to_string(),
-                        target,
-                        partial_text: String::new(),
-                        final_text: String::new(),
-                        level: 0.0,
-                        elapsed_ms: 0,
-                        error: Some(err),
-                    },
-                );
+                emit_voice_error(&app, &target, &err);
             }
         }
     })
@@ -2323,68 +2358,32 @@ pub async fn voice_start_recording(
         HOLD_STOP_PENDING.store(false, Ordering::Release);
         LAST_START_MS.store(monotonic_ms(), Ordering::Release);
     };
+    let window = focus::foreground_window();
+    *lock_recover(&LAST_CAPTURE_ERROR) = None;
 
-    let engine = configured_voice_engine(&app);
-    if engine != "groq" {
-        emit_voice_state(
-            &app,
-            VoiceStatePayload {
-                status: "starting".to_string(),
-                target: tgt.clone(),
-                partial_text: String::new(),
-                final_text: String::new(),
-                level: 0.0,
-                elapsed_ms: 0,
-                error: None,
-            },
-        );
-    }
-
-    let local_port = if engine == "groq" {
-        if let Err(err) = groq_api_key(&app) {
-            clear_start_flags();
-            emit_voice_state(
-                &app,
-                VoiceStatePayload {
-                    status: "error".to_string(),
-                    target: tgt,
-                    partial_text: String::new(),
-                    final_text: String::new(),
-                    level: 0.0,
-                    elapsed_ms: 0,
-                    error: Some(err.clone()),
-                },
-            );
-            return Err(err);
-        }
-        None
+    let ready = if configured_voice_engine(&app) == "groq" {
+        groq_api_key(&app).map(|_| ())
     } else {
-        match ensure_whisper_server_running(&app).await {
-            Ok(p) => Some(p),
-            Err(err) => {
-                clear_start_flags();
-                emit_voice_state(
-                    &app,
-                    VoiceStatePayload {
-                        status: "error".to_string(),
-                        target: tgt,
-                        partial_text: String::new(),
-                        final_text: String::new(),
-                        level: 0.0,
-                        elapsed_ms: 0,
-                        error: Some(err.clone()),
-                    },
-                );
-                return Err(err);
-            }
-        }
+        check_local_engine(&app)
     };
+    if let Err(err) = ready {
+        clear_start_flags();
+        emit_voice_error(&app, &tgt, &err);
+        return Err(err);
+    }
+    if configured_voice_engine(&app) != "groq" {
+        // Loads while the user is already talking; a failure is reported by the
+        // first request.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = ensure_whisper_server_running(&app).await;
+        });
+    }
 
     let samples = Arc::new(Mutex::new(Vec::<i16>::with_capacity(16_000 * 30)));
     let stop_flag = Arc::new(AtomicBool::new(false));
     let stream_cancel = Arc::new(AtomicBool::new(false));
     let committed_idx = Arc::new(AtomicUsize::new(0));
-    let has_pasted = Arc::new(AtomicBool::new(false));
     let chunk_lock = Arc::new(tokio::sync::Mutex::new(()));
     let started_at = Instant::now();
     let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
@@ -2409,31 +2408,21 @@ pub async fn voice_start_recording(
         )
     };
 
-    let init_res = tokio::task::spawn_blocking(move || init_rx.recv())
+    let init_res = tokio::task::spawn_blocking(move || {
+        init_rx
+            .recv_timeout(Duration::from_secs(6))
+            .map_err(|_| "الميكروفون لا يستجيب".to_string())
+    })
         .await
         .map_err(|e| format!("Audio init task error: {e}"))
-        .and_then(|r| r.map_err(|_| "Audio capture exited before initializing".to_string()))
+        .and_then(|started| started)
         .and_then(|inner| inner);
 
     if let Err(err) = init_res {
+        // Not joined: a driver that hangs would hang this too.
         stop_flag.store(true, Ordering::Release);
-        let _ = tokio::task::spawn_blocking(move || {
-            let _ = handle.join();
-        })
-        .await;
         clear_start_flags();
-        emit_voice_state(
-            &app,
-            VoiceStatePayload {
-                status: "error".to_string(),
-                target: tgt,
-                partial_text: String::new(),
-                final_text: String::new(),
-                level: 0.0,
-                elapsed_ms: 0,
-                error: Some(err.clone()),
-            },
-        );
+        emit_voice_error(&app, &tgt, &err);
         return Err(err);
     }
 
@@ -2443,204 +2432,152 @@ pub async fn voice_start_recording(
         None
     };
 
-    {
-        let mut guard = lock_recover(capture_mutex());
-        *guard = Some(CaptureSession {
-            target: tgt.clone(),
-            samples: samples.clone(),
-            stop_flag: stop_flag.clone(),
-            handle: Some(handle),
-            started_at,
-            stream_cancel: stream_cancel.clone(),
-            committed_idx: committed_idx.clone(),
-            has_pasted: has_pasted.clone(),
-            chunk_lock: chunk_lock.clone(),
-            meeting_notes: meeting_notes.clone(),
-        });
+    let meeting = tgt == "meeting-notes";
+    if meeting {
+        emit_voice_state(
+            &app,
+            VoiceStatePayload {
+                status: "recording".to_string(),
+                target: tgt.clone(),
+                ..Default::default()
+            },
+        );
+        tauri::async_runtime::spawn(transcribe_meeting(
+            app.clone(),
+            samples.clone(),
+            committed_idx.clone(),
+            stream_cancel.clone(),
+            stop_flag.clone(),
+            chunk_lock.clone(),
+            meeting_notes.clone(),
+        ));
     }
+    *lock_recover(capture_mutex()) = Some(CaptureSession {
+        dictation: (!meeting).then(|| {
+            let hold_typing = HOLD_ACTIVE.load(Ordering::Acquire)
+                && HOLD_HAS_KEY.load(Ordering::Acquire);
+            live::start(&app, &tgt, samples.clone(), started_at, hold_typing, window)
+        }),
+        target: tgt,
+        samples,
+        stop_flag,
+        handle: Some(handle),
+        started_at,
+        stream_cancel,
+        committed_idx,
+        chunk_lock,
+        meeting_notes,
+    });
     VOICE_RECORDING_ACTIVE.store(true, Ordering::Release);
     VOICE_STARTING.store(false, Ordering::Release);
     LAST_START_MS.store(monotonic_ms(), Ordering::Release);
+    stop_if_released(app);
+    Ok(())
+}
 
-    if HOLD_STOP_PENDING.swap(false, Ordering::AcqRel) {
-        let app_stop = app.clone();
+/// Stops a recording whose shortcut was let go while it was starting.
+fn stop_if_released(app: AppHandle) {
+    if !VOICE_STARTING.load(Ordering::Acquire) && HOLD_STOP_PENDING.swap(false, Ordering::AcqRel) {
         tauri::async_runtime::spawn(async move {
-            let _ = voice_stop_recording(app_stop).await;
+            let _ = voice_stop_recording(app).await;
         });
-        return Ok(());
     }
+}
 
-    emit_voice_state(
-        &app,
-        VoiceStatePayload {
-            status: "recording".to_string(),
-            target: tgt.clone(),
-            partial_text: String::new(),
-            final_text: String::new(),
-            level: 0.0,
-            elapsed_ms: 0,
-            error: None,
-        },
-    );
+/// The held shortcut was let go. Whichever side comes second, this one or the
+/// start that is still under way, sees the request.
+fn stop_after_hold(app: AppHandle) {
+    HOLD_STOP_PENDING.store(true, Ordering::Release);
+    stop_if_released(app);
+}
 
-    // Periodic live transcription + auto-paste loop while recording.
-    // Skip auto-pasting in `hold` dictate mode or non-paste destinations so
-    // SendInput never releases Win/Alt while held and non-paste targets save cleanly.
-    let app_stream = app.clone();
-    let lang = configured_language(&app);
-    let dest = resolve_destination(&app, &tgt);
-    let enable_live_stream = tgt == "ai-chat"
-        || tgt == "meeting-notes"
-        || (dest == "paste" && !TRIGGER_HOLD_MODE.load(Ordering::Relaxed));
-    if enable_live_stream {
-        tauri::async_runtime::spawn(async move {
-        loop {
-            tokio::time::sleep(Duration::from_millis(STREAM_POLL_MS)).await;
-            if stream_cancel.load(Ordering::Acquire) || stop_flag.load(Ordering::Acquire) {
+/// Ends the recording of a dictation that failed on its own.
+fn end_failed_recording(id: u64) {
+    let mut guard = lock_recover(capture_mutex());
+    let ours = guard
+        .as_ref()
+        .is_some_and(|s| live::is_dictation(s.dictation.as_ref(), id));
+    if ours {
+        if let Some(session) = guard.take() {
+            session.stop_flag.store(true, Ordering::Release);
+            VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
+        }
+    }
+}
+
+async fn transcribe_meeting_chunk(app: &AppHandle, chunk: &[i16]) -> Result<String, String> {
+    let port = if configured_voice_engine(app) == "groq" {
+        None
+    } else {
+        Some(ensure_whisper_server_running(app).await?)
+    };
+    transcribe_audio(app, port, chunk, &configured_language(app)).await
+}
+
+/// Transcribes a meeting piece by piece while it is being recorded.
+async fn transcribe_meeting(
+    app: AppHandle,
+    samples: Arc<Mutex<Vec<i16>>>,
+    committed_idx: Arc<AtomicUsize>,
+    stream_cancel: Arc<AtomicBool>,
+    stop_flag: Arc<AtomicBool>,
+    chunk_lock: Arc<tokio::sync::Mutex<()>>,
+    meeting_notes: Option<Arc<tokio::sync::Mutex<MeetingNotesState>>>,
+) {
+    loop {
+        tokio::time::sleep(Duration::from_millis(STREAM_POLL_MS)).await;
+        if stream_cancel.load(Ordering::Acquire) || stop_flag.load(Ordering::Acquire) {
+            break;
+        }
+
+        let _chunk_guard = chunk_lock.lock().await;
+        if stream_cancel.load(Ordering::Acquire) || stop_flag.load(Ordering::Acquire) {
+            break;
+        }
+
+        let chunk = {
+            let Ok(mut guard) = samples.lock() else {
                 break;
-            }
-
-            let _chunk_guard = chunk_lock.lock().await;
-            if stream_cancel.load(Ordering::Acquire) || stop_flag.load(Ordering::Acquire) {
-                break;
-            }
-
-            let chunk = {
-                let Ok(mut guard) = samples.lock() else {
-                    break;
-                };
-                let start = committed_idx.load(Ordering::Acquire).min(guard.len());
-                let slice = &guard[start..];
-                if !should_flush_live_chunk(slice) {
-                    // Trim long dead silence so memory/latency stays bounded
-                    if slice.len() > 16_000 * 4 && compute_rms_level(slice) < 0.05 {
-                        if tgt == "meeting-notes" {
-                            let keep = guard.len().saturating_sub(8_000);
-                            guard.drain(0..keep);
-                            committed_idx.store(0, Ordering::Release);
-                        } else {
-                            committed_idx.store(guard.len().saturating_sub(8_000), Ordering::Release);
-                        }
-                    }
-                    continue;
-                }
-                let out = slice.to_vec();
-                if tgt == "meeting-notes" {
-                    guard.clear();
-                    committed_idx.store(0, Ordering::Release);
-                } else {
-                    committed_idx.store(guard.len(), Ordering::Release);
-                }
-                out
             };
-
-            let slow_done = Arc::new(AtomicBool::new(false));
-            let slow_done_bg = slow_done.clone();
-            let cancel_bg = stream_cancel.clone();
-            let app_bg = app_stream.clone();
-            let tgt_bg = tgt.clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(400)).await;
-                if !slow_done_bg.load(Ordering::Acquire) && !cancel_bg.load(Ordering::Acquire) {
-                    emit_voice_state(
-                        &app_bg,
-                        VoiceStatePayload {
-                            status: "transcribing".to_string(),
-                            target: tgt_bg,
-                            partial_text: String::new(),
-                            final_text: String::new(),
-                            level: 0.0,
-                            elapsed_ms: started_at.elapsed().as_millis() as u64,
-                            error: None,
-                        },
-                    );
+            let start = committed_idx.load(Ordering::Acquire).min(guard.len());
+            let slice = &guard[start..];
+            if !should_flush_live_chunk(slice) {
+                // Trim long dead silence so memory/latency stays bounded
+                if slice.len() > 16_000 * 4 && compute_rms_level(slice) < 0.05 {
+                    let keep = guard.len().saturating_sub(8_000);
+                    guard.drain(0..keep);
+                    committed_idx.store(0, Ordering::Release);
                 }
-            });
+                continue;
+            }
+            let out = slice.to_vec();
+            guard.clear();
+            committed_idx.store(0, Ordering::Release);
+            out
+        };
 
-            let res = transcribe_audio(&app_stream, local_port, &chunk, &lang).await;
-            slow_done.store(true, Ordering::Release);
+        let res = transcribe_meeting_chunk(&app, &chunk).await;
 
-            if !stream_cancel.load(Ordering::Acquire) {
-                match res {
-                    Ok(text) => {
-                        let trimmed = text.trim();
-                        if !trimmed.is_empty() {
-                            if tgt == "meeting-notes" {
-                                if let Some(mn_state) = &meeting_notes {
-                                    let note_id = {
-                                        let guard = mn_state.lock().await;
-                                        guard.note_id.clone()
-                                    };
-                                    let _ = app_stream.emit(
-                                        "meeting-live-caption",
-                                        serde_json::json!({
-                                            "text": trimmed,
-                                            "note_id": note_id,
-                                        }),
-                                    );
-                                    update_meeting_note_with_ai(&app_stream, mn_state, trimmed, false)
-                                        .await;
-                                }
-                            } else if dest == "paste" && tgt != "ai-chat" {
-                                let prev_pasted = has_pasted.swap(true, Ordering::AcqRel);
-                                let to_paste = format_chunk_for_paste(trimmed, prev_pasted);
-                                let _ = tokio::task::spawn_blocking(move || {
-                                    crate::translator::automation::replace_selection_in_place(
-                                        &to_paste,
-                                    );
-                                })
-                                .await;
-                            } else if tgt == "ai-chat" {
-                                emit_voice_state(
-                                    &app_stream,
-                                    VoiceStatePayload {
-                                        status: "recording".to_string(),
-                                        target: tgt.clone(),
-                                        partial_text: String::new(),
-                                        final_text: trimmed.to_string(),
-                                        level: 0.0,
-                                        elapsed_ms: started_at.elapsed().as_millis() as u64,
-                                        error: None,
-                                    },
-                                );
-                            }
-                        }
-                        if !stop_flag.load(Ordering::Acquire) {
-                            emit_voice_state(
-                                &app_stream,
-                                VoiceStatePayload {
-                                    status: "recording".to_string(),
-                                    target: tgt.clone(),
-                                    partial_text: String::new(),
-                                    final_text: String::new(),
-                                    level: 0.0,
-                                    elapsed_ms: started_at.elapsed().as_millis() as u64,
-                                    error: None,
-                                },
-                            );
-                        }
-                    }
-                    Err(err) => {
-                        emit_voice_state(
-                            &app_stream,
-                            VoiceStatePayload {
-                                status: "error".to_string(),
-                                target: tgt.clone(),
-                                partial_text: String::new(),
-                                final_text: String::new(),
-                                level: 0.0,
-                                elapsed_ms: started_at.elapsed().as_millis() as u64,
-                                error: Some(err),
-                            },
+        if !stream_cancel.load(Ordering::Acquire) {
+            match res {
+                Ok(text) => {
+                    let trimmed = text.trim();
+                    if let (false, Some(mn_state)) = (trimmed.is_empty(), &meeting_notes) {
+                        let note_id = mn_state.lock().await.note_id.clone();
+                        let _ = app.emit(
+                            "meeting-live-caption",
+                            serde_json::json!({
+                                "text": trimmed,
+                                "note_id": note_id,
+                            }),
                         );
+                        update_meeting_note_with_ai(&app, mn_state, trimmed, false).await;
                     }
                 }
+                Err(err) => emit_voice_error(&app, "meeting-notes", &err),
             }
         }
-        });
     }
-
-    Ok(())
 }
 
 #[tauri::command]
@@ -2657,10 +2594,14 @@ pub async fn voice_stop_recording(app: AppHandle) -> Result<String, String> {
     sess.stream_cancel.store(true, Ordering::Release);
     sess.stop_flag.store(true, Ordering::Release);
     if let Some(h) = sess.handle.take() {
-        let _ = tokio::task::spawn_blocking(move || {
+        // The last samples matter, but not more than getting an answer.
+        let joined = tokio::task::spawn_blocking(move || {
             let _ = h.join();
-        })
-        .await;
+        });
+        let _ = tokio::time::timeout(Duration::from_secs(3), joined).await;
+    }
+    if let Some(dictation) = sess.dictation.take() {
+        return Ok(dictation.finish().await);
     }
 
     // Wait for any in-flight live chunk before processing remaining tail
@@ -2674,97 +2615,13 @@ pub async fn voice_stop_recording(app: AppHandle) -> Result<String, String> {
 
     let mut final_text = String::new();
     if remaining.len() >= 4_000 && compute_rms_level(&remaining) >= 0.05 {
-        emit_voice_state(
-            &app,
-            VoiceStatePayload {
-                status: "transcribing".to_string(),
-                target: sess.target.clone(),
-                partial_text: String::new(),
-                final_text: String::new(),
-                level: 0.0,
-                elapsed_ms,
-                error: None,
-            },
-        );
-
-        let local_port = if configured_voice_engine(&app) == "groq" {
-            None
-        } else {
-            match ensure_whisper_server_running(&app).await {
-                Ok(p) => Some(p),
-                Err(err) => {
-                    emit_voice_state(
-                        &app,
-                        VoiceStatePayload {
-                            status: "error".to_string(),
-                            target: sess.target.clone(),
-                            partial_text: String::new(),
-                            final_text: String::new(),
-                            level: 0.0,
-                            elapsed_ms,
-                            error: Some(err.clone()),
-                        },
-                    );
-                    return Err(err);
-                }
-            }
-        };
-        let lang = configured_language(&app);
-        final_text = match transcribe_audio(&app, local_port, &remaining, &lang).await {
+        final_text = match transcribe_meeting_chunk(&app, &remaining).await {
             Ok(t) => t,
             Err(err) => {
-                emit_voice_state(
-                    &app,
-                    VoiceStatePayload {
-                        status: "error".to_string(),
-                        target: sess.target.clone(),
-                        partial_text: String::new(),
-                        final_text: String::new(),
-                        level: 0.0,
-                        elapsed_ms,
-                        error: Some(err.clone()),
-                    },
-                );
+                emit_voice_error(&app, &sess.target, &err);
                 return Err(err);
             }
         };
-
-        let dest = resolve_destination(&app, &sess.target);
-        let trimmed = final_text.trim();
-
-        if !trimmed.is_empty() && dest != "ai-chat" && sess.target != "meeting-notes" {
-            match dest.as_str() {
-                "paste" => {
-                    let prev_pasted = sess.has_pasted.swap(true, Ordering::AcqRel);
-                    let text_to_paste = format_chunk_for_paste(trimmed, prev_pasted);
-                    let _ = tokio::task::spawn_blocking(move || {
-                        crate::translator::automation::replace_selection_in_place(&text_to_paste);
-                    })
-                    .await;
-                }
-                "shelf" => {
-                    let clip_text = trimmed.to_string();
-                    let _ = tokio::task::spawn_blocking(move || {
-                        let _ = crate::translator::automation::write_clipboard_unicode(&clip_text);
-                    })
-                    .await;
-                }
-                "note" => {
-                    let title: String = trimmed.chars().take(48).collect();
-                    let content = trimmed.to_string();
-                    let _ = crate::tasks::add_note(&app, title, content, false);
-                }
-                "task" => {
-                    let _ = crate::tasks::add_task(
-                        &app,
-                        trimmed.to_string(),
-                        String::new(),
-                        None,
-                    );
-                }
-                _ => {}
-            }
-        }
     }
 
     if let Some(mn_state) = &sess.meeting_notes {
@@ -2785,22 +2642,14 @@ pub async fn voice_stop_recording(app: AppHandle) -> Result<String, String> {
         update_meeting_note_with_ai(&app, mn_state, tail, true).await;
     }
 
-    let emitted_target = resolve_destination(&app, &sess.target);
-    let had_output = sess.has_pasted.load(Ordering::Acquire) || !final_text.trim().is_empty();
     emit_voice_state(
         &app,
         VoiceStatePayload {
-            status: if had_output {
-                "done".to_string()
-            } else {
-                "idle".to_string()
-            },
-            target: emitted_target,
-            partial_text: String::new(),
+            status: "idle".to_string(),
+            target: sess.target,
             final_text: final_text.clone(),
-            level: 0.0,
             elapsed_ms,
-            error: None,
+            ..Default::default()
         },
     );
 
@@ -2818,40 +2667,47 @@ pub async fn voice_test_engine(app: AppHandle) -> Result<String, String> {
         let ms = started.elapsed().as_millis();
         Ok(format!("Groq Whisper (large-v3-turbo) ready — {ms} ms"))
     } else {
-        let model_id = configured_model_id(&app);
+        engine::measure_chosen_model(&app, true).await?;
+        // The settings show the model in use, which may have changed.
+        emit_download_status(&app, |_| {});
+        let model_id = engine::live_model(&app);
         let port = ensure_whisper_server_running(&app).await?;
+        let started = Instant::now();
         let _ = transcribe_wav(&app, port, &sample_clip, &lang).await?;
         let ms = started.elapsed().as_millis();
         Ok(format!("Whisper ({model_id}) ready — {ms} ms"))
     }
 }
 
+/// The stop button of the notch: ends a dictation at once, whether it is still
+/// recording or already being transcribed. Meetings are stopped elsewhere.
 #[tauri::command]
 pub async fn voice_cancel_recording(app: AppHandle) -> Result<(), String> {
-    VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
+    HOLD_ACTIVE.store(false, Ordering::Release);
+    if VOICE_STARTING.load(Ordering::Acquire) {
+        stop_after_hold(app);
+        return Ok(());
+    }
     let session = {
         let mut guard = lock_recover(capture_mutex());
-        guard.take()
-    };
-    if let Some(mut sess) = session {
-        sess.stream_cancel.store(true, Ordering::Release);
-        sess.stop_flag.store(true, Ordering::Release);
-        if let Some(h) = sess.handle.take() {
-            let _ = tokio::task::spawn_blocking(move || {
-                let _ = h.join();
-            })
-            .await;
+        if guard.as_ref().is_some_and(|s| s.dictation.is_some()) {
+            guard.take()
+        } else {
+            None
         }
+    };
+    if let Some(session) = session {
+        // Not joined: a microphone that hangs must not keep this waiting.
+        session.stop_flag.store(true, Ordering::Release);
+        VOICE_RECORDING_ACTIVE.store(false, Ordering::Release);
+    }
+    if !live::stop_now().await {
         emit_voice_state(
             &app,
             VoiceStatePayload {
                 status: "idle".to_string(),
-                target: sess.target,
-                partial_text: String::new(),
-                final_text: String::new(),
-                level: 0.0,
-                elapsed_ms: 0,
-                error: None,
+                target: "dictate".to_string(),
+                ..Default::default()
             },
         );
     }
@@ -2978,6 +2834,17 @@ pub fn wants_keyboard_hook() -> bool {
     HAS_ANY_CHORD.load(Ordering::Relaxed)
 }
 
+/// A held Win or Alt repeats. Text typed meanwhile lets go of the shortcut, and
+/// a repeat would press it again: the next words would become shortcuts, and
+/// the release would open the Start menu.
+pub fn swallows_repeat(vk: u16, is_down: bool) -> bool {
+    let bit = modifier_bit_for_vk(vk);
+    is_down
+        && bit != 0
+        && HOLD_ACTIVE.load(Ordering::Acquire)
+        && ACTIVE_CHORD_MASK.load(Ordering::Relaxed) & HELD_MODS.load(Ordering::Relaxed) & bit != 0
+}
+
 pub fn handle_low_level_key(vk: u16, is_down: bool, is_up: bool) -> bool {
     if !HAS_ANY_CHORD.load(Ordering::Relaxed) {
         return false;
@@ -3001,7 +2868,6 @@ pub fn handle_low_level_key(vk: u16, is_down: bool, is_up: bool) -> bool {
     let hold_mode = TRIGGER_HOLD_MODE.load(Ordering::Relaxed);
     let held_after = if is_down {
         if hold_mode && HOLD_ACTIVE.load(Ordering::Acquire) {
-            HOLD_RELEASE_GEN.fetch_add(1, Ordering::AcqRel);
             HELD_MODS.fetch_or(bit, Ordering::Relaxed) | bit
         } else {
             let combined = physical_modifier_mask() | bit;
@@ -3028,11 +2894,7 @@ pub fn handle_low_level_key(vk: u16, is_down: bool, is_up: bool) -> bool {
                         if HOLD_RELEASE_GEN.load(Ordering::Acquire) == gen
                             && HOLD_ACTIVE.swap(false, Ordering::AcqRel)
                         {
-                            if VOICE_STARTING.load(Ordering::Acquire) {
-                                HOLD_STOP_PENDING.store(true, Ordering::Release);
-                            } else {
-                                let _ = voice_stop_recording(ah).await;
-                            }
+                            stop_after_hold(ah);
                         }
                     });
                 }
@@ -3050,7 +2912,11 @@ pub fn handle_low_level_key(vk: u16, is_down: bool, is_up: bool) -> bool {
 
     if let Some((target_mask, target_name)) = matched {
         if hold_mode && HOLD_ACTIVE.load(Ordering::Acquire) {
+            // Held again before the release took effect. Only the whole shortcut
+            // counts: one key of it repeats while the other is already up.
             HOLD_RELEASE_GEN.fetch_add(1, Ordering::AcqRel);
+            ACTIVE_CHORD_MASK.store(target_mask, Ordering::Relaxed);
+            CHORD_FIRED.store(true, Ordering::Relaxed);
             return (target_mask & MOD_BIT_WIN) != 0;
         }
         if !CHORD_FIRED.swap(true, Ordering::Relaxed) {
@@ -3059,6 +2925,7 @@ pub fn handle_low_level_key(vk: u16, is_down: bool, is_up: bool) -> bool {
                 let ah = app.clone();
                 if hold_mode {
                     HOLD_RELEASE_GEN.fetch_add(1, Ordering::AcqRel);
+                    HOLD_HAS_KEY.store(false, Ordering::Release);
                     HOLD_ACTIVE.store(true, Ordering::Release);
                     HOLD_STOP_PENDING.store(false, Ordering::Release);
                     tauri::async_runtime::spawn(async move {
@@ -3101,6 +2968,12 @@ fn unregister_all_voice_hotkeys() {
 }
 
 fn apply_hotkey_registration(cfg: &VoiceHotkeyConfig) {
+    // The release of a shortcut held right now would not be recognised any more.
+    if !HOLD_HAS_KEY.load(Ordering::Acquire) && HOLD_ACTIVE.swap(false, Ordering::AcqRel) {
+        if let Some(app) = VOICE_APP_HANDLE.get() {
+            stop_after_hold(app.clone());
+        }
+    }
     unregister_all_voice_hotkeys();
     if let Ok(mut guard) = modifier_chords_lock().lock() {
         guard.clear();
@@ -3149,7 +3022,47 @@ fn apply_hotkey_registration(cfg: &VoiceHotkeyConfig) {
     }
 }
 
+/// Times the chosen model in the background if that was never done, so that it
+/// is used, or replaced, without the user having to ask.
+fn measure_soon(app: &AppHandle, delay: Duration) {
+    let wanted = |app: &AppHandle| {
+        read_hotkey_config(app).enabled
+            && configured_voice_engine(app) != "groq"
+            && engine::needs_measuring(app)
+    };
+    if !wanted(app) || MEASURING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    emit_download_status(app, |_| {});
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(delay).await;
+        let mut failures = 0;
+        // Again after each one, as another model may have been chosen meanwhile.
+        while failures < 3 && wanted(&app) {
+            if VOICE_RECORDING_ACTIVE.load(Ordering::Acquire)
+                || ACTIVE_REQUESTS.load(Ordering::Acquire) > 0
+            {
+                // Never in the way of a dictation.
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                continue;
+            }
+            match engine::measure_chosen_model(&app, false).await {
+                Ok(_) if !VOICE_RECORDING_ACTIVE.load(Ordering::Acquire) => stop_whisper_server(),
+                Ok(_) => {}
+                Err(_) => {
+                    failures += 1;
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                }
+            }
+        }
+        MEASURING.store(false, Ordering::Release);
+        emit_download_status(&app, |_| {});
+    });
+}
+
 pub fn sync_hotkey_from_settings(app: &AppHandle) {
+    measure_soon(app, Duration::from_secs(1));
     let cfg = read_hotkey_config(app);
     if let Ok(mut guard) = pending_hotkey_lock().lock() {
         *guard = Some(cfg);
@@ -3165,6 +3078,8 @@ pub fn sync_hotkey_from_settings(app: &AppHandle) {
 pub fn init(app: AppHandle) {
     let _ = VOICE_APP_HANDLE.set(app.clone());
     let cfg = read_hotkey_config(&app);
+    // Well after startup.
+    measure_soon(&app, Duration::from_secs(60));
     std::thread::spawn(move || unsafe {
         let mut msg = MSG::default();
         let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
@@ -3187,6 +3102,7 @@ pub fn init(app: AppHandle) {
                     let ah = app.clone();
                     if TRIGGER_HOLD_MODE.load(Ordering::Relaxed) {
                         if !HOLD_ACTIVE.swap(true, Ordering::AcqRel) {
+                            HOLD_HAS_KEY.store(true, Ordering::Release);
                             HOLD_STOP_PENDING.store(false, Ordering::Release);
                             let hk_vk = registered_hotkeys_lock()
                                 .lock()
@@ -3208,11 +3124,7 @@ pub fn init(app: AppHandle) {
                                             (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0;
                                         if !vk_down {
                                             if HOLD_ACTIVE.swap(false, Ordering::AcqRel) {
-                                                if VOICE_STARTING.load(Ordering::Acquire) {
-                                                    HOLD_STOP_PENDING.store(true, Ordering::Release);
-                                                } else {
-                                                    let _ = voice_stop_recording(ah).await;
-                                                }
+                                                stop_after_hold(ah);
                                             }
                                             break;
                                         }
@@ -3265,7 +3177,7 @@ pub fn shutdown() {
 mod tests {
     use super::{
         build_groq_whisper_multipart, build_whisper_multipart, compute_rms_level,
-        encode_wav_16k_mono, format_chunk_for_paste, has_non_ar_en_script, mix_audio_streams,
+        encode_wav_16k_mono, has_non_ar_en_script, mix_audio_streams,
         parse_ai_meeting_output, parse_modifier_chord, parse_whisper_response,
         resample_to_16k_mono, should_flush_live_chunk, MOD_BIT_ALT, MOD_BIT_WIN,
     };
@@ -3296,6 +3208,40 @@ mod tests {
     }
 
     #[test]
+    fn letting_go_of_one_held_key_ends_the_recording() {
+        use super::*;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LMENU, VK_LWIN};
+        let (win, alt) = (VK_LWIN.0, VK_LMENU.0);
+        let both = MOD_BIT_WIN | MOD_BIT_ALT;
+        *modifier_chords_lock().lock().unwrap() = vec![(both, "dictate")];
+        HAS_ANY_CHORD.store(true, Ordering::Relaxed);
+        TRIGGER_HOLD_MODE.store(true, Ordering::Relaxed);
+        HOLD_ACTIVE.store(true, Ordering::Relaxed);
+        HELD_MODS.store(both, Ordering::Relaxed);
+        ACTIVE_CHORD_MASK.store(both, Ordering::Relaxed);
+        CHORD_FIRED.store(true, Ordering::Relaxed);
+
+        handle_low_level_key(win, false, true);
+        let release = HOLD_RELEASE_GEN.load(Ordering::Relaxed);
+        // Alt is still down and repeats; the release has to stand.
+        handle_low_level_key(alt, true, false);
+        assert_eq!(HOLD_RELEASE_GEN.load(Ordering::Relaxed), release);
+
+        // Pressed again in time, it goes on, and the next release counts too.
+        handle_low_level_key(win, true, false);
+        let again = HOLD_RELEASE_GEN.load(Ordering::Relaxed);
+        assert_ne!(again, release);
+        handle_low_level_key(alt, false, true);
+        assert_ne!(HOLD_RELEASE_GEN.load(Ordering::Relaxed), again);
+
+        HOLD_ACTIVE.store(false, Ordering::Relaxed);
+        HAS_ANY_CHORD.store(false, Ordering::Relaxed);
+        TRIGGER_HOLD_MODE.store(false, Ordering::Relaxed);
+        HELD_MODS.store(0, Ordering::Relaxed);
+        modifier_chords_lock().lock().unwrap().clear();
+    }
+
+    #[test]
     fn detects_non_arabic_english_scripts() {
         assert!(!has_non_ar_en_script("مرحبا بك في API الجديد 2026!"));
         assert!(!has_non_ar_en_script("Hello world, build 1.4.5"));
@@ -3306,7 +3252,7 @@ mod tests {
     }
 
     #[test]
-    fn live_chunking_and_paste_formatting() {
+    fn meeting_audio_is_cut_at_pauses() {
         // Pure silence never flushes
         assert!(!should_flush_live_chunk(&vec![0i16; 16_000]));
         // Speech followed by 0.6s silence tail flushes
@@ -3315,10 +3261,6 @@ mod tests {
         assert!(should_flush_live_chunk(&speech_then_pause));
         // Continuous speech >= 3.5s flushes periodically
         assert!(should_flush_live_chunk(&vec![4000i16; 56_000]));
-
-        assert_eq!(format_chunk_for_paste(" hello ", false), "hello");
-        assert_eq!(format_chunk_for_paste("world", true), " world");
-        assert_eq!(format_chunk_for_paste("   ", true), "");
     }
 
     #[test]

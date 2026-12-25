@@ -301,6 +301,31 @@ use super::{cli::*, drop_target::*, engines::*, overlay::*, state::*, types::*, 
     }
 
     #[test]
+    fn a_cancelled_conversion_leaves_only_its_finished_files() {
+        let dir = std::env::temp_dir().join(format!("helium-cancel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, b"x").unwrap();
+            path
+        };
+        let clip = file("clip.mp4").to_string_lossy().to_string();
+        let song = file("song.mp4").to_string_lossy().to_string();
+        file("clip.webm"); // An older conversion.
+        let req: ConvertRequest = serde_json::from_value(serde_json::json!({
+            "job_id": "job", "inputs": [song, clip], "to": "webm"
+        }))
+        .unwrap();
+        let before = FoldersBefore::new(&req);
+        let partial = file("clip (2).webm");
+        let finished = file("song.webm").to_string_lossy().to_string();
+        file("clipper.webm"); // Saved by someone else meanwhile.
+        file("clip.txt");
+        assert_eq!(before.unfinished(&req, &[finished]), vec![partial]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn parse_cli_stdout_json_and_sha256_and_job_cancel_lifecycle() {
         let stdout = br#"{"preset":"webp","target":"webp","converted":1,"skipped":0,"failed":0,"files":[{"source":"a.png","state":"done","outputs":["a.webp"]}]}"#;
         let parsed = parse_cli_stdout_json(stdout).expect("valid stdout json");

@@ -42,6 +42,7 @@ import { NotchNavBar, type NotchNavItem, type NotchNavTabId } from "./notch/comp
 import { NotchFixedWings } from "./notch/components/NotchFixedWings";
 import { useTrailingThrottle } from "./hooks/useTrailingThrottle";
 import { useVoiceNotch } from "./hooks/useVoiceNotch";
+import { voiceNotchSize } from "./notch/utils/voiceView";
 import { reloadIfMirrorWasStale } from "./hooks/settingsMirror";
 import { NotchNotificationBanner } from "./notch/components/NotchNotificationBanner";
 import {
@@ -74,7 +75,7 @@ import {
 	MeetingAiPanel,
 	type MeetingAiStatus
 } from "./components/MeetingAiPanel";
-import type { TasksNotchConfig, TasksSubTab } from "./types/tasks";
+import type { TasksNotchConfig, TasksSnapshot, TasksSubTab } from "./types/tasks";
 import type { AiChatNotchConfig, AiChatProviderChoice } from "./types/aiChat";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { usePrayerTimes, formatPrayerTime } from "./hooks/usePrayerTimes";
@@ -2487,7 +2488,7 @@ function App() {
 	};
 
 	// Expands the notch into a panel, or into an activity's own view.
-	const openNotch = (view: NotchPanel | "music" | "shelf" | "wifi") => {
+	const openNotch = (view: NotchPanel | "music" | "shelf" | "wifi" | "screen-recorder") => {
 		if (
 			notificationBannerOpenRef.current ||
 			notchPanelMode === "translator" ||
@@ -2596,11 +2597,25 @@ function App() {
 	const openedByDockRef = useRef(0);
 	const isNotchHoveredRef = useRef(isNotchHovered);
 	isNotchHoveredRef.current = isNotchHovered;
-	useTauriEvent<{ target: string; mode: "wifi" | "calendar" }>(
+	// The Start menu opens its tools here too.
+	const [newNoteId, setNewNoteId] = useState<string | null>(null);
+	useTauriEvent<{
+		target: string;
+		mode: "wifi" | "calendar" | "screen-recorder" | "clipboard" | "ai-chat" | "new-note";
+		text?: string;
+	}>(
 		"notch-open-panel",
-		({ target, mode }) => {
+		({ target, mode, text }) => {
 			if (target !== windowLabel) return;
-			const panel = mode === "calendar" && !panelAvailable("calendar") ? openingPanel() : mode;
+			if (mode === "ai-chat" && text) setPendingAiText(text);
+			if (mode === "new-note") {
+				invoke<TasksSnapshot>("tasks_add_note", { title: "", content: "", syncToNotion: false })
+					.then((snap) => setNewNoteId(snap.notes[0]?.id ?? null))
+					.catch(console.error);
+			}
+			const wanted = mode === "new-note" ? "tasks" : mode;
+			const known = asNotchPanel(wanted);
+			const panel = known && !panelAvailable(known) ? openingPanel() : wanted;
 			setIsHovered(true);
 			openNotch(panel);
 			// The pointer is still at the dock: close again if it never comes.
@@ -2611,6 +2626,9 @@ function App() {
 		}
 	);
 	useEffect(() => () => window.clearTimeout(openedByDockRef.current), []);
+	useEffect(() => {
+		if (notchPanelMode !== "tasks") setNewNoteId(null);
+	}, [notchPanelMode]);
 
 	const rememberTasksSubTab = useCallback((tab: TasksSubTab) => {
 		setTasksConfig((prev) => ({ ...prev, lastTab: tab }));
@@ -3589,18 +3607,7 @@ function App() {
 			return meetingRecording ? 360 : screenRecordStatus.recording ? 290 : 240;
 		}
 		if (notchPanelMode === "voice" && voiceState) {
-			if (voiceState.status === "recording") return 156;
-			if (voiceState.status === "error") return 280;
-			if (
-				voiceState.status === "done" &&
-				voiceState.final_text.trim().length > 0 &&
-				(voiceState.target === "shelf" ||
-					voiceState.target === "note" ||
-					voiceState.target === "task")
-			) {
-				return 280;
-			}
-			return 88;
+			return voiceNotchSize(voiceState).width;
 		}
 		if (isCalendarMode) return 480;
 		if (notchPanelMode === "prayer" && isOpen) return 480;
@@ -3667,7 +3674,7 @@ function App() {
 			return Math.min(196, Math.max(106, 36 + 52 + bodyH + actionsH));
 		}
 		if (notchPanelMode === "voice" && voiceState) {
-			return 38;
+			return voiceNotchSize(voiceState).height;
 		}
 		// Sized to the calendar's week-row count plus the timer's fixed content.
 		if (notchPanelMode === "calendar") return calendarMonthRows >= 6 ? 305 : 273;
@@ -5089,6 +5096,17 @@ function App() {
 														prev === "voice" ? restingModeRef.current : prev
 													);
 												}}
+												onOpenNote={
+													tasksConfig.enabled
+														? (noteId) => {
+																setVoiceState(null);
+																setNewNoteId(noteId);
+																setIsHovered(true);
+																setIsOpen(true);
+																setNotchPanelMode("tasks");
+															}
+														: undefined
+												}
 											/>
 										</motion.div>
 									)}
@@ -5167,7 +5185,7 @@ function App() {
 										>
 											<TasksNotchPanel
 												config={tasksConfig}
-												focusNoteId={liveMeetingNoteId}
+												focusNoteId={newNoteId ?? liveMeetingNoteId}
 												onPinChange={setNotchPinned}
 												onRememberSubTab={rememberTasksSubTab}
 											/>

@@ -5,6 +5,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import type { UpdateCheckResult } from "../updater";
 import { useSettingsSync } from "../hooks/useSettingsSync";
 import { reloadIfMirrorWasStale, isSensitiveSettingKey } from "../hooks/settingsMirror";
+import { voiceModelId, type VoiceModelId } from "./voiceModels";
 import {
 	settingsStore,
 	subscribeTauriSettingsSync,
@@ -484,10 +485,9 @@ export function useSettings() {
 	const [voiceEngine, setVoiceEngine] = useState<"local" | "groq">(() =>
 		localStorage.getItem("helium-voice-engine") === "groq" ? "groq" : "local"
 	);
-	const [voiceModel, setVoiceModel] = useState<"base" | "small" | "turbo">(() => {
-		const s = localStorage.getItem("helium-voice-model");
-		return s === "small" || s === "turbo" ? s : "base";
-	});
+	const [voiceModel, setVoiceModel] = useState<VoiceModelId>(() =>
+		voiceModelId(localStorage.getItem("helium-voice-model"))
+	);
 	const [voiceLanguage, setVoiceLanguage] = useState<"auto" | "ar" | "en" | "ar-en">(() => {
 		const s = localStorage.getItem("helium-voice-language");
 		return s === "ar" || s === "en" || s === "ar-en" ? s : "auto";
@@ -803,9 +803,7 @@ export function useSettings() {
 			);
 			apply(getVal("helium-voice-enabled"), setVoiceEnabled, (v) => v !== "false");
 			apply(getVal("helium-voice-engine"), setVoiceEngine, (v) => (v === "groq" ? "groq" : "local"));
-			apply(getVal("helium-voice-model"), setVoiceModel, (v) =>
-				v === "small" || v === "turbo" ? v : "base"
-			);
+			apply(getVal("helium-voice-model"), setVoiceModel, voiceModelId);
 			apply(getVal("helium-voice-language"), setVoiceLanguage, (v) =>
 				v === "ar" || v === "en" || v === "ar-en" ? v : "auto"
 			);
@@ -1135,8 +1133,7 @@ export function useSettings() {
 		},
 		"helium-voice-enabled": (v: unknown) => setVoiceEnabled(v !== false && v !== "false"),
 		"helium-voice-engine": (v: unknown) => setVoiceEngine(v === "groq" ? "groq" : "local"),
-		"helium-voice-model": (v: unknown) =>
-			setVoiceModel(v === "small" || v === "turbo" ? v : "base"),
+		"helium-voice-model": (v: unknown) => setVoiceModel(voiceModelId(v)),
 		"helium-voice-language": (v: unknown) =>
 			setVoiceLanguage(v === "ar" || v === "en" || v === "ar-en" ? v : "auto"),
 		"helium-voice-hotkey": (v: unknown) => setVoiceHotkey(String(v ?? "Win+Alt")),
@@ -2239,7 +2236,7 @@ export function useSettings() {
 		setVoiceEngine(v);
 		saveSetting("helium-voice-engine", v);
 	};
-	const handleVoiceModelChange = (v: "base" | "small" | "turbo") => {
+	const handleVoiceModelChange = (v: VoiceModelId) => {
 		setVoiceModel(v);
 		saveSetting("helium-voice-model", v);
 	};

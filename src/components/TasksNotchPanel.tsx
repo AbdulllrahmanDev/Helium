@@ -249,9 +249,12 @@ export function TasksNotchPanel({
 		setNoteContentDraft(activeNote.content);
 	}, [activeNote?.id, activeNote?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
 
+	// Once per note: later saves must not pull the user back from another note.
+	const focusedNoteRef = useRef<string | null>(null);
 	useEffect(() => {
-		if (!focusNoteId) return;
+		if (!focusNoteId || focusedNoteRef.current === focusNoteId) return;
 		if (!snapshot.notes.some((n) => n.id === focusNoteId)) return;
+		focusedNoteRef.current = focusNoteId;
 		if (showNotes) setActiveTab("notes");
 		setSelectedNoteId(focusNoteId);
 	}, [focusNoteId, snapshot.notes, showNotes]);

@@ -68,6 +68,7 @@ const hudSide = (
 const RAW: Record<string, string | number | boolean> = {
 	"helium-dock-style": "glass",
 	"helium-dock-shadow": true,
+	"helium-start-menu-enabled": true,
 	"helium-dock-transparency": 0.5,
 	"helium-dock-tray-clock": true,
 	"helium-dock-tray-date": true,

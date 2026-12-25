@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import {
-	AlertCircle,
 	AlertTriangle,
 	ArrowLeft,
 	ArrowRight,
@@ -31,6 +30,7 @@ import type {
 	VortexProbeResult,
 	VortexProgressEvent
 } from "../notch/hooks/useVortexDownloader";
+import { VortexErrorCard } from "./VortexErrorCard";
 import "./VortexNotchPanel.css";
 
 interface VortexNotchPanelProps {
@@ -221,50 +221,6 @@ function extractDomain(rawUrl: string): string | null {
 	} catch {
 		return null;
 	}
-}
-
-function formatFriendlyError(
-	raw: string,
-	vp: {
-		errUnsupportedTitle: string;
-		errUnsupportedTip: string;
-		errPrivateTitle: string;
-		errPrivateTip: string;
-		errNetworkTitle: string;
-		errNetworkTip: string;
-		errGenericTitle: string;
-		errGenericTip: string;
-	}
-): { title: string; tip: string } {
-	const low = raw.toLowerCase();
-	if (
-		low.includes("unsupported url") ||
-		low.includes("no video formats") ||
-		low.includes("unable to extract") ||
-		low.includes("not a valid url")
-	) {
-		return { title: vp.errUnsupportedTitle, tip: vp.errUnsupportedTip };
-	}
-	if (
-		low.includes("private") ||
-		low.includes("sign in") ||
-		low.includes("login") ||
-		low.includes("403") ||
-		low.includes("cookies")
-	) {
-		return { title: vp.errPrivateTitle, tip: vp.errPrivateTip };
-	}
-	if (
-		low.includes("timed out") ||
-		low.includes("timeout") ||
-		low.includes("getaddrinfo") ||
-		low.includes("unable to download webpage") ||
-		low.includes("network") ||
-		low.includes("connection")
-	) {
-		return { title: vp.errNetworkTitle, tip: vp.errNetworkTip };
-	}
-	return { title: vp.errGenericTitle, tip: vp.errGenericTip };
 }
 
 export function VortexNotchPanel({
@@ -537,41 +493,14 @@ export function VortexNotchPanel({
 						<div className="vortex-state-title">{toolStatus || vp.preparing}</div>
 					</div>
 				) : error && !downloading && !paused ? (
-					(() => {
-						const friendly = formatFriendlyError(error, vp);
-						return (
-							<div className="vortex-error-card">
-								<div className="vortex-error-head">
-									<AlertCircle size={16} className="vortex-error-icon" />
-									<div className="vortex-error-title">{friendly.title}</div>
-								</div>
-								<div className="vortex-error-tip">{friendly.tip}</div>
-								<div className="vortex-error-actions">
-									{query.trim() && (
-										<button
-											type="button"
-											className="vortex-error-action"
-											onClick={() => void onProbe(query)}
-										>
-											<RotateCcw size={12} />
-											<span>{vp.retryBtn}</span>
-										</button>
-									)}
-									<button
-										type="button"
-										className="vortex-error-action"
-										onClick={() => {
-											onReset();
-											window.setTimeout(() => inputRef.current?.focus(), 20);
-										}}
-									>
-										<Search size={12} />
-										<span>{vp.trySearchBtn}</span>
-									</button>
-								</div>
-							</div>
-						);
-					})()
+					<VortexErrorCard
+						error={error}
+						onRetry={query.trim() ? () => void onProbe(query) : undefined}
+						onSearch={() => {
+							onReset();
+							window.setTimeout(() => inputRef.current?.focus(), 20);
+						}}
+					/>
 				) : downloading || paused ? (
 					<div className="vortex-download-card">
 						<div className="vortex-dl-head">

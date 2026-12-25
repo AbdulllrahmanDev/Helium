@@ -955,7 +955,15 @@ pub fn is_start_menu_open() -> bool {
     }
 }
 
-/// Toggle the native Start menu. Checks whether the menu currently owns the
+/// Closes Windows' Start menu when it is in front.
+pub(crate) fn dismiss_native_start() {
+    if is_start_menu_open() {
+        send_key_tap(windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE, 0);
+    }
+}
+
+/// Toggle Start: Helium's own menu while it replaces Windows', the native one
+/// otherwise. For the native menu this checks whether the menu currently owns the
 /// foreground window instead of blindly tapping Win: rapid Win taps are ignored
 /// by the shell while the menu animates, which made a second click replay the
 /// open animation. When the menu is open it is dismissed with Escape, which is
@@ -975,6 +983,10 @@ pub(super) fn toggle_start_menu(app: &AppHandle) {
     LAST_START_TOGGLE_MS.store(now, Ordering::Relaxed);
     // Taken here, so a press is only ever used by the click it started.
     let open_at_press = START_OPEN_AT_PRESS.swap(false, Ordering::Relaxed);
+    if crate::start_menu::replaces_native() {
+        crate::start_menu::toggle(app, open_at_press);
+        return;
+    }
 
     let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {

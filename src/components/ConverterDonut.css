@@ -526,6 +526,35 @@
 	justify-content: center;
 }
 
+/* The ring keeps its place on the left when the button goes away. */
+.converter-progress-ring.has-cancel {
+	width: 84px;
+	justify-content: flex-start;
+	gap: 5px;
+	direction: ltr;
+}
+
+.zn-conv-ring-cancel {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: none;
+	border-radius: 9999px;
+	background: rgba(127, 127, 127, 0.18);
+	color: inherit;
+	cursor: pointer;
+}
+
+.zn-conv-ring-cancel:hover,
+.zn-conv-ring-cancel:focus-visible {
+	background: #dc2626;
+	color: #ffffff;
+}
+
 .light-mode .converter-progress-ring {
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.72),

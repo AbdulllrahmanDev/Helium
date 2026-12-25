@@ -24,6 +24,7 @@ mod shelf;
 mod shelf_preview;
 mod shutdown;
 mod side_huds;
+mod start_menu;
 mod state;
 mod tasks;
 mod translator;
@@ -342,6 +343,20 @@ fn main() {
             updater::check_for_updates,
             updater::install_update,
             updater::get_update_state,
+            start_menu::start_menu_is_open,
+            start_menu::start_menu_close,
+            start_menu::start_menu_load,
+            start_menu::start_menu_save,
+            start_menu::start_menu_info,
+            start_menu::start_menu_recent,
+            start_menu::start_menu_launch,
+            start_menu::start_menu_open_target,
+            start_menu::start_menu_run_as_admin,
+            start_menu::start_menu_reveal,
+            start_menu::start_menu_power,
+            start_menu::start_menu_translate_screen,
+            start_menu::start_menu_dictate,
+            start_menu::start_menu_convert,
             dock_extras::get_dock_extras,
             dock_extras::open_dock_extra,
             dock_extras::eject_dock_extra,
@@ -812,6 +827,7 @@ fn main() {
             let tx = setup_system_worker(app.handle().clone());
             side_huds::start_side_huds_worker(app.handle().clone());
             let _ = COMMAND_SENDER.set(tx.clone());
+            start_menu::setup(app.handle());
             services::setup_keyboard_hook(app.handle().clone());
             setup_taskbar_hook();
             setup_audio_visualization(app.handle().clone());
